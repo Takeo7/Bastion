@@ -16,7 +16,10 @@ namespace Bastion.Engine.Tests
     /// <summary>
     /// Finding a game by asking each address (LanSweep; cuadro 199, Arturo 28/11: «Sí, buscar en la red»): a room answers
     /// `who` with what its beacon says. On this machine only: the house's network is not for the tests (macOS would ask).
+    /// Alone, after the rest (TimeBudgets): each address has ConnectMs, and with every test at once a connection to this
+    /// machine took longer (Producto's clean copy, 28/11).
     /// </summary>
+    [Collection(TimeBudgets.Name)]
     public class NetSweepTests
     {
         private readonly ITestOutputHelper output;
@@ -61,8 +64,10 @@ namespace Bastion.Engine.Tests
                 Assert.Equal("1.0.0", game.Version);
                 Assert.True(game.Swept);
                 lock (told) Assert.Single(told);
-                // The port held but not listening: refused, or on macOS no answer at all (NetTcpTests).
-                Assert.Equal((3, 1, 1, 0), (result.Asked, result.Refused + result.Silent, result.Strange, result.NoRoute));
+                // The other two are no game, whichever way they count: the port held but not listening is refused, or on
+                // macOS no answer at all (NetTcpTests); the one that says nothing is «otras», or, with the machine busy and
+                // the connection slower than ConnectMs, no answer too (Producto's clean copy, 28/11).
+                Assert.Equal((3, 2, 0), (result.Asked, result.Refused + result.Silent + result.Strange, result.NoRoute));
                 Assert.False(result.Blocked);
                 // Ana is still in, alone.
                 Assert.Equal(new[] { "Ana" }, room.Summary().players);
