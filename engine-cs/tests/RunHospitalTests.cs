@@ -59,18 +59,24 @@ namespace Bastion.Engine.Tests
                 // Three storeys, inside and out of play: the outline's ground, never one to stand on.
                 Assert.Equal(3, s.Storeys!.Max());
                 var ground = s.Ground!;
-                var strip = Enumerable.Range(0, ground.Count).Where((i) => ground[i] != 2 && ground[i] != 4).ToList();
+                // Cuadro 194: the alley round it (its sides and its back), out of doors, joined to the strip.
+                var alley = new HashSet<int>(s.Mission.Alley!);
+                var strip = Enumerable.Range(0, ground.Count).Where((i) => ground[i] != 2 && ground[i] != 4 && !alley.Contains(i)).ToList();
                 Assert.InRange(strip.Count, 1, w * Mapgen.HospitalStrip);
+                Assert.All(alley, (i) => Assert.True(ground[i] == 3 && s.Tiles[i] == TileKinds.Floor));
+                Assert.InRange(alley.Count, 2 * Mapgen.AlleyWidth * Mapgen.HospitalDepth[0], 2 * Mapgen.AlleyWidth * (Mapgen.HospitalDepth[1] + Mapgen.AlleyWidth) + Mapgen.AlleyWidth * Mapgen.HospitalAcross);
+                Assert.All(alley, (i) => Assert.Contains(i, Reached(s)));
                 Assert.All(Enumerable.Range(0, ground.Count).Where((i) => ground[i] == 4), (i) => Assert.False(Grid.IsWalkable(s.Tiles[i])));
                 // The squad and La Lata on the strip; the bus too.
                 Assert.All(Squad(s), (u) => Assert.Contains(Grid.TileIndex(s, u.Pos.X, u.Pos.Y), strip));
                 Assert.All(s.Mission.EvacZone, (z) => Assert.Contains((int)z.Y * s.Width + (int)z.X, strip));
                 Assert.NotNull(s.Mission.EvacBus);
-                // Closed: on foot, nowhere but the strip and the inside.
+                // Closed: on foot, nowhere but the strip, the alley and the inside.
                 var area = s.Width * s.Height;
                 Assert.All(Reached(s), (n) => Assert.True(n >= area || ground[n] != 4, $"seed {seed}: {Grid.PosOf(s, n)}"));
-                // Nobody of the dead out on the strip.
+                // Nobody of the dead out on the strip, nor in the alley.
                 Assert.All(s.Units.Where((u) => u.Team == Teams.Alien), (u) => Assert.DoesNotContain(Grid.TileIndex(s, u.Pos.X, u.Pos.Y), strip));
+                Assert.All(s.Units.Where((u) => u.Team == Teams.Alien && u.Pos.Z == 0), (u) => Assert.DoesNotContain(Grid.TileIndex(s, u.Pos.X, u.Pos.Y), alley));
                 Assert.Contains(s.Units, (u) => u.Team == Teams.Alien);
             }
         }
@@ -222,6 +228,7 @@ namespace Bastion.Engine.Tests
         [Fact]
         public void ItsDeadOnEveryStorey()
         {
+            var ups = new List<int>();
             foreach (var seed in Seeds)
             {
                 foreach (var kind in new[] { NodeKinds.Normal, NodeKinds.Stealth, NodeKinds.Hold })
@@ -229,8 +236,10 @@ namespace Bastion.Engine.Tests
                     var (_, s) = Hospital(kind, seed);
                     var dead = s.Units.Where((u) => u.Team == Teams.Alien).ToList();
                     var by = new[] { 0, 1, 2 }.Select((z) => dead.Count((u) => u.Pos.Z == z)).ToArray();
-                    // About a third on each storey.
-                    Assert.All(by, (n) => Assert.InRange(n, dead.Count / 3 - 3, dead.Count / 3 + 4));
+                    // Cuadro 190 (28/11): how many upstairs drawn at the start, up to two thirds of them all; some always.
+                    var up = by[1] + by[2];
+                    Assert.InRange(up, 1, (int)Math.Floor(dead.Count * Setup.UpstairsMost));
+                    ups.Add(up);
                     var area = s.Width * s.Height;
                     foreach (var u in dead.Where((x) => x.Pos.Z > 0))
                     {
@@ -248,13 +257,20 @@ namespace Bastion.Engine.Tests
                     Assert.Equal(dead.Count, dead.Select((u) => Grid.NodeOf(s, u.Pos)).Distinct().Count());
                 }
             }
-            // In the wards, by the beds (furniture: nobody stands on one).
-            var (_, h) = Hospital();
-            var upstairs = h.Units.Where((u) => u.Team == Teams.Alien && u.Pos.Z > 0).ToList();
-            var wards = h.Medical!.SelectMany((m) => m.Rooms ?? new List<MedicalRoom>()).Where((r) => r.Use == MedicalUses.Ward && r.Z > 0).ToList();
-            Assert.True(upstairs.Count((u) => wards.Any((r) => r.Z == u.Pos.Z && u.Pos.X >= r.X && u.Pos.X < r.X + r.W && u.Pos.Y >= r.Y && u.Pos.Y < r.Y + r.H)) >= upstairs.Count / 2);
-            var beds = h.Medical!.SelectMany((m) => m.Dressing ?? new List<MedicalDetail>()).Where((d) => d.Z > 0 && (d.Kind == MedicalDetailKinds.CoveredBed || d.Kind == MedicalDetailKinds.BareBed)).ToList();
-            Assert.Contains(upstairs, (u) => beds.Any((b) => b.Z == u.Pos.Z && Math.Abs(b.X - u.Pos.X) + Math.Abs(b.Y - u.Pos.Y) == 1));
+            // Not the same upstairs every time (cuadro 190: «cantidad al azar»).
+            Assert.True(ups.Max() - ups.Min() >= 4, string.Join(" ", ups));
+            // In the wards, by the beds (furniture: nobody stands on one); with fewer upstairs (cuadro 190), on some seed.
+            var byBed = false;
+            foreach (var seed in Seeds)
+            {
+                var (_, h) = Hospital(NodeKinds.Normal, seed);
+                var upstairs = h.Units.Where((u) => u.Team == Teams.Alien && u.Pos.Z > 0).ToList();
+                var wards = h.Medical!.SelectMany((m) => m.Rooms ?? new List<MedicalRoom>()).Where((r) => r.Use == MedicalUses.Ward && r.Z > 0).ToList();
+                Assert.True(upstairs.Count((u) => wards.Any((r) => r.Z == u.Pos.Z && u.Pos.X >= r.X && u.Pos.X < r.X + r.W && u.Pos.Y >= r.Y && u.Pos.Y < r.Y + r.H)) >= upstairs.Count / 2);
+                var beds = h.Medical!.SelectMany((m) => m.Dressing ?? new List<MedicalDetail>()).Where((d) => d.Z > 0 && (d.Kind == MedicalDetailKinds.CoveredBed || d.Kind == MedicalDetailKinds.BareBed)).ToList();
+                byBed |= upstairs.Any((u) => beds.Any((b) => b.Z == u.Pos.Z && Math.Abs(b.X - u.Pos.X) + Math.Abs(b.Y - u.Pos.Y) == 1));
+            }
+            Assert.True(byBed);
         }
 
         [Fact]
@@ -276,6 +292,8 @@ namespace Bastion.Engine.Tests
                     Assert.All(s.Mission.Reinforcements, (r) => Assert.True(r.Landed, $"{kind} {seed}: {r.Id} not landed"));
                     var ground = s.Ground!;
                     Assert.All(Of<SpawnedEvent>(sim.Events).SelectMany((e) => e.Units), (u) => Assert.NotEqual(4, ground[Grid.TileIndex(s, u.Pos.X, u.Pos.Y)]));
+                    // Never in the alley (cuadro 194: the waves come as they did).
+                    Assert.All(Of<SpawnedEvent>(sim.Events).SelectMany((e) => e.Units), (u) => Assert.DoesNotContain(Grid.TileIndex(s, u.Pos.X, u.Pos.Y), s.Mission.Alley!));
                 }
             }
         }

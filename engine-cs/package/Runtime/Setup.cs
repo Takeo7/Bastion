@@ -849,8 +849,9 @@ namespace Bastion.Engine
             bool Near(int x, int y, IEnumerable<Vec2> ps, double d) => ps.Any((p) => Js.Hypot(p.X - x, p.Y - y) < d);
             var dead = units.Where((u) => u.Team == Teams.Alien).Select((u) => (Vec2)u.Pos).ToList();
             var taken = new HashSet<int>(units.Select((u) => At(u.Pos.X, u.Pos.Y)));
-            // Nobody waits on fire.
+            // Nobody waits on fire, nor in the alley round a map that is one building (cuadro 194).
             foreach (var f in layout.Fires ?? new List<Fire>()) taken.UnionWith(f.Tiles);
+            taken.UnionWith(layout.Alley ?? new List<int>());
             // Nor in a police station's cell (H9): nobody goes in to finish them (Networking, R1: a Limpieza never won).
             foreach (var r in (layout.Interiors ?? new List<InteriorSite>()).SelectMany((x) => x.Rooms).Where((r) => r.Use == PoliceUses.Cells)) for (var y = r.Y; y < r.Y + r.H; y++) for (var x = r.X; x < r.X + r.W; x++) taken.Add(At(x, y));
             var inside = new List<Vec2>();
@@ -1145,6 +1146,7 @@ namespace Bastion.Engine
                 Lair = lair,
                 Boss = !string.IsNullOrEmpty(opts.Boss) ? units.FirstOrDefault((u) => u.Template == opts.Boss)?.Id : null,
                 Inside = oneBuilding ? true : (bool?)null,
+                Alley = layout.Alley != null ? new List<int>(layout.Alley) : null,
                 Seats = opts.Seats,
                 SearchArea = searchArea,
                 Survivor = searchArea != null ? objectiveUnit : null,
@@ -1286,7 +1288,8 @@ namespace Bastion.Engine
         /// (MissionState.Pieces): of a police station's racks, one (the one drawn with its rifles); of its evidence shelves,
         /// five in six; of the medicine cabinets anywhere, one in CabinetShare and at least one in each medical building;
         /// the rest always (some of them may still turn up nothing: Looting.RollPiece). Never one knocked down
-        /// (SearchPieces.Standing: drawn fallen, nothing in it; Producto, 18/11). Null on a map with none. (Public for its test.)
+        /// (SearchPieces.Standing: drawn fallen, nothing in it; Producto, 18/11); a camping's tents (cuadro 188). Null on a map
+        /// with none. (Public for its test.)
         /// </summary>
         public static void PlacePieces(GameState s, Rng rng)
         {
@@ -1334,6 +1337,20 @@ namespace Bastion.Engine
                 if (empty.Count > 0 && !stocked.Any(In)) stocked.Add(rng.Pick(empty));
             }
             held.AddRange(stocked.Select((p) => Grid.NodeOf(s, p)));
+            // Cuadro 188: a camping's tents, the military and the quarantine one always, one of the campers' in TentEmpty empty
+            // from the start; not the raiders' (G23.5: their stash is their crates). Last, so nothing above moves.
+            foreach (var site in (s.Interiors ?? new List<InteriorSite>()).Where((x) => x.Kind == InteriorKinds.Camping))
+            {
+                var camp = site.Rooms.FirstOrDefault((r) => r.Use == CampUses.Raiders);
+                foreach (var d in site.Dressing.Where((d) => d.Block != null && SearchPieces.Tents.Contains(d.Kind)))
+                {
+                    var at = new Pos { X = d.X, Y = d.Y, Z = d.Z };
+                    if (camp != null && d.X >= camp.X && d.Y >= camp.Y && d.X < camp.X + camp.W && d.Y < camp.Y + camp.H) continue;
+                    any = true;
+                    if (!SearchPieces.Standing(s, at, d.Kind)) continue;
+                    if (d.Kind == SearchPieces.TentMilitary || rng.Int(Looting.TentEmpty) != 0) held.Add(Grid.NodeOf(s, at));
+                }
+            }
             s.Mission.Pieces = any ? held.OrderBy((n) => n).ToList() : null;
         }
 

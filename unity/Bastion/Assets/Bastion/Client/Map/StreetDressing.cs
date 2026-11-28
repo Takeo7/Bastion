@@ -68,6 +68,8 @@ namespace Bastion.Client.Map
             bool Free(int x, int y) => Tile(x, y) == TileKinds.Floor && Level(x, y) == 0;
             bool Street(int x, int y) => Kind(x, y) == GroundMap.Street;
             bool Paving(int x, int y) => Kind(x, y) == GroundMap.Open && !ground.IsLawn(y * w + x);
+            // (The alley round a map that is one building, cuadro 194: MissionState.Alley.)
+            var alley = new HashSet<int>(s.Mission?.Alley ?? new List<int>());
             bool Wallish(int x, int y)
             {
                 var t = Tile(x, y);
@@ -193,6 +195,32 @@ namespace Bastion.Client.Map
                             }
                             continue;
                         }
+                    }
+                    // An alley (cuadro 194), against its building's wall or its closure: what a back street gathers, more of
+                    // it than a pavement, small and at the foot of the wall (nothing that takes the tile: it is walked on).
+                    if (alley.Contains(y * w + x))
+                    {
+                        var sides = Grid.Dirs4.Where(dd => Wallish(px + dd.X, py + dd.Y) || Tile(px + dd.X, py + dd.Y) == null).ToList();
+                        if (sides.Count > 0 && r(5) < 0.34 * density)
+                        {
+                            var d = sides[(int)Math.Floor(r(4) * sides.Count) % sides.Count];
+                            int alongX = -d.Y, alongY = d.X;
+                            int n = 1 + (int)Math.Floor(r(6) * 3);
+                            for (int k = 0; k < n; k++)
+                            {
+                                double u = (r(10 + k) - 0.5) * 0.7;
+                                double pick = r(20 + k);
+                                string id = pick < 0.6 ? (r(30 + k) * 2 < 1 ? "trashBag" : "trashBag2") : pick < 0.72 ? "pebbles" : r(40 + k) < 0.5 ? "tire" : "pallet";
+                                double yaw = r(50 + k) * Math.PI * 2;
+                                output.Add(FrameArt.Placed(id, cx + d.X * 0.34 + alongX * u, 0, cz + d.Y * 0.34 + alongY * u, Math.Cos(yaw), Math.Sin(yaw), id != "pallet" && id != "tire" && id != "pebbles", 1, 0.75 + r(60 + k) * 0.2));
+                            }
+                        }
+                        else if (r(7) < 0.1 * density)
+                        {
+                            double yaw = r(8) * Math.PI * 2;
+                            output.Add(FrameArt.Placed(r(9) < 0.75 ? "tuftLow" : "tuft", cx + (r(11) - 0.5) * 0.6, 0, cz + (r(12) - 0.5) * 0.6, Math.Cos(yaw), Math.Sin(yaw), false, 1, 0.7 + r(13) * 0.5));
+                        }
+                        continue;
                     }
                     // Weeds in the cracks of the paving and in the gutters; a bike or a tyre in the road.
                     if ((Paving(x, y) || Street(x, y)) && r(7) < 0.05 * density)

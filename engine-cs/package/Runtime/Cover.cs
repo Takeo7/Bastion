@@ -23,6 +23,8 @@ namespace Bastion.Engine
         public static int[] CoverSides(GameState s, Pos at, bool byKind = false)
         {
             var p = Grid.ToPos(at);
+            // A flight's tile (cuadro 189): no cover, as out in the open.
+            if (Flights.MidFlight(s, p)) return new int[4];
             return Grid.Dirs4.Select((d) => Grid.CoverAt(s, p, new Vec2 { X = p.X + d.X, Y = p.Y + d.Y }, byKind)).ToArray();
         }
 

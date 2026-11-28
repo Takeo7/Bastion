@@ -282,6 +282,25 @@ namespace Bastion.Engine
         /// east or west, along y): an office's meeting table, 2 (Arte, 17/11: Office's are 4 m long). Null: one.
         /// </summary>
         public int? Length { get; set; }
+        /// <summary>
+        /// Cuadro 188 (Arturo, 28/11): a tent's block of tiles in the map's frame (CampDetailKinds.TentDome, TentLong,
+        /// TentMilitary), searched as one from beside any of them (Looting.TentAt). Null on anything else, and on a map made
+        /// before the 0.14.16.
+        /// </summary>
+        public TileBlock? Block { get; set; }
+    }
+
+    /// <summary>A block of tiles on the ground: its first tile (the one nearest the map's origin) and its size.</summary>
+    public sealed class TileBlock
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int W { get; set; }
+        public int H { get; set; }
+
+        public bool Holds(int x, int y) => x >= X && y >= Y && x < X + W && y < Y + H;
+
+        public TileBlock Copy() => new TileBlock { X = X, Y = Y, W = W, H = H };
     }
 
     /// <summary>
@@ -319,7 +338,7 @@ namespace Bastion.Engine
             var rooms = new List<InteriorRoom>();
             foreach (var r in Rooms) rooms.Add(new InteriorRoom { X = r.X, Y = r.Y, W = r.W, H = r.H, Z = r.Z, Use = r.Use });
             var dressing = new List<InteriorDetail>();
-            foreach (var d in Dressing) dressing.Add(new InteriorDetail { Kind = d.Kind, X = d.X, Y = d.Y, Z = d.Z, Facing = d.Facing, Variant = d.Variant, Length = d.Length });
+            foreach (var d in Dressing) dressing.Add(new InteriorDetail { Kind = d.Kind, X = d.X, Y = d.Y, Z = d.Z, Facing = d.Facing, Variant = d.Variant, Length = d.Length, Block = d.Block?.Copy() });
             return new InteriorSite { Kind = Kind, X = X, Y = Y, W = W, H = H, Rooms = rooms, Dressing = dressing };
         }
     }

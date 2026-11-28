@@ -396,17 +396,19 @@ namespace Bastion.Engine
             var sideLength = Math.Max(W, H);
             var podGap = Math.Max(PodDistance, (int)Js.Round(sideLength / 3.0));
             var podSpread = Math.Max(11, (int)Js.Round(sideLength / 4.5));
+            // Nobody in the alley round a map that is one building (cuadro 194).
+            var alley = new HashSet<int>((c.Alley ?? new List<Vec2>()).Select((p) => c.I(p.X, p.Y)));
             var candidates = Shuffle(
                 Enumerable.Range(0, c.Tiles.Count).Select((i) => V(i % c.Width, (int)Math.Floor((double)i / c.Width))).Where(
                     // On the maps that are one building of H9, indoors only: the strip is the squad's.
-                    (p) => Standable(p) && Dist(p, squadCenter) >= podGap && (!Sites.IndoorsOnly(site) || c.GroundAt(p.X, p.Y) == Indoor)).ToList(),
+                    (p) => Standable(p) && Dist(p, squadCenter) >= podGap && (!Sites.IndoorsOnly(site) || c.GroundAt(p.X, p.Y) == Indoor) && !alley.Contains(c.I(p.X, p.Y))).ToList(),
                 rng);
             bool Spread(Vec2 p, int gap) => anchors.All((a) => Dist(a, p) >= gap);
             // A group round its anchor; on the maps that are one building, of those indoors only (a group by the back door
             // spilled out into the police station's yard).
             List<Vec2> PodAt(Vec2 p, int size)
             {
-                var all = Cluster(c, reach, p, size, taken);
+                var all = Cluster(c, reach, p, size, taken).Where((q) => !alley.Contains(c.I(q.X, q.Y))).ToList();
                 return Sites.IndoorsOnly(site) ? all.Where((q) => c.GroundAt(q.X, q.Y) == Indoor).ToList() : all;
             }
             foreach (var size in opts.PodSizes)
@@ -777,6 +779,7 @@ namespace Bastion.Engine
                     : null,
                 // `...(route ? { route } : {})`: none for 0 either.
                 Route = route != null && route != 0 ? route : null,
+                Alley = c.Alley != null && c.Alley.Count > 0 ? c.Alley.Select(T).Select((q) => q.Y * FW + q.X).OrderBy((i) => i).ToList() : null,
             };
         }
 

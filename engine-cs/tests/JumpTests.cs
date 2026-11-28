@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Bastion.Engine;
 using Xunit;
@@ -7,8 +8,8 @@ using static Bastion.Engine.Tests.Step2Helpers;
 namespace Bastion.Engine.Tests
 {
     /// <summary>
-    /// N2 (Arturo, 22/11, cuadro 119): jumping down off a storey hurts, a point a storey (Content.FallDamage), through armour, and
-    /// may kill; no cap on the storeys; only movement, no noise. The dead jump and get hurt; the living never jump (they take the
+    /// N2 (Arturo, 22/11, cuadro 119): jumping down off a storey hurts, through armour, and may kill; cuadro 189 (28/11): 1–2 off
+    /// the first floor, 2–3 off the second, N to N + 1 off N (Paths.FallDamageOf); no cap on the storeys; only movement, no noise. The dead jump and get hurt; the living never jump (they take the
     /// stairs). Off a hill (the ground's own heights) it doesn't hurt, and its cap stays.
     /// </summary>
     public class JumpTests
@@ -48,7 +49,7 @@ namespace Bastion.Engine.Tests
                 var r = Exec(s, new MoveCommand { Unit = "s1", To = to });
                 Assert.True(r.Ok, r.Error);
                 Assert.True(Grid.SamePos(to, u.Pos));
-                Assert.Equal(9 - z * Content.FallDamage, u.Hp);
+                Assert.InRange(u.Hp, 9 - z - 1, 9 - z);
                 // Only movement: no noise of its own.
                 Assert.Empty(Of<NoiseEvent>(r.Events!));
             }
@@ -79,7 +80,39 @@ namespace Bastion.Engine.Tests
             Assert.False(Paths.ComputeReach(s, raider, Paths.FullMoves(raider)).Cost.ContainsKey(Grid.NodeOf(s, P(7, 0))));
             var reach = Paths.ComputeReach(s, zombie, Paths.FullMoves(zombie));
             NewSim(s).MoveAlong(zombie, Paths.BuildPath(s, zombie, reach, below)!, 1);
-            Assert.Equal(Content.Templates[TemplateIds.Zombie].Hp - 2 * Content.FallDamage, zombie.Hp);
+            var hp = Content.Templates[TemplateIds.Zombie].Hp;
+            Assert.InRange(zombie.Hp, hp - 3, hp - 2);
+        }
+
+        [Fact(DisplayName = "cuadro 189: off the first floor 1 or 2, off the second 2 or 3, rolled at the fall; the way's warning says both")]
+        public void OneToTwoOffTheFirstTwoToThreeOffTheSecond()
+        {
+            foreach (var z in new[] { 1, 2 })
+            {
+                var seen = new HashSet<int>();
+                for (var seed = 1; seed <= 40; seed++)
+                {
+                    var s = Block();
+                    var u = AddUnit(s, "s1", TemplateIds.Rookie, 5, 2, z);
+                    u.Hp = 9;
+                    u.Armor = 2;
+                    AddUnit(s, "a1", TemplateIds.Zombie, 11, 0);
+                    var to = P(7, 2);
+                    var reach = Paths.ComputeReach(s, u, Paths.FullMoves(u));
+                    Assert.Equal((z, z + 1), Paths.FallDamageAlong(s, u.Pos, Paths.BuildPath(s, u, reach, to)!));
+                    var r = Rules.ExecuteCommand(s, new MoveCommand { Unit = "s1", To = to }, 0, new List<int> { 0 }, new Rng(seed));
+                    Assert.True(r.Ok, r.Error);
+                    // Through the armour: the damage is the health it lost, none mitigated.
+                    var hurt = Of<DamagedEvent>(r.Events!).Single();
+                    Assert.Equal((9 - u.Hp, 0), (hurt.Amount, hurt.Mitigated));
+                    seen.Add(hurt.Amount);
+                }
+                Assert.Equal(new[] { z, z + 1 }, seen.OrderBy((d) => d));
+            }
+            // No fall, nothing.
+            var flat = Block();
+            var v = AddUnit(flat, "s1", TemplateIds.Rookie, 8, 2);
+            Assert.Equal((0, 0), Paths.FallDamageAlong(flat, v.Pos, new List<Pos> { P(9, 2), P(10, 2) }));
         }
 
         /// <summary>The block with a ladder down from its first floor's corner (5, 0) to the ground's (6, 0).</summary>

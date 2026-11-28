@@ -78,6 +78,16 @@ namespace Bastion.UI.Combat
         static string SearchVerb(string spot) => (spot != null && Lore.SearchSpots.TryGetValue(spot, out var s) ? s.Verb : "Abrir").ToLowerInvariant();
 
         /// <summary>
+        /// Where pointing at `p` searches (cuadro 188, Arturo 28/11: «Que se registren»): a camping's tent is searched at its
+        /// mark's tile from beside any of its tiles (Looting.TentAt), so any tile of it stands for that one; anything else,
+        /// itself.
+        /// </summary>
+        Pos SpotTile(Pos p) => p != null && State != null && Looting.TentAt(State, p) is InteriorDetail tent ? new Pos { X = tent.X, Y = tent.Y, Z = p.Z } : p;
+
+        /// <summary>How high a tent's mark stands over its floor, in tiles, without Arte's top of it (SearchOutline.TopOf): the tall ones, and the campers'.</summary>
+        const float TentHighMark = 2.1f, TentLowMark = 1.45f;
+
+        /// <summary>
         /// Whether a click on `tile` searches it now: within `u`'s hands (HandTiles) and nothing stops it. A body is one only
         /// then; elsewhere its tile is a tile like any other (Arturo, 18/11, U9: «solo cuando estás al lado»).
         /// </summary>
@@ -361,6 +371,12 @@ namespace Bastion.UI.Combat
                 var spot = Looting.SearchSpot(v, at);
                 var high = BodyLike(spot) || FallenWithGear(v, at) != null ? SearchBodyHeight : spot == Looting.CarBoot || spot == Looting.PoliceBoot ? SearchBootHeight : LootMarkHeight;
                 var world = Board.TileToWorld(v, at, high * Board.Tile);
+                // A tent (cuadro 188): over the middle of its tiles, not over its mark's corner.
+                if (Looting.TentAt(v, at) is InteriorDetail tent && tent.Block is TileBlock b)
+                {
+                    var floor = Board.TileToWorld(v, at).y;
+                    world = Board.Corner(b.X, b.Y, floor + (spot == SearchPieces.TentMilitary ? TentHighMark : TentLowMark) * Board.Tile) + new Vector3(b.W * 0.5f * Board.Tile, 0, -b.H * 0.5f * Board.Tile);
+                }
                 if (Bastion.Client.Units.SearchOutline.TopOf(v, at) is float top) world.y = top + SearchOverTop;
                 list.Add(new WorldTagView
                 {

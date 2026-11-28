@@ -252,6 +252,17 @@ namespace Bastion.Engine
                     if (spentAll || ev.Ap >= 2) Deed(s, u.Id, DeedIds.Run);
                     break;
                 }
+                case DoorBrokenEvent ev:
+                {
+                    // Cuadro 190: broken for good, and the one who broke it has nothing left this turn.
+                    var node = Grid.NodeOf(s, ev.Pos);
+                    var broken = s.Mission.BrokenDoors ??= new List<int>();
+                    if (!broken.Contains(node)) broken.Add(node);
+                    var u = UnitOf(s, ev.Unit);
+                    u.Ap = 0;
+                    u.Moves = 0;
+                    break;
+                }
                 case WalkBlockedEvent ev:
                 {
                     // Note 12 (28/11): the way not walked, back to its movement (and off what it hauled with the wounded).
@@ -1538,6 +1549,8 @@ namespace Bastion.Engine
                     AntiviralAt = m.AntiviralAt,
                     Locked = CopyInts(m.Locked),
                     Pits = CopyInts(m.Pits),
+                    Alley = CopyInts(m.Alley),
+                    BrokenDoors = CopyInts(m.BrokenDoors),
                     KeyHolder = m.KeyHolder,
                     Key = m.Key != null ? Gears.CloneGear(m.Key) : null,
                     Reinforcements = m.Reinforcements.Select(CopyReinforcement).ToList(),

@@ -117,6 +117,9 @@ namespace Bastion.Client.Units
             public Transform body;
             public Pos place;
             public bool dead;
+            /// <summary>How far its root is tipped to lie along a flight of stairs it died on (degrees), and about what (StairBodies).</summary>
+            public float stairTilt;
+            public Vector3 stairAxis;
             /// <summary>When it was seen to die (Time.time; −1 alive, −∞ dead before it was looked at).</summary>
             public float diedAt = -1;
             public bool sawAlive;
@@ -615,6 +618,7 @@ namespace Bastion.Client.Units
         void Step(float dt)
         {
             clock += dt;
+            StairBodies(dt);
             var cutaway = Map.Cutaway.Current;
             // (Out of play, a lab's: every figure stepped, as its strips have them.)
             var eye = (Application.isPlaying && !StepAll) || CullOutOfPlay ? Camera.main : null;

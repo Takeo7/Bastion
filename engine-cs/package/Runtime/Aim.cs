@@ -193,9 +193,15 @@ namespace Bastion.Engine
         }
 
         /// <summary>Adjacent and on the same level: a blade can't reach someone on the roof above, or on the storey above.</summary>
-        /// <remarks>Across a police cell's bars too (AcrossBars; Arturo, 17/11): the caged bite through them, and are struck so.</remarks>
+        /// <remarks>
+        /// Across a police cell's bars too (AcrossBars; Arturo, 17/11): the caged bite through them, and are struck so. On a
+        /// flight's tile, only along the flight (cuadros 189 and 196): its next tile, its foot, its landing; never over its banister.
+        /// </remarks>
         public static bool InMeleeReach(GameState s, Pos a, Pos b)
         {
+            // On a flight's tile (cuadro 189), only along the flight, either way: the next tile of it, its foot, its landing (a
+            // storey up: Flights.TopAndLanding). Not from the side over its banister (cuadro 196, Arturo: «Solo a lo largo»).
+            if (Flights.MidFlight(s, a) || Flights.MidFlight(s, b)) return Paths.StepBetween(s, a, b) != null;
             return (Adjacent(a, b) || AcrossBars(s, a, b)) && Grid.HeightAt(s, a) == Grid.HeightAt(s, b);
         }
 

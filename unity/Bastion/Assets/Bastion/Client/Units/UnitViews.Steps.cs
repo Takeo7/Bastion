@@ -46,6 +46,34 @@ namespace Bastion.Client.Units
             return (Bastion.Engine.Grid.Dirs4[on.Flight.Up], on.Flight.Tiles.Count, new Pos { X = low.X, Y = low.Y, Z = on.Flight.Z }, on.Step);
         }
 
+        /// <summary>How fast a body on a flight of stairs is tipped to lie along it (degrees a second).</summary>
+        const float StairTip = 70;
+
+        /// <summary>
+        /// The dead on a step of a flight of several tiles (cuadro 189, Arturo 28/11: since the 0.14.16 one stops, fights and
+        /// dies there): its body tipped about its feet to lie along the flight's slope, its uphill end up, as it settles;
+        /// level, its clip's lying flat stuck out through the banisters at its step's height. One that rises or is no longer
+        /// there, upright again at once.
+        /// </summary>
+        void StairBodies(float dt)
+        {
+            foreach (var v in views.Values)
+            {
+                if (v.root == null) continue;
+                var f = v.dead && v.place != null ? FlightOf(v.place) : null;
+                float want = 0;
+                if (f is { } on && on.n > 1)
+                {
+                    want = Mathf.Atan2(MapSpace.Storey, on.n * MapSpace.Tile) * Mathf.Rad2Deg;
+                    if (v.stairTilt == 0) v.stairAxis = Vector3.Cross(new Vector3(on.d.X, 0, -on.d.Y), Vector3.up).normalized;
+                }
+                if (Mathf.Approximately(want, v.stairTilt)) continue;
+                float next = want > v.stairTilt ? Mathf.Min(want, v.stairTilt + StairTip * dt) : want;
+                v.root.rotation = Quaternion.AngleAxis(next - v.stairTilt, v.stairAxis) * v.root.rotation;
+                v.stairTilt = next;
+            }
+        }
+
         /// <summary>Where one stands on p in 0.10.1's frame (tiles): standAt.</summary>
         Vector3 StandTiles(Pos p)
         {

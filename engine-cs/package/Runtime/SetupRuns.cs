@@ -209,7 +209,7 @@ namespace Bastion.Engine
                 {
                     var p = At(i);
                     return fromBus.ContainsKey(i) && !Abilities.InEvacZone(s, p) && !Burning.At(s, p) && (s.Ground == null || i >= s.Ground.Count || s.Ground[i] != 2)
-                        && (s.Storeys == null || i >= s.Storeys.Count || s.Storeys[i] == 0) && Flights.CanStopAt(s, p) && (Grid.UnitAt(s, p) is not Unit o || ours.Contains(o))
+                        && (s.Storeys == null || i >= s.Storeys.Count || s.Storeys[i] == 0) && Flights.CanPlaceAt(s, p) && (Grid.UnitAt(s, p) is not Unit o || ours.Contains(o))
                         && Clear(p) >= least;
                 }
                 var band = fromBus.Keys.Where((i) => fromBus[i] >= near * usual && fromBus[i] <= far * usual && Free(i, clear)).OrderBy((i) => i).ToList();
@@ -317,7 +317,7 @@ namespace Bastion.Engine
             {
                 var p = At(i);
                 return fromBus.ContainsKey(i) && Grid.CanStandOn(Grid.KindAt(s, p)) && !(s.Ground != null && i < s.Ground.Count && s.Ground[i] == 4)
-                    && !Abilities.InEvacZone(s, p) && !Burning.At(s, p) && Flights.CanStopAt(s, p) && Grid.UnitAt(s, p) == null;
+                    && !Abilities.InEvacZone(s, p) && !Burning.At(s, p) && Flights.CanPlaceAt(s, p) && Grid.UnitAt(s, p) == null;
             }
             var tiles = fromBus.Keys.OrderBy((i) => i).ToList();
             List<int> Shuffled(List<int> xs)
@@ -668,8 +668,8 @@ namespace Bastion.Engine
                 var own = Buildings.Of(s, vip.Pos);
                 var homes = own >= 0 ? new HashSet<int> { own } : new HashSet<int>(Grid.Dirs4.Select((d) => Buildings.Of(s, new Pos { X = vip.Pos.X + d.X, Y = vip.Pos.Y + d.Y, Z = vip.Pos.Z })).Where((b) => b >= 0));
                 bool Fits(Pos p) => (walk == null || walk.Contains(Grid.NodeOf(s, p))) && (homes.Count == 0 ? Buildings.Of(s, p) < 0 : homes.Contains(Buildings.Of(s, p)));
-                var to = Nearest(s, vip.Pos, (p) => !Rules.BadSpot(s, p) && Grid.KindAt(s, p) == TileKinds.Floor && Grid.UnitAt(s, p) == null && Flights.CanStopAt(s, p) && Fits(p))
-                    ?? Nearest(s, vip.Pos, (p) => !Rules.DoorSpot(s, p) && Grid.KindAt(s, p) == TileKinds.Floor && Grid.UnitAt(s, p) == null && Flights.CanStopAt(s, p) && Fits(p));
+                var to = Nearest(s, vip.Pos, (p) => !Rules.BadSpot(s, p) && Grid.KindAt(s, p) == TileKinds.Floor && Grid.UnitAt(s, p) == null && Flights.CanPlaceAt(s, p) && Fits(p))
+                    ?? Nearest(s, vip.Pos, (p) => !Rules.DoorSpot(s, p) && Grid.KindAt(s, p) == TileKinds.Floor && Grid.UnitAt(s, p) == null && Flights.CanPlaceAt(s, p) && Fits(p));
                 if (to != null)
                 {
                     var area = s.Mission.SearchArea;
@@ -946,11 +946,12 @@ namespace Bastion.Engine
         // ------------------------------------------------------ the hospital only inside
 
         /// <summary>
-        /// The dead of a map that is one building (H7; Gameplay, 16/11: about a third on each storey, in rooms, «patients in
-        /// beds fit the place»): its groups and its lone dead, shared out over its storeys, the biggest first to the storey
-        /// with fewest so far; up there each group in a room of its own, not the corridor (a storey's biggest), a ward first
-        /// (MedicalUses.Ward), beside its beds (a bed is furniture: nobody stands on it) and then round them, its round that
-        /// room. On the ground floor, where they were; a Guarida's guard by its box. As many as before.
+        /// The dead of a map that is one building (H7; Gameplay, 16/11: in rooms, «patients in beds fit the place»; cuadro 190,
+        /// 28/11: how many upstairs drawn at the start, UpstairsLeast to UpstairsMost of them all): its groups and its lone
+        /// dead, some taken up to its upper storeys at random; up there each group in a room of its own, not the corridor (a
+        /// storey's biggest), a ward first (MedicalUses.Ward), beside its beds (a bed is furniture: nobody stands on it) and
+        /// then round them, its round that room. On the ground floor, where they were; a Guarida's guard by its box. As many
+        /// as before.
         /// </summary>
         private static void UpstairsDead(MissionLayout layout, List<Unit> units, List<Pod> pods, Rng rng)
         {
@@ -1010,18 +1011,17 @@ namespace Bastion.Engine
                 var beds = sites.SelectMany((m) => m.Dressing ?? new List<MedicalDetail>()).Where((d) => d.Z == z && (d.Kind == MedicalDetailKinds.CoveredBed || d.Kind == MedicalDetailKinds.BareBed)).Select((d) => (d.X, d.Y)).ToList();
                 byBed[z] = new HashSet<int>(beds.SelectMany((b) => Grid.Dirs4.Select((d) => (b.X + d.X, b.Y + d.Y))).Where((p) => p.Item1 >= 0 && p.Item2 >= 0 && p.Item1 < w && p.Item2 < layout.Height).Select((p) => p.Item2 * w + p.Item1));
             }
-            var count = new int[floors];
-            foreach (var g in groups)
+            // Cuadro 190 (Arturo, 28/11: «Solo donde ya los hay»): how many go up is drawn at the start, from UpstairsLeast to
+            // UpstairsMost of them all, the groups in an order drawn, each up while it fits, on an upper storey drawn; the rest
+            // stay where they were. None come up later: the horde lands on the ground (ChooseDropZone).
+            var total = groups.Sum((g) => g.Units.Count);
+            var target = rng.Range((int)Math.Ceiling(total * UpstairsLeast), (int)Math.Floor(total * UpstairsMost));
+            var up = 0;
+            foreach (var g in Drawn(groups, rng))
             {
-                var placed = false;
-                foreach (var z in Enumerable.Range(0, floors).OrderBy((k) => count[k]).ThenBy((k) => k))
+                if (up + g.Units.Count > target) continue;
+                foreach (var z in Drawn(Enumerable.Range(1, floors - 1).ToList(), rng))
                 {
-                    if (z == 0)
-                    {
-                        placed = true;
-                        count[0] += g.Units.Count;
-                        break;
-                    }
                     if (!rooms.TryGetValue(z, out var list)) continue;
                     List<int> Free(List<int> room) => room.Where((i) => !taken.Contains(z * area + i)).ToList();
                     var fit = list.Select((r, k) => (R: r, K: k)).Where((r) => Free(r.R).Count >= g.Units.Count).ToList();
@@ -1031,6 +1031,9 @@ namespace Bastion.Engine
                     if (best.Count == 0) best = fit;
                     var ward = best.Where((r) => r.R.Any(wards[z].Contains)).ToList();
                     if (ward.Count > 0) best = ward;
+                    // One with beds, first (cuadro 190: fewer go up, and they would miss them).
+                    var bedded = best.Where((r) => Free(r.R).Any(byBed[z].Contains)).ToList();
+                    if (bedded.Count > 0) best = bedded;
                     var (room, index) = best[rng.Int(best.Count)];
                     used.Add((z, index));
                     var free = Free(room);
@@ -1047,12 +1050,25 @@ namespace Bastion.Engine
                     }
                     g.Pod.Patrol = new List<Pos> { new Pos { X = anchor % w, Y = anchor / w, Z = z } };
                     g.Pod.PatrolIndex = 0;
-                    count[z] += g.Units.Count;
-                    placed = true;
+                    up += g.Units.Count;
                     break;
                 }
-                if (!placed) count[0] += g.Units.Count;
             }
+        }
+
+        /// <summary>Cuadro 190: the share of a one-building map's dead that start upstairs, at least and at most (UpstairsDead).</summary>
+        public const double UpstairsLeast = 1.0 / 6, UpstairsMost = 2.0 / 3;
+
+        /// <summary>`xs` in an order drawn on `rng` (Fisher–Yates), a new list.</summary>
+        private static List<T> Drawn<T>(List<T> xs, Rng rng)
+        {
+            var out_ = new List<T>(xs);
+            for (var i = out_.Count - 1; i > 0; i--)
+            {
+                var j = rng.Int(i + 1);
+                (out_[i], out_[j]) = (out_[j], out_[i]);
+            }
+            return out_;
         }
 
         /// <summary>
@@ -1128,7 +1144,7 @@ namespace Bastion.Engine
             // Nobody in it: the dead there out to the nearest free tiles of the station.
             var soldier = s.Units.FirstOrDefault((u) => u.Team == Teams.Xcom && u.Alive);
             var free = Enumerable.Range(0, s.Width * s.Height).Select((i) => new Pos { X = i % s.Width, Y = i / s.Width, Z = 0 })
-                .Where((p) => !In(p.X, p.Y) && Grid.IsWalkable(Grid.KindAt(s, p)) && Flights.CanStopAt(s, p) && InteriorSite.UseAt(s, p) != null && InteriorSite.UseAt(s, p) != PoliceUses.Cells)
+                .Where((p) => !In(p.X, p.Y) && Grid.IsWalkable(Grid.KindAt(s, p)) && Flights.CanPlaceAt(s, p) && InteriorSite.UseAt(s, p) != null && InteriorSite.UseAt(s, p) != PoliceUses.Cells)
                 .OrderBy((p) => Math.Abs(p.X - (armory.X + armory.W / 2)) + Math.Abs(p.Y - (armory.Y + armory.H / 2))).ThenBy((p) => Grid.NodeOf(s, p)).ToList();
             foreach (var u in s.Units.Where((u) => u.Alive && u.Team == Teams.Alien && u.Pos.Z == 0 && In(u.Pos.X, u.Pos.Y)).ToList())
             {
@@ -1283,7 +1299,7 @@ namespace Bastion.Engine
                 foreach (var n in walk)
                 {
                     var p = Grid.PosOf(s, n);
-                    if (!Flights.CanStopAt(s, p) || Grid.UnitAt(s, p) != null) continue;
+                    if (!Flights.CanPlaceAt(s, p) || Grid.UnitAt(s, p) != null) continue;
                     var d = Grid.Distance(u.Pos, p) + 100 * Math.Abs(p.Z - u.Pos.Z);
                     if (d >= far) continue;
                     best = p;

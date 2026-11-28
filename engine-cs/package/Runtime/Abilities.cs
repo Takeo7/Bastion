@@ -115,7 +115,7 @@ namespace Bastion.Engine
         {
             if (u.Carrying == null) return new List<Pos>();
             return Grid.Dirs8.Select((d) => new Pos { X = u.Pos.X + d.X, Y = u.Pos.Y + d.Y, Z = u.Pos.Z })
-                .Where((p) => Grid.InBounds(s, p.X, p.Y) && Grid.IsWalkable(Grid.KindAt(s, p)) && Flights.CanStopAt(s, p) && Grid.UnitAt(s, p) == null && Looting.ReachesToSearch(s, u.Pos, p))
+                .Where((p) => Grid.InBounds(s, p.X, p.Y) && Grid.IsWalkable(Grid.KindAt(s, p)) && Flights.CanPlaceAt(s, p) && Grid.UnitAt(s, p) == null && Looting.ReachesToSearch(s, u.Pos, p))
                 .ToList();
         }
 
@@ -229,10 +229,25 @@ namespace Bastion.Engine
         public static bool LockedBeside(GameState s, Unit u) => Grid.Dirs8.Select((d) => new Pos { X = u.Pos.X + d.X, Y = u.Pos.Y + d.Y, Z = u.Pos.Z })
             .Any((p) => Grid.KindAt(s, p) == TileKinds.Door && Looting.LockedAt(s, p) && Looting.ReachesToSearch(s, u.Pos, p));
 
+        /// <summary>Cuadro 190: why a broken door doesn't close (Lore.DoorText).</summary>
+        public const string DoorBrokenRefusal = Lore.DoorText.Refusal;
+
+        /// <summary>Cuadro 190: a broken door beside `u`, and none open to close.</summary>
+        private static bool BrokenBeside(GameState s, Unit u) => Grid.Dirs8.Any((d) =>
+        {
+            var p = new Pos { X = u.Pos.X + d.X, Y = u.Pos.Y + d.Y, Z = u.Pos.Z };
+            return Grid.InBounds(s, p.X, p.Y) && Grid.KindAt(s, p) == TileKinds.DoorOpen && Broken(s, p) && Looting.ReachesToSearch(s, u.Pos, p);
+        });
+
+        /// <summary>Cuadro 190: whether the door on `p` is one the dead broke (MissionState.BrokenDoors): open for good.</summary>
+        public static bool Broken(GameState s, Pos p) => s.Mission.BrokenDoors != null && s.Mission.BrokenDoors.Contains(Grid.NodeOf(s, p));
+
         public static List<Pos> DoorTiles(GameState s, Unit u, string kind)
         {
             return Grid.Dirs8.Select((d) => new Pos { X = u.Pos.X + d.X, Y = u.Pos.Y + d.Y, Z = u.Pos.Z })
                 .Where((p) => Grid.KindAt(s, p) == kind && Looting.ReachesToSearch(s, u.Pos, p) && !(kind == TileKinds.DoorOpen && Grid.UnitAt(s, p) != null))
+                // Cuadro 190: one the dead broke stays open.
+                .Where((p) => kind != TileKinds.DoorOpen || !Broken(s, p))
                 // A locked one (G23.1) only with the key.
                 .Where((p) => kind != TileKinds.Door || !Looting.LockedAt(s, p) || Looting.KeyOf(u) != null)
                 .ToList();
@@ -398,7 +413,7 @@ namespace Bastion.Engine
                     if (DoorTiles(s, u, TileKinds.Door).Count == 0) return LockedBeside(s, u) ? "Está cerrada. Hace falta la llave." : "No hay ninguna puerta cerrada a tu lado.";
                     break;
                 case AbilityIds.CloseDoor:
-                    if (DoorTiles(s, u, TileKinds.DoorOpen).Count == 0) return "No hay ninguna puerta abierta a tu lado.";
+                    if (DoorTiles(s, u, TileKinds.DoorOpen).Count == 0) return BrokenBeside(s, u) ? DoorBrokenRefusal : "No hay ninguna puerta abierta a tu lado.";
                     break;
                 case AbilityIds.Smash:
                     if (BreakablesBeside(s, u.Pos).Count == 0) return "No hay ninguna puerta ni barricada a su lado.";
@@ -497,7 +512,8 @@ namespace Bastion.Engine
         /// tile if nobody stands there, else on the first free tile a step away on its
         /// floor (not a shut door); null with none, and it can't rise yet. Nobody
         /// rises on top of anyone (Arturo, 19/10). One that fell on a flight of stairs
-        /// gets up off it, at its nearer end (flights.ts: nobody stops there).
+        /// gets up there (cuadro 189: a tile to stop on), or with someone on it, at its
+        /// nearer end.
         /// </summary>
         public static Pos? RiseSpot(GameState s, Unit corpse)
         {

@@ -73,41 +73,45 @@ namespace Bastion.Engine.Tests
 
         // ------------------------------------------------------------ a flight of stairs of several tiles
 
-        [Fact(DisplayName = "a flight of stairs of several tiles › is no place to stop: never a destination, nor a path end, a step-out or a place to rise or drop things")]
+        [Fact(DisplayName = "a flight of stairs of several tiles › a place to stop since cuadro 189, never to be put on; what is dropped on it lands at its nearer end; a body rises where it lies")]
         public void IsNoPlaceToStop()
         {
             // FlightsStep1Tests has this test without its lines on riseSpot (abilities.ts): here it is whole.
             var s = Hall();
             var u = AddUnit(s, "s1", TemplateIds.Assault, 2, 3);
             var reach = Paths.ComputeReach(s, u, 100);
-            // Walked across (the way up passes it), never stopped on.
+            // Walked across (the way up passes it), and since the 0.14.16 stopped on too (cuadro 189: «Que la escalera sean
+            // casillas tambien»), though nobody is put on it without walking there.
             foreach (var x in new[] { 4, 5, 6 })
             {
                 Assert.True(reach.Cost.Has(Grid.NodeOf(s, P(x, 3))));
-                Assert.False(Flights.CanStopAt(s, P(x, 3)));
-                Assert.Null(Paths.BuildPath(s, u, reach, P(x, 3)));
+                Assert.True(Flights.CanStopAt(s, P(x, 3)));
+                Assert.False(Flights.CanPlaceAt(s, P(x, 3)));
+                Assert.NotNull(Paths.BuildPath(s, u, reach, P(x, 3)));
             }
             var ends = Paths.Destinations(s, u, reach).Select((d) => d.Pos).ToList();
-            Assert.DoesNotContain(ends, (p) => Flights.MidFlight(s, p));
+            Assert.Contains(ends, (p) => Flights.MidFlight(s, p));
             HasPlace(ends, P(3, 3));
             HasPlace(ends, P(7, 3, 1));
             SamePlaces(new[] { P(3, 3), P(4, 3), P(5, 3), P(6, 3), P(7, 3, 1), P(8, 3, 1) }, Paths.BuildPath(s, u, reach, P(8, 3, 1)));
-            // A move that can't reach the landing ends short of the flight: its foot is as far as it goes.
+            // A move that can't reach the landing ends on the flight, as far as it goes.
             var @short = Paths.ComputeReach(s, u, 3 * Paths.CostOrtho);
-            Assert.DoesNotContain(Paths.Destinations(s, u, @short).Select((d) => d.Pos), (p) => p.X > 3 && p.Y == 3);
+            Assert.Contains(Paths.Destinations(s, u, @short).Select((d) => d.Pos), (p) => p.X > 3 && p.Y == 3);
             // What a soldier falling on it carried lands at its nearer end.
             SamePlace(P(3, 3), Flights.RestingPlace(s, P(4, 3)));
             SamePlace(P(7, 3, 1), Flights.RestingPlace(s, P(6, 3)));
-            // A body on it rises at its nearer free end.
+            // A body on it rises where it lies (cuadro 189); with somebody there, at its nearer free end.
             var body = AddUnit(s, "a1", TemplateIds.Zombie, 5, 3, 0, (v) => v.Alive = false);
-            SamePlace(P(7, 3, 1), Abilities.RiseSpot(s, body));
+            SamePlace(P(5, 3), Abilities.RiseSpot(s, body));
             body.Pos = P(4, 3);
+            SamePlace(P(4, 3), Abilities.RiseSpot(s, body));
+            var on = AddUnit(s, "s3", TemplateIds.Assault, 4, 3);
             SamePlace(P(3, 3), Abilities.RiseSpot(s, body));
             AddUnit(s, "s2", TemplateIds.Assault, 3, 3);
             SamePlace(P(7, 3, 1), Abilities.RiseSpot(s, body));
         }
 
-        [Fact(DisplayName = "a flight of stairs of several tiles › a walk stopped on it goes back down to where it could stop; a patrol that sees the squad from it stops off it")]
+        [Fact(DisplayName = "a flight of stairs of several tiles › a walk stopped on it stops there (cuadro 189: a tile to stop on)")]
         public void AWalkStoppedOnItGoesBackDown()
         {
             var s = Hall();
@@ -119,10 +123,10 @@ namespace Bastion.Engine.Tests
             var client = Events.CloneState(s);
             var sim = NewSim(s, 1);
             sim.MoveAlong(u, path, 1);
-            SamePlace(P(3, 3), u.Pos);
-            Assert.Empty(OnFlights(s));
+            SamePlace(P(6, 3), u.Pos);
+            Assert.Single(OnFlights(s));
             foreach (var e in sim.Events) Events.ApplyEvent(client, e);
-            SamePlace(P(3, 3), client.Units.Find((x) => x.Id == "s1")!.Pos);
+            SamePlace(P(6, 3), client.Units.Find((x) => x.Id == "s1")!.Pos);
             s.Units = s.Units.Where((x) => x != other).ToList();
             u.Pos = P(11, 2);
 
@@ -157,7 +161,7 @@ namespace Bastion.Engine.Tests
 
         // ------------------------------------------------------------ the dead and the living on flights
 
-        [Fact(DisplayName = "the dead and the living on flights › a horde upstairs comes down the flight to a soldier below, and nobody ends a turn on it")]
+        [Fact(DisplayName = "the dead and the living on flights › a horde upstairs comes down the flight to a soldier below")]
         public void AHordeUpstairsComesDownTheFlight()
         {
             var s = Hall();
@@ -179,15 +183,14 @@ namespace Bastion.Engine.Tests
                 var sim = NewSim(s, turn);
                 foreach (var z in dead) z.Ap = 2;
                 sim.RunAlienTurn();
-                var on = OnFlights(s);
-                Assert.True(on.Count == 0, $"turn {turn}: {string.Join(" ", on)}");
+                // (Since cuadro 189 they may stop on it on the way, as anyone.)
                 down = dead.Count((z) => z.Alive && z.Pos.Z == 0);
                 if (down >= 2) break;
             }
             Assert.True(down >= 2, $"{down} down");
         }
 
-        [Fact(DisplayName = "the dead and the living on flights › a living enemy upstairs goes round by the flight to a soldier below it, and ends no move on it")]
+        [Fact(DisplayName = "the dead and the living on flights › a living enemy upstairs goes round by the flight to a soldier below it")]
         public void ALivingEnemyUpstairsGoesRoundByTheFlight()
         {
             var s = Hall();
@@ -202,12 +205,11 @@ namespace Bastion.Engine.Tests
             {
                 lancer.Ap = 2;
                 NewSim(s, turn).RunAlienTurn();
-                Assert.Empty(OnFlights(s));
             }
             Assert.Equal(0, Grid.HeightAt(s, lancer.Pos));
         }
 
-        [Fact(DisplayName = "the dead and the living on flights › the Hinchado, too slow to climb a flight of three in one action, waits at its foot and climbs it with both")]
+        [Fact(DisplayName = "the dead and the living on flights › the Hinchado, slow, climbs a flight of three (since cuadro 189 it may stop on it on the way)")]
         public void TheHinchadoWaitsAtItsFoot()
         {
             var s = Hall();
@@ -221,8 +223,6 @@ namespace Bastion.Engine.Tests
                 soldier.Hp = soldier.MaxHp;
                 bloater.Ap = 2;
                 NewSim(s, turn).RunAlienTurn();
-                var on = OnFlights(s);
-                Assert.True(on.Count == 0, $"turn {turn}: {string.Join(" ", on)}");
             }
             Assert.Equal(1, bloater.Pos.Z);
         }

@@ -849,21 +849,23 @@ namespace Bastion.UI.Combat
                             if (what.StartsWith("puntero="))
                             {
                                 var xy = what.Substring(8).Split('/');
-                                var aimed = new Pos { X = int.Parse(xy[0]), Y = int.Parse(xy[1]), Z = control.Level };
-                                var spot = (Vector2)control.Rig.Camera.WorldToScreenPoint(Board.TileToWorld(control.State, aimed));
+                                // («puntero=38/20/0»: a step of a flight of that storey, on its treads; cuadro 189.)
+                                var aimed = new Pos { X = int.Parse(xy[0]), Y = int.Parse(xy[1]), Z = xy.Length > 2 ? int.Parse(xy[2]) : control.Level };
+                                var spot = (Vector2)control.Rig.Camera.WorldToScreenPoint(xy.Length > 2 ? Board.WayPoint(control.State, aimed) : Board.TileToWorld(control.State, aimed));
                                 for (var k = 0; k < 4; k++)
                                 {
                                     InputSystem.QueueStateEvent(mouse, new MouseState { position = spot, delta = k == 0 ? new Vector2(1, 0) : Vector2.zero });
                                     await Awaitable.NextFrameAsync(destroyCancellationToken);
                                 }
-                                Debug.Log($"[lab] puntero {aimed.X}/{aimed.Y} en {spot.x:0},{spot.y:0}");
+                                Debug.Log($"[lab] puntero {aimed.X}/{aimed.Y} en {spot.x:0},{spot.y:0}: señala {(control.Hovered is Pos on ? $"{on.X}/{on.Y}/{on.Z}" : "nada")}");
                                 break;
                             }
                             if (what.StartsWith("raton="))
                             {
                                 var xy = what.Substring(6).Split('/');
-                                var aimed = new Pos { X = int.Parse(xy[0]), Y = int.Parse(xy[1]), Z = control.Level };
-                                var spot = (Vector2)control.Rig.Camera.WorldToScreenPoint(Board.TileToWorld(control.State, aimed));
+                                // («raton=38/20/0»: a step of a flight of that storey, on its treads; cuadro 189.)
+                                var aimed = new Pos { X = int.Parse(xy[0]), Y = int.Parse(xy[1]), Z = xy.Length > 2 ? int.Parse(xy[2]) : control.Level };
+                                var spot = (Vector2)control.Rig.Camera.WorldToScreenPoint(xy.Length > 2 ? Board.WayPoint(control.State, aimed) : Board.TileToWorld(control.State, aimed));
                                 for (var k = 0; k < 4; k++)
                                 {
                                     InputSystem.QueueStateEvent(mouse, new MouseState { position = spot, delta = k == 0 ? new Vector2(1, 0) : Vector2.zero });

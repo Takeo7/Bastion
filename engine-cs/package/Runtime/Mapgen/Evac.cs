@@ -65,6 +65,8 @@ namespace Bastion.Engine
                 }
                 if (c.ElevAt(n.X, n.Y) != level || Grid.IsWalkable(kind) || c.GroundAt(n.X, n.Y) == Out) continue;
                 var beyond = Add(n, d);
+                // Never a door from a building onto its alley (cuadro 194: none there before, RunMaps.NoAlleyDoors).
+                if (kind == TileKinds.Wall && c.In(beyond.X, beyond.Y) && c.AlleyAt.Contains(c.I(beyond.X, beyond.Y))) continue;
                 if (Reached(beyond) && c.ElevAt(beyond.X, beyond.Y) == level && (kind == TileKinds.Wall || Clearable(n)))
                 {
                     c.Force(n.X, n.Y, kind == TileKinds.Wall ? TileKinds.Door : TileKinds.Floor);

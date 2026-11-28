@@ -937,6 +937,9 @@ namespace Bastion.Client.Map
                     }
                     bool otherHinge = hingeSide != 0 && !Shuts(hingeSide) && Shuts(-hingeSide);
                     bool open = kind == TileKinds.DoorOpen;
+                    // (One the dead broke, cuadro 190: open for good, its leaf on the floor: WallsView.Leaf.)
+                    bool brokenDoor = open && s.Mission?.BrokenDoors != null && s.Mission.BrokenDoors.Contains(level * s.Width * s.Height + tile);
+                    int firstOfDoor = Pieces.Count;
                     // A shop front's glass takes none of the building's paint (its lintel does).
                     if (plaza) PlazaDoor(x, y, cx, cz, @base, o, b, open);
                     else if (front)
@@ -961,6 +964,23 @@ namespace Bastion.Client.Map
                             if (kit.facingOut > 0 && !between)
                                 for (int n = 1; n < kit.wall.Length; n++)
                                     Put(kit.wall[n], cx + along.X * side * JambFace, cz + along.Y * side * JambFace, @base, o, between, b, along: 1 - 2 * JambFace, thick: kit.thick);
+                        }
+                    }
+                    if (brokenDoor)
+                    {
+                        // The way it fell: away from the one of the dead before it (Gameplay, 28/11: at `doorBroken` it stands
+                        // on the tile it pushed from). A game loaded with it broken has nobody there: not known.
+                        int node = level * s.Width * s.Height + tile;
+                        if (!plan.DoorFell.TryGetValue(node, out int fell))
+                        {
+                            bool DeadAt(int px, int py) => s.Units.Any(u => u.Alive && u.Team != Teams.Xcom && u.Pos.X == px && u.Pos.Y == py && u.Pos.Z == level);
+                            fell = DeadAt(x + o.X, y + o.Y) ? -1 : DeadAt(x - o.X, y - o.Y) ? 1 : 0;
+                            if (fell != 0) plan.DoorFell[node] = fell;
+                        }
+                        for (int n = firstOfDoor; n < Pieces.Count; n++)
+                        {
+                            Pieces[n].broken = true;
+                            Pieces[n].fell = fell;
                         }
                     }
                 }

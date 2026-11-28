@@ -106,6 +106,13 @@ namespace Bastion.Client.Map
     public sealed class BuildingPlan
     {
         /// <summary>
+        /// The way each door the dead broke fell (cuadro 190; by node, 1 out of its wall's outer face, −1 the other way): away
+        /// from the one that broke it, noted as its walls are laid again with it still before the door (WallLayout). Kept
+        /// for the map's life, so the leaf lies as it fell when the walls are laid again later.
+        /// </summary>
+        public readonly Dictionary<int, int> DoorFell = new Dictionary<int, int>();
+
+        /// <summary>
         /// A storey's height in tiles (0.10.1's coords.ts STOREY). The plan's world heights (Building.base, top) are in
         /// tiles, as in 0.10.1, not in MapSpace's metres: times MapSpace.Tile for those (MapSpace.Storey is this one in metres).
         /// </summary>

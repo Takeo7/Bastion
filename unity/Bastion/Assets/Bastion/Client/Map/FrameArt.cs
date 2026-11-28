@@ -209,6 +209,50 @@ namespace Bastion.Client.Map
         static Shape MakeShape(string form, double x, double y, double z, double yaw, double along, double tall, double across, int color) =>
             new Shape { Form = form, Color = color, Matrix = Matrix4x4.TRS(new Vector3((float)x, (float)y, (float)z), Yaw(yaw), new Vector3((float)along, (float)tall, (float)across)) };
 
+        /// <summary>How tall the alley's closure stands and its plinth (tiles): over a figure's head, seen through.</summary>
+        const double RailingTop = 1.3, RailingPlinth = 0.34;
+
+        /// <summary>
+        /// The closure of the alley round a map that is one building (cuadro 194, Arturo 28/11: «Callejón alrededor»;
+        /// MissionState.Alley): along every side of an alley's tile that gives onto what is out of play (past the map's edge,
+        /// or its fill: a wall of ground 4), a plinth of concrete and an iron railing on it, just past the tile (nothing of it
+        /// over where units walk). A railing, not a wall: on the camera's side a wall as tall would hide an alley two tiles
+        /// wide. None on a map without an alley.
+        /// </summary>
+        public static List<Shape> AlleyClosure(GameState s)
+        {
+            var shapes = new List<Shape>();
+            var alley = s.Mission?.Alley;
+            if (alley == null || alley.Count == 0) return shapes;
+            int w = s.Width, h = s.Height;
+            bool Out(int x, int y) => x < 0 || y < 0 || x >= w || y >= h
+                || (s.Tiles[y * w + x] == TileKinds.Wall && s.Ground != null && y * w + x < s.Ground.Count && s.Ground[y * w + x] == 4);
+            const int Concrete = 0xa9a399, Coping = 0xbdb7ab, Iron = 0x34383c;
+            foreach (int i in alley)
+            {
+                int x = i % w, y = i / w;
+                foreach (var d in Grid.Dirs4)
+                {
+                    if (!Out(x + d.X, y + d.Y)) continue;
+                    // (Its own x along the side; as long as the tile and a little more, to meet the next round a corner.)
+                    double yaw = d.X != 0 ? Math.PI / 2 : 0;
+                    double mx = x + 0.5 + d.X * 0.63, mz = y + 0.5 + d.Y * 0.63;
+                    int ax = d.X != 0 ? 0 : 1, az = d.X != 0 ? 1 : 0;
+                    shapes.Add(MakeShape(Box, mx, 0, mz, yaw, 1.26, RailingPlinth, 0.22, Concrete));
+                    shapes.Add(MakeShape(Box, mx, RailingPlinth, mz, yaw, 1.26, 0.05, 0.27, Coping));
+                    shapes.Add(MakeShape(Box, mx, RailingTop - 0.04, mz, yaw, 1.26, 0.04, 0.05, Iron));
+                    shapes.Add(MakeShape(Box, mx, RailingPlinth + 0.12, mz, yaw, 1.26, 0.03, 0.04, Iron));
+                    for (int k = 0; k < 4; k++)
+                    {
+                        double t = (k + 0.5) / 4 - 0.5;
+                        bool post = k == 0;
+                        shapes.Add(MakeShape(Box, mx + ax * t, RailingPlinth + 0.05, mz + az * t, yaw, post ? 0.06 : 0.025, RailingTop - RailingPlinth - (post ? 0 : 0.07), post ? 0.06 : 0.025, Iron));
+                    }
+                }
+            }
+            return shapes;
+        }
+
         /// <summary>A canal's parapet from played tile `a` to `b`, `inward` the water's way: a low concrete wall and its railing.</summary>
         static void Parapet(V2 a, V2 b, V2 inward, List<Shape> shapes)
         {

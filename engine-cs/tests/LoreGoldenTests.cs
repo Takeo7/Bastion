@@ -1893,8 +1893,8 @@ namespace Bastion.Engine.Tests
             Assert.Equal(new string[] { "Hace dos inviernos llegó la Pandemia. Desde entonces, quien muere se levanta. Cayeron las ciudades, se fue el ejército y la radio se quedó muda.", "Atalaya era una estación militar: muros de hormigón, un refugio bajo tierra y una sola carretera. Aguantó dos años. En otoño llegó una horda y fue derecha a ella, como si alguien le hubiera enseñado el camino. Salimos en una autocaravana, con el todoterreno de Teo detrás. El autobús se quedó en la cochera de Atalaya, y el nombre de La Lata ha pasado al todoterreno.", "Hemos parado en un claro del pinar, sobre Metsovo. Lo que se levante aquí será el Bastion. Lo dirigen dos personas, y lo importante lo deciden juntas. El año pasado, en otro refugio, una líder sola lo vendió a los Cuervos a cambio de su vida." }, Lore.Expediente[0].Paragraphs);
             Assert.Equal("Lo que entra por la puerta se apunta aquí. — N. A.", Lore.Expediente[0].Note);
             Assert.Equal("Notas de la doctora", Lore.Expediente[1].Title);
-            Assert.Equal("De noche ven igual que de día. Una puerta no los para. Un mordisco no contagia.", Lore.Expediente[1].Summary);
-            Assert.Equal(new string[] { "Notas de la Dra. Nwosu. La oscuridad no les quita nada: de noche ven igual que de día. Los que perdemos vista somos nosotros.", "Una puerta cerrada no los para: la empujan y pasan. Solo les tapa la vista. Para frenarlos sirve un paso estrecho, no una puerta.", "Un mordisco hace daño, pero no contagia. Lo que levanta a un muerto es morir, sea de lo que sea: un mordisco, un tiro o el frío." }, Lore.Expediente[1].Paragraphs);
+            Assert.Equal("De noche ven igual que de día. Una puerta los frena un turno, no más. Un mordisco no contagia.", Lore.Expediente[1].Summary);
+            Assert.Equal(new string[] { "Notas de la Dra. Nwosu. La oscuridad no les quita nada: de noche ven igual que de día. Los que perdemos vista somos nosotros.", "Una puerta cerrada no los para: el primero se queda reventándola y los de detrás pasan. Rota, ya no cierra. Para frenarlos sirve un paso estrecho, no una puerta.", "Un mordisco hace daño, pero no contagia. Lo que levanta a un muerto es morir, sea de lo que sea: un mordisco, un tiro o el frío." }, Lore.Expediente[1].Paragraphs);
             Assert.Null(Lore.Expediente[1].Note);
             Assert.Equal("Los Cuervos", Lore.Expediente[2].Title);
             Assert.Equal("Los Cuervos atraen hordas con sirenas contra quien no les paga. Sin sirena, la zona respira.", Lore.Expediente[2].Summary);
@@ -3193,14 +3193,38 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Mientras la escuadra está oculta, cada soldado tiene 3 puntos más: 11. Al romperse la ocultación, pierde 3 de los que le queden ese turno.", Lore.MoveText.Rules[1]);
             Assert.Equal("El jefe del capítulo 1: un muerto enorme que embiste y tumba. Matarlo supera el capítulo.", Lore.Glossary["El Toro"]);
             // The notes of 22/11: jumping (N2), the game's level and a stage's danger (N9), a game lost (N8).
-            Assert.Equal("Bajar de una planta por una ventana, sin escalera. Las azoteas tienen parapeto: de ellas se baja por la escalera. Quita 1 de salud por planta, aunque lleve blindaje, y puede matar. No hace ruido. Si se llega por la escalera, se va por ella; si solo se llega saltando, se avisa antes. Cargando a alguien no se salta. Caer con el suelo que hunde una granada hace el mismo daño. Los muertos también saltan y se hacen daño; los vivos bajan por la escalera.", Lore.Glossary["Saltar"]);
+            Assert.Equal("Bajar de una planta por una ventana, sin escalera. Las azoteas tienen parapeto: de ellas se baja por la escalera. Quita salud aunque lleve blindaje: 1 o 2 desde la planta 1, y 2 o 3 desde la planta 2. Puede matar. No hace ruido. Si se llega por la escalera, se va por ella; si solo se llega saltando, se avisa antes. Cargando a alguien no se salta. Caer con el suelo que hunde una granada hace el mismo daño. Los muertos también saltan y se hacen daño; los vivos bajan por la escalera.", Lore.Glossary["Saltar"]);
             Assert.Equal("La de la partida: Fácil, Medio, Difícil o Supervivencia. Se elige al crearla y no se cambia. Cambia cuántos muertos hay, lo rápida que es la horda y cuántos suministros se encuentran y se ganan. En Supervivencia, además, las heridas no se curan al volver a la base. En todas, si no queda ningún soldado vivo, ni en la base, la partida se pierde.", Lore.Glossary["Dificultad"]);
             Assert.Equal("Lo dura que es una etapa: sube con la fila del mapa y con el capítulo. Con más peligro, los enemigos son más y más duros, la horda trae más muertos y se encuentran algo más de suministros. No es la dificultad de la partida.", Lore.Glossary["Peligro"]);
-            Assert.Equal("Bajar de una planta por una ventana, sin escalera, es saltar: quita 1 de salud por planta, aunque lleve blindaje, y puede matar. No hace ruido.", Lore.MoveText.Rules[4]);
-            Assert.Equal("Salto de una planta: −1 de salud", Lore.JumpText.Note(1, false));
-            Assert.Equal("Salto de 3 plantas: −3 de salud, y muere", Lore.JumpText.Note(3, true));
-            Assert.Equal("Salto de 2 plantas: −2 de salud. Haz clic otra vez para saltar.", Lore.JumpText.Ask(2, false, false));
-            Assert.Equal("Salto de 2 plantas: −2 de salud, y muere. Toca otra vez para saltar.", Lore.JumpText.Ask(2, true, true));
+            Assert.Equal("Bajar de una planta por una ventana, sin escalera, es saltar. Quita salud aunque lleve blindaje: 1 o 2 desde la planta 1, y 2 o 3 desde la planta 2. Puede matar. No hace ruido.", Lore.MoveText.Rules[4]);
+            // Cuadro 189 (28/11): the jump's range, and whether it may kill or kills.
+            Assert.Equal("Salto de una planta: −1 o −2 de salud", Lore.JumpText.Note(1, 1, 2, 5));
+            Assert.Equal("Salto de una planta: −1 o −2 de salud, y puede morir", Lore.JumpText.Note(1, 1, 2, 2));
+            Assert.Equal("Salto de una planta: −1 o −2 de salud, y muere", Lore.JumpText.Note(1, 1, 2, 1));
+            Assert.Equal("Salto de 2 plantas: de −2 a −4 de salud, y puede morir", Lore.JumpText.Note(2, 2, 4, 3));
+            Assert.Equal("Salto de 2 plantas: −2 o −3 de salud. Haz clic otra vez para saltar.", Lore.JumpText.Ask(2, 2, 3, 6, false));
+            Assert.Equal("Salto de 2 plantas: −2 o −3 de salud, y muere. Toca otra vez para saltar.", Lore.JumpText.Ask(2, 2, 3, 2, true));
+            // Cuadros 189 and 195: the stairs' steps; cuadros 190 and 195: the doors.
+            Assert.Equal("En la escalera, cada peldaño es una casilla: se puede parar en él y disparar desde él, sin cobertura. Se entra solo por el pie o por el rellano. A quien está en un peldaño solo se le golpea, se le cura o se le pasa algo a lo largo de la escalera, nunca por encima de la barandilla. Y la cierra: nadie pasa por su lado, sea soldado o muerto.", Lore.MoveText.Rules[6]);
+            Assert.Equal("Un muerto que va a por alguien o hacia un ruido y llega a una puerta cerrada se para y la rompe: pierde el turno y hace ruido. Los de detrás pasan. Una puerta rota ya no se cierra.", Lore.MoveText.Rules[Lore.MoveText.Rules.Count - 2]);
+            Assert.Equal("Los muertos que no van a por nadie ni hacia un ruido no cruzan puertas cerradas. Las puertas con llave no las rompe nadie.", Lore.MoveText.Rules[Lore.MoveText.Rules.Count - 1]);
+            Assert.Equal("Escalera cerrada: Mara Ilić está en un peldaño.", Lore.StairText.Closed("Mara Ilić"));
+            Assert.Equal("Escalera cerrada: un corredor está en un peldaño.", Lore.StairText.Closed("un corredor"));
+            Assert.Equal("Escalera cerrada: hay alguien en un peldaño.", Lore.StairText.Closed(null));
+            Assert.Equal("Un corredor rompe la puerta y se le acaba el turno.", Lore.DoorText.Broken("un corredor"));
+            Assert.Equal("Rompen la puerta desde el otro lado.", Lore.DoorText.Broken(null));
+            Assert.Equal("Esa puerta está rota: ya no se cierra.", Lore.DoorText.Refusal);
+            Assert.Equal("Cierra una puerta abierta que tengas al lado, si no hay nadie en ella. El primer muerto que llega a ella se para y la rompe: pierde el turno y hace ruido. Los de detrás pasan. Rota, ya no se cierra.", Lore.DoorText.CloseHelp);
+            // Cuadro 188: the tents.
+            Assert.Equal("Registrar la tienda de campaña", Lore.BoxTitle(SearchPieces.TentDome));
+            Assert.Equal("Registrar la tienda familiar", Lore.BoxTitle(SearchPieces.TentLong));
+            Assert.Equal("Registrar la tienda militar", Lore.BoxTitle(SearchPieces.TentMilitary));
+            Assert.Equal("Ana registra la tienda de campaña: un saco de dormir y una linterna (+8 §).", Lore.SearchLine("Ana", SearchPieces.TentDome, new Loot { Supplies = 8 }, 0));
+            Assert.Equal("Ana registra la tienda familiar: un botiquín.", Lore.SearchLine("Ana", SearchPieces.TentLong, new Loot { Item = ItemIds.FirstAid }, 0));
+            Assert.Equal("Ana registra la tienda familiar. Está vacía.", Lore.SearchLine("Ana", SearchPieces.TentLong, null, 0));
+            Assert.Equal("Ana registra la tienda militar: un fusil de asalto.", Lore.SearchLine("Ana", SearchPieces.TentMilitary, new Loot { Weapon = FoundWeaponIds.AssaultRifle }, 0));
+            Assert.Equal("Registra una tienda de campaña que tengas al lado. Puede haber suministros o un botiquín, o nada. Hace un poco de ruido.", Lore.SearchEffect(SearchPieces.TentDome));
+            Assert.Equal("Registra una tienda militar que tengas al lado. Da siempre algo: un arma larga con un cargador, un chaleco o una medicina. Hace un poco de ruido.", Lore.SearchEffect(SearchPieces.TentMilitary));
             // Note 12 (28/11): the walk cut short.
             Assert.Equal("CAMINO CORTADO", Lore.WalkText.Float);
             Assert.Equal("Mara Ilić se para: un corredor le corta el paso. Recupera el movimiento que no ha andado.", Lore.WalkText.Blocked("Mara Ilić", "un corredor", true));
@@ -3444,6 +3468,8 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Solo por dentro: se descubre sala a sala. En la armería salen armas y cargadores, y en las taquillas, chalecos. Los coches patrulla de delante pueden llevar un arma en el maletero.", Lore.SiteLine(Places.Police));
             Assert.Equal("Solo por dentro: se descubre sala a sala. En los armarios, los estantes y los carros de curas salen medicinas y botiquines.", Lore.SiteLine(Places.Hospital));
             Assert.Equal("Al aire libre: una plaza con tiendas alrededor, y por sus escaparates se ve dentro. Registrando, salen más suministros y cosas para el cinturón, y en los estantes de la farmacia, medicinas y botiquines.", Lore.SiteLine(Places.Plaza));
+            // Cuadro 188 (28/11): the camping's tents, searched from outside.
+            Assert.Equal("Al aire libre: un claro cerrado por el pinar, con tiendas de campaña y caravanas. En las caravanas se puede entrar; las tiendas se registran desde fuera. Registrando, sale de todo un poco, y en las dos tiendas militares, armas, chalecos y medicinas.", Lore.SiteLine(Places.Camping));
             Assert.All(new[] { Places.Hospital, Places.Offices, Places.Shed, Places.Police, Places.Plaza, Places.Camping }, (p) => Assert.NotNull(Lore.SiteLine(p)));
             Assert.All(new[] { Places.City, Places.Town, Places.Estate, Places.Factory, Places.Roadside, Places.Country }, (p) => Assert.Null(Lore.SiteLine(p)));
             Assert.Equal("Mal tiempo", Lore.ModifierName(Modifiers.Storm));

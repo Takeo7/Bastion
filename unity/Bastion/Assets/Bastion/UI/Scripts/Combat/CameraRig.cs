@@ -110,6 +110,8 @@ namespace Bastion.UI.Combat
         float shakeTime;
         (Vector3 pos, Vector3 look)? close;
         (Vector3 pos, Vector3 look)? closeFrom;
+        /// <summary>The shot over a shoulder was cut to (CloseShot): it is cut back from, too.</summary>
+        bool closeCut;
         bool closeOn;
         float closeness;
         float swap = 1;
@@ -446,14 +448,19 @@ namespace Bastion.UI.Combat
         /// The shot over the shoulder (Arturo, 20/10 #11): from `pos` looking at `look` (ShotCam.OverShoulder). The rig's own
         /// view stays where it was, and EndCloseShot (or the player taking the camera) goes back to it; from one such shot
         /// to another it moves, not cuts.
+        /// (`cut`: there at once, and back at once when it ends, no way between: where the way would go through a wall;
+        /// Producto, 28/11, a blow with someone on a flight's step.)
         /// </summary>
-        public void CloseShot(Vector3 pos, Vector3 look)
+        public void CloseShot(Vector3 pos, Vector3 look, bool cut = false)
         {
             if (Overhead || Still) return;
             closeFrom = close != null && closeness > 0.05f ? ShownClose() : ((Vector3, Vector3)?)null;
             swap = closeFrom != null ? 0 : 1;
             close = (pos, look);
             closeOn = true;
+            // (From a shot cut to on to another, the aim's to the blow's: still cut back from at the end.)
+            closeCut = cut || (closeFrom != null && closeCut);
+            if (cut && closeFrom == null) closeness = 1;
         }
 
         public void EndCloseShot() => closeOn = false;
@@ -604,7 +611,7 @@ namespace Bastion.UI.Combat
             else distance += (desiredDistance - distance) * (1 - Mathf.Exp(-dt * WheelFollow));
             Place();
             // Into the shot over a shoulder, or back out of it: between the two views, eased at both ends.
-            closeness = closeOn ? Mathf.Min(1, closeness + dt / CloseIn) : Mathf.Max(0, closeness - dt / CloseOut);
+            closeness = closeOn ? Mathf.Min(1, closeness + dt / CloseIn) : closeCut ? 0 : Mathf.Max(0, closeness - dt / CloseOut);
             if (swap < 1) swap = Mathf.Min(1, swap + dt / CloseSwap);
             var looked = target;
             if (close != null && (closeOn || closeness > 0))
@@ -627,6 +634,7 @@ namespace Bastion.UI.Combat
                 closeness = 0;
                 close = null;
                 closeFrom = null;
+                closeCut = false;
             }
             if (shakeTime > 0)
             {

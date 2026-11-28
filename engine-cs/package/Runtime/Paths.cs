@@ -68,7 +68,7 @@ namespace Bastion.Engine
             return drop;
         }
 
-        /// <summary>N2: the storeys fallen along `path` from `from` (the health it will cost, Content.FallDamage each), for UI and the bots.</summary>
+        /// <summary>N2: the storeys fallen along `path` from `from`, for UI and the bots (the health it will cost: FallDamageAlong).</summary>
         public static int FallAlong(GameState s, Pos from, IReadOnlyList<Pos> path)
         {
             var total = 0;
@@ -79,6 +79,34 @@ namespace Bastion.Engine
                 at = p;
             }
             return total;
+        }
+
+        /// <summary>Cuadro 189 (Arturo, 28/11): a fall off `storeys` costs from storeys × Content.FallDamage to Content.FallExtra more.</summary>
+        public static (int Min, int Max) FallDamageOf(int storeys) => (storeys * Content.FallDamage, storeys * Content.FallDamage + Content.FallExtra);
+
+        /// <summary>Cuadro 189: the health a fall off `storeys` takes, rolled from the stage's dice when it falls (Rules.MoveAlong, BreakFloor).</summary>
+        public static int RollFall(int storeys, Rng rng) => FallDamageOf(storeys).Min + rng.Int(Content.FallExtra + 1);
+
+        /// <summary>
+        /// Cuadro 189: the health the falls along `path` from `from` will take, at least and at most (each fall rolls its own,
+        /// FallDamageOf), for UI's warning and the bots: it may kill when the most reaches its health. No fall, (0, 0).
+        /// </summary>
+        public static (int Min, int Max) FallDamageAlong(GameState s, Pos from, IReadOnlyList<Pos> path)
+        {
+            var (min, max) = (0, 0);
+            var at = from;
+            foreach (var p in path)
+            {
+                var fell = FallOf(s, at, p);
+                if (fell > 0)
+                {
+                    var (lo, hi) = FallDamageOf(fell);
+                    min += lo;
+                    max += hi;
+                }
+                at = p;
+            }
+            return (min, max);
         }
 
         /// <summary>
@@ -483,6 +511,18 @@ namespace Bastion.Engine
             }
         }
 
+        /// <summary>
+        /// Cuadro 190 (Arturo, 28/11): whether `u` breaks a shut door it walks into (Rules.MoveAlong, DoorBrokenEvent): one of the
+        /// dead, but in a siege, whose doors hold as they did (Breakables, Smash). The living open them.
+        /// </summary>
+        public static bool BreaksDoors(GameState s, Unit u) => s.Mission.Siege == null && Content.Templates[u.Template].Undead;
+
+        /// <summary>
+        /// Cuadro 190: what a shut door costs one of the dead on its way, as a turn's walk (it stops there to break it): a way
+        /// open round it, up to a turn longer, first. Ai.PlanWalk walks up to it in a turn as if it cost none.
+        /// </summary>
+        public static int DoorCost(Unit u) => FullMoves(u);
+
         /// <summary>An alien whose pod is still on patrol: the squad hasn't run into it yet.</summary>
         public static bool OnPatrol(GameState s, Unit u)
         {
@@ -608,7 +648,11 @@ namespace Bastion.Engine
             // On patrol, not through windows; going to look where it heard something, yes: something is in there (Arturo's
             // notes of 14/11, a shot inside a house and the dead outside never came in).
             var windows = !OnPatrol(s, u) || u.Heard != null;
-            var shut = s.Mission.Siege != null && Content.Templates[u.Template].Undead;
+            // A shut door: a wall to the dead in a siege, and to the dead on patrol (cuadro 190: they don't go through, as they
+            // don't climb in by a window); the rest of the dead break it, at a turn's cost (DoorCost).
+            var undead = Content.Templates[u.Template].Undead;
+            var shut = undead && (s.Mission.Siege != null || !windows);
+            var breaks = !shut && BreaksDoors(s, u) ? DoorCost(u) : 0;
             // Barbed wire (docs/FASE12.md §11.4): costlier to cross, for everyone.
             var slow = s.Slow != null && s.Slow.Count > 0 ? new HashSet<int>(s.Slow) : null;
             // Fire (Arturo, 1/11): the enemies go round it if they can, through it if not (Content.Flames.Avoid).
@@ -644,7 +688,8 @@ namespace Bastion.Engine
                         if (!falls && FallOf(s, p, to) > 0) continue;
                         var ni = Grid.NodeOf(s, to);
                         if (taken.Contains(ni) || (avoid != null && avoid.Contains(ni)) || (!windows && Grid.IsWindow(Grid.KindAt(s, to))) || (shut && Grid.KindAt(s, to) == TileKinds.Door) || (locked != null && locked.Contains(ni)) || (pits != null && pits.Contains(ni))) continue;
-                        var nc = c + step.Cost + (slow != null && slow.Contains(ni) ? Content.Traps.Wire : 0) + (fire != null && fire.Contains(ni) ? Content.Flames.Avoid : 0);
+                        var nc = c + step.Cost + (slow != null && slow.Contains(ni) ? Content.Traps.Wire : 0) + (fire != null && fire.Contains(ni) ? Content.Flames.Avoid : 0)
+                            + (breaks > 0 && Grid.KindAt(s, to) == TileKinds.Door ? breaks : 0);
                         if (nc > maxCost) continue;
                         if (!cost.TryGetValue(ni, out var old) || nc < old)
                         {

@@ -71,20 +71,29 @@ namespace Bastion.Engine
         public const string MedicalCart = DecorKinds.MedicalCart;
         /// <summary>G23.5 Saqueadores: a crate of the raiders' stash, a mark of their camp (MissionState.Raiders).</summary>
         public const string StashCrate = CampDetailKinds.StashCrate;
+        /// <summary>
+        /// Cuadro 188 (Arturo, 28/11: «Que se registren»): a camping's tents, each searched once, from beside any of its tiles
+        /// (InteriorDetail.Block, Looting.TentAt). The military one and the quarantine one (its Variant 1) are both TentMilitary.
+        /// </summary>
+        public const string TentDome = CampDetailKinds.TentDome;
+        public const string TentLong = CampDetailKinds.TentLong;
+        public const string TentMilitary = CampDetailKinds.TentMilitary;
 
         /// <summary>A police station's: marks of its InteriorSite.</summary>
         public static readonly IReadOnlyList<string> Police = new[] { WeaponRack, WeaponLocker, GunCase, AmmoCase, EvidenceShelf, LockerRow, CorpseOfficer };
         /// <summary>Anywhere: decor, by its anchor.</summary>
         public static readonly IReadOnlyList<string> Medical = new[] { MedicalCabinet, MedicalShelf, MedicalCart };
-        /// <summary>A raiders' camp's: marks of its camping site (G23.5).</summary>
-        public static readonly IReadOnlyList<string> Camp = new[] { StashCrate };
+        /// <summary>The tents (cuadro 188), marks of a camping site.</summary>
+        public static readonly IReadOnlyList<string> Tents = new[] { TentDome, TentLong, TentMilitary };
+        /// <summary>A camping site's: its tents (cuadro 188), and a raiders' camp's crates (G23.5).</summary>
+        public static readonly IReadOnlyList<string> Camp = new[] { StashCrate, TentDome, TentLong, TentMilitary };
         public static readonly IReadOnlyList<string> All = Police.Concat(Medical).Concat(Camp).ToList();
 
         /// <summary>Furniture: its room isn't searched whole (LootRoom.Pieces). All but the officer's body.</summary>
         public static bool Furniture(string kind) => kind != CorpseOfficer;
 
         /// <summary>The tall ones (a `high` tile); the rest stand `low`.</summary>
-        public static readonly IReadOnlyList<string> Tall = new[] { WeaponRack, WeaponLocker, EvidenceShelf, LockerRow, MedicalCabinet, MedicalShelf };
+        public static readonly IReadOnlyList<string> Tall = new[] { WeaponRack, WeaponLocker, EvidenceShelf, LockerRow, MedicalCabinet, MedicalShelf, TentMilitary };
 
         /// <summary>
         /// Whether the piece of `kind` on `p` still stands to be searched (Arte, 18/11): a blast knocks a tall one down to low
@@ -412,13 +421,35 @@ namespace Bastion.Engine
             {
                 if (site.Kind != InteriorKinds.Police && site.Kind != InteriorKinds.Camping) continue;
                 var kinds = site.Kind == InteriorKinds.Police ? SearchPieces.Police : SearchPieces.Camp;
-                foreach (var d in site.Dressing) if (d.X == p.X && d.Y == p.Y && d.Z == p.Z && kinds.Contains(d.Kind)) return d.Kind;
+                foreach (var d in site.Dressing)
+                {
+                    if (d.Z != p.Z || !kinds.Contains(d.Kind)) continue;
+                    var mark = d.X == p.X && d.Y == p.Y;
+                    // A tent (cuadro 188) by its mark's tile, any of its block's with `anyTile`; one without its block (a map of
+                    // the 0.14.15's), none.
+                    if (SearchPieces.Tents.Contains(d.Kind) ? d.Block != null && (anyTile ? d.Block.Holds(p.X, p.Y) : mark) : mark) return d.Kind;
+                }
             }
             var decor = DecorLayer(s, p.Z);
             if (decor == null) return null;
             var i = Grid.TileIndex(s, p.X, p.Y);
             var o = Decor.ObjectAt(decor, s.Width, i);
             return o != null && (anyTile || o.Anchor == i) && SearchPieces.Medical.Contains(o.Kind) ? o.Kind : null;
+        }
+
+        /// <summary>
+        /// Cuadro 188: the tent `p` is a tile of on a camping (InteriorDetail.Block), searched at its mark's tile (X, Y) from
+        /// beside any of its tiles (ReachesToOpen); null on none, and for a tent without its block (a map of the 0.14.15's).
+        /// </summary>
+        public static InteriorDetail? TentAt(GameState s, Pos at)
+        {
+            var p = Grid.ToPos(at);
+            foreach (var site in s.Interiors ?? new List<InteriorSite>())
+            {
+                if (site.Kind != InteriorKinds.Camping) continue;
+                foreach (var d in site.Dressing) if (d.Block != null && d.Z == p.Z && SearchPieces.Tents.Contains(d.Kind) && d.Block.Holds(p.X, p.Y)) return d;
+            }
+            return null;
         }
 
         /// <summary>
@@ -561,6 +592,11 @@ namespace Bastion.Engine
         public const int LockerVest = 30, LockerMag = 30, EvidenceSupplies = 30, EvidenceBelt = 20, ShelfMedicine = 40, ShelfFirstAid = 15, CartMedicine = 35;
         /// <summary>A raiders' stash crate's long gun, in 100 (G23.5).</summary>
         public const int StashGun = 50;
+        /// <summary>
+        /// Cuadro 188: a campers' tent's (dome, long) supplies and first-aid kit in 100, the rest nothing; a military or
+        /// quarantine tent's long gun and vest in 100, the rest a medicine. One campers' tent in TentEmpty is empty from the start.
+        /// </summary>
+        public const int TentSupplies = 55, TentFirstAid = 20, TentGun = 30, TentVest = 30, TentEmpty = 3;
 
         /// <summary>
         /// G19 (CONTRATO.md §3, cuadro 67): what searching a piece that holds something turns up, and the chance in 100 of a
@@ -622,6 +658,27 @@ namespace Bastion.Engine
                         return (gun, 0);
                     }
                     return (new Loot { Supplies = Supplies(d, rng, night) + Supplies(d, rng, night), Medicines = 1 }, 0);
+                // Cuadro 188: what campers left: a box's supplies, a first-aid kit or nothing.
+                case SearchPieces.TentDome:
+                case SearchPieces.TentLong:
+                {
+                    var roll = rng.Int(100);
+                    if (roll < TentSupplies) return (new Loot { Supplies = Supplies(d, rng, night) }, 0);
+                    return (roll < TentSupplies + TentFirstAid ? new Loot { Item = ItemIds.FirstAid } : null, 0);
+                }
+                // The army's: a long gun with a magazine, a vest (a run's), else a medicine; always something, as the armoury.
+                case SearchPieces.TentMilitary:
+                {
+                    var roll = rng.Int(100);
+                    if (roll < TentGun)
+                    {
+                        var gun = Gun(rng.Int(3) < 2 ? FoundWeaponIds.AssaultRifle : FoundWeaponIds.PumpShotgun);
+                        if (mags) gun.Mags = 1;
+                        return (gun, 0);
+                    }
+                    if (roll < TentGun + TentVest) return (null, 100);
+                    return (new Loot { Medicines = 1 }, 0);
+                }
                 default:
                     return (null, 0);
             }
@@ -828,6 +885,18 @@ namespace Bastion.Engine
                     if (Grid.InBounds(s, p.X, p.Y) && IsSearchable(s, p) && ReachesToOpen(s, u.Pos, p, reach)) tiles.Add(p);
                 }
             }
+            // A tent beside it whose mark's tile is further (cuadro 188): searched there.
+            foreach (var site in s.Interiors ?? new List<InteriorSite>())
+            {
+                if (site.Kind != InteriorKinds.Camping) continue;
+                foreach (var d in site.Dressing)
+                {
+                    if (d.Block == null || d.Z != u.Pos.Z || !SearchPieces.Tents.Contains(d.Kind)) continue;
+                    var p = new Pos { X = d.X, Y = d.Y, Z = d.Z };
+                    if (Math.Max(Math.Abs(p.X - u.Pos.X), Math.Abs(p.Y - u.Pos.Y)) <= reach || !IsSearchable(s, p) || !ReachesToOpen(s, u.Pos, p, reach)) continue;
+                    tiles.Add(p);
+                }
+            }
             // As they were found before: the eight beside first (Grid.Dirs8's order), then where it stands, then further.
             return tiles.OrderBy((p) => Math.Max(Math.Abs(p.X - u.Pos.X), Math.Abs(p.Y - u.Pos.Y)) == 0 ? 1 : Math.Max(Math.Abs(p.X - u.Pos.X), Math.Abs(p.Y - u.Pos.Y)) == 1 ? 0 : 2)
                 .ThenBy((p) => Grid.Dirs8.ToList().FindIndex((d) => d.X == p.X - u.Pos.X && d.Y == p.Y - u.Pos.Y)).ToList();
@@ -839,6 +908,19 @@ namespace Bastion.Engine
         /// `reach` 2 (Gancho, T2), two tiles off too, past a tile it reaches across to it on the way (ReachesToSearch twice).
         /// </summary>
         public static bool ReachesToOpen(GameState s, Pos from, Pos p, int reach = 1)
+        {
+            // A tent (cuadro 188): from beside any of its tiles, as if each were its mark's.
+            if (TentAt(s, p) is InteriorDetail tent && tent.X == p.X && tent.Y == p.Y)
+            {
+                for (var y = tent.Block!.Y; y < tent.Block.Y + tent.Block.H; y++)
+                    for (var x = tent.Block.X; x < tent.Block.X + tent.Block.W; x++)
+                        if (ReachesToOpenOne(s, from, new Pos { X = x, Y = y, Z = p.Z }, reach)) return true;
+                return false;
+            }
+            return ReachesToOpenOne(s, from, p, reach);
+        }
+
+        private static bool ReachesToOpenOne(GameState s, Pos from, Pos p, int reach)
         {
             if (ReachesToSearch(s, from, p) || (Grid.SamePos(from, p) && (BodyAt(s, p) != null || PieceAt(s, p) == SearchPieces.CorpseOfficer))) return true;
             if (reach < 2 || Math.Max(Math.Abs(p.X - from.X), Math.Abs(p.Y - from.Y)) != 2) return false;

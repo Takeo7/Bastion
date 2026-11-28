@@ -35,10 +35,15 @@ namespace Bastion.Engine
     //
     // One goes on a flight only from its foot, the way it climbs, and off it
     // only at its landing (and back down), never off its sides past the
-    // banisters; nobody stops on it (Arturo, 19/10: «solo se entra por el pie y
-    // nadie se para a mitad»). A flight without parts is one of before, of one
-    // tile: it keeps the rules it had (docs/FASE7.md §2), so a mission saved
-    // before, and «La torre», play as they did.
+    // banisters (Arturo, 19/10: «solo se entra por el pie»). Since the 0.14.16
+    // its tiles are tiles to stop on too (cuadro 189, Arturo 28/11: «Que la
+    // escalera sean casillas tambien»; cuadro 195: «Todos», the squad and the
+    // dead): a walk ends on one, a fight is fought from one, along the flight;
+    // nobody passes anyone on it. A step is of the storey below (its Z) and has
+    // no cover (Cover.CoverSides). Nobody is put on one without walking there
+    // (CanPlaceAt). A flight without parts is one of before, of one tile: it
+    // keeps the rules it had (docs/FASE7.md §2), so a mission saved before, and
+    // «La torre», play as they did.
     public static class Flights
     {
         /// <summary>The longest flight there is (docs/MAPAS.md §4.4).</summary>
@@ -122,7 +127,7 @@ namespace Bastion.Engine
             return P(top.X + d.X, top.Y + d.Y, f.Z + 1);
         }
 
-        /// <summary>Whether place `p` is on a flight of several tiles, where nobody stops.</summary>
+        /// <summary>Whether place `p` is on a flight of several tiles (cuadro 189: a tile to stop on, without cover).</summary>
         public static bool MidFlight(GameState s, Pos p)
         {
             var q = P(p.X, p.Y, p.Z);
@@ -130,15 +135,38 @@ namespace Bastion.Engine
         }
 
         /// <summary>
-        /// Whether a unit can end a move on (or be put on) place `p`: what stands
-        /// there lets it (grid.ts canStandOn: not a window's frame), and it is not on
-        /// a flight of stairs of several tiles.
+        /// Whether a unit can end a move on place `p`: what stands there lets it (grid.ts canStandOn: not a window's frame).
+        /// A flight's tiles too since the 0.14.16 (cuadro 189).
         /// </summary>
         public static bool CanStopAt(GameState s, Pos p)
+        {
+            return Grid.CanStandOn(Grid.KindAt(s, P(p.X, p.Y, p.Z)));
+        }
+
+        /// <summary>
+        /// Whether a unit can be put on place `p` without walking there (where a fight starts, a wave lands, the wounded is
+        /// set down beside, a shove ends, a peek steps out): CanStopAt, but not on a flight of several tiles, which is only
+        /// walked onto by its foot or its landing (cuadro 189).
+        /// </summary>
+        public static bool CanPlaceAt(GameState s, Pos p)
         {
             var q = P(p.X, p.Y, p.Z);
             var kind = Grid.KindAt(s, q);
             return Grid.CanStandOn(kind) && (kind != TileKinds.Ladder || LongFlightAt(s, q) == null);
+        }
+
+        /// <summary>
+        /// Cuadro 189: whether `a` and `b` are a flight's top tile and its landing, either way round: a blow or a bite reaches
+        /// from one to the other, a storey apart (Aim.InMeleeReach), as along the rest of it.
+        /// </summary>
+        public static bool TopAndLanding(GameState s, Pos a, Pos b)
+        {
+            bool Of(Pos top, Pos landing)
+            {
+                var on = Grid.InBounds(s, top.X, top.Y) && Grid.KindAt(s, top) == TileKinds.Ladder ? LongFlightAt(s, top) : null;
+                return on != null && on.Step == on.Flight.Tiles.Count - 1 && Grid.SamePos(FlightLanding(on.Flight), landing);
+            }
+            return Of(a, b) || Of(b, a);
         }
 
         /// <summary>

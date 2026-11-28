@@ -72,6 +72,11 @@ namespace Bastion.Engine
             [SearchPieces.MedicalCart] = new SearchSpot("el carro de curas", new string[0], masculine: true, open: false),
             // Saqueadores' stash (G23.5, cuadro 98: orange crates on pallets; Looting.RollPiece): what the Cuervos took from others.
             [SearchPieces.StashCrate] = new SearchSpot("la caja del alijo", new[] { "latas de conserva y botellas de agua", "garrafas de gasolina", "tabaco, alcohol y pilas", "herramientas, cuerda y lonas" }),
+            // A camping's tents (cuadro 188, Looting.RollPiece): what campers left in the dome and the long one (a family tent), the
+            // army's in the military one, which the quarantine one is too (its Variant 1).
+            [SearchPieces.TentDome] = new SearchSpot("la tienda de campaña", new[] { "un saco de dormir y una linterna", "latas y un hornillo", "botellas de agua y pilas", "ropa de abrigo y una manta" }, open: false),
+            [SearchPieces.TentLong] = new SearchSpot("la tienda familiar", new[] { "una nevera portátil con latas", "mantas y sacos de dormir", "un hornillo de gas y cerillas", "garrafas de agua y pilas" }, open: false),
+            [SearchPieces.TentMilitary] = new SearchSpot("la tienda militar", new string[0], open: false),
         };
 
         /// <summary>What isn't in SearchSpots reads as a box.</summary>
@@ -296,6 +301,13 @@ namespace Bastion.Engine
                 // R2, Gameplay and Producto, 21/11).
                 case SearchPieces.StashCrate:
                     return "Abre una caja del alijo que tengas al lado. Da siempre algo: un arma larga con un cargador, o suministros y una medicina. Hace un poco de ruido.";
+                // Cuadro 188: from beside any of its tiles (Looting.TentAt); one of the campers' in three empty from the start.
+                case SearchPieces.TentDome:
+                    return "Registra una tienda de campaña que tengas al lado. Puede haber suministros o un botiquín, o nada. Hace un poco de ruido.";
+                case SearchPieces.TentLong:
+                    return "Registra una tienda familiar que tengas al lado. Puede haber suministros o un botiquín, o nada. Hace un poco de ruido.";
+                case SearchPieces.TentMilitary:
+                    return "Registra una tienda militar que tengas al lado. Da siempre algo: un arma larga con un cargador, un chaleco o una medicina. Hace un poco de ruido.";
                 default:
                     return "Abre una caja marcada que tengas al lado. Da siempre lo suyo: un arma, una o dos medicinas, dos cargadores o de 3 a 5 raciones. Hace un poco de ruido.";
             }

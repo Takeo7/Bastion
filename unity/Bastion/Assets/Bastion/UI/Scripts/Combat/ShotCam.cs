@@ -24,6 +24,8 @@ namespace Bastion.UI.Combat
         /// <summary>The attacker kept this near the middle (rad, across); the steepest it follows the line of fire up or down.</summary>
         const float Keep = 22 * Mathf.Deg2Rad;
         const float Steep = 40 * Mathf.Deg2Rad;
+        /// <summary>With the camera kept up (`least`), the attacker's head no further than this under the middle of the view.</summary>
+        const float HeadUnder = 12 * Mathf.Deg2Rad;
         /// <summary>It keeps this far from anything solid, and comes no nearer the head than Nearest, or there is no shot.</summary>
         const float Room = 0.22f * T;
         const float Nearest = 0.85f * T;
@@ -73,7 +75,14 @@ namespace Bastion.UI.Combat
         /// The same, every place it tries turned `around` (rad, + to the attacker's right) round the head: Q and E while
         /// aiming (Arturo, 14/11: «girar la cámara conservando la vista en tercera persona»).
         /// </summary>
-        public static (Vector3 pos, Vector3 look)? OverShoulder(GameState s, Vector3 from, Vector3 to, float around, params string[] skip)
+        public static (Vector3 pos, Vector3 look)? OverShoulder(GameState s, Vector3 from, Vector3 to, float around, params string[] skip) => OverShoulder(s, from, to, around, null, skip);
+
+        /// <summary>
+        /// The same, the camera no lower than `least` (the world's height; null, as low as the line of fire takes it): a blow
+        /// up a flight of stairs, whose line carried back left the camera under the attacker, looking at the ceiling
+        /// (Producto, 28/11: no lower than its head, and the attacker kept in the frame).
+        /// </summary>
+        public static (Vector3 pos, Vector3 look)? OverShoulder(GameState s, Vector3 from, Vector3 to, float around, float? least, params string[] skip)
         {
             var flat = new Vector3(to.x - from.x, 0, to.z - from.z);
             var run = flat.magnitude;
@@ -103,6 +112,7 @@ namespace Bastion.UI.Combat
                     var back = Mathf.Cos(turn) * Reach;
                     var want = head - flat * (Mathf.Cos(p) * back) + right * (Mathf.Sin(turn) * Reach);
                     want.y += lift - Mathf.Sin(p) * back;
+                    if (least is float lowest && want.y < lowest) want.y = lowest;
                     var reach = Vector3.Distance(head, want);
                     var free = FreeLength(s, bodies, things, head, want) / reach;
                     if (free * reach < Nearest) continue;
@@ -124,8 +134,49 @@ namespace Bastion.UI.Combat
             var off = Mathf.Repeat(Mathf.Atan2(head.x - at.x, head.z - at.z) - ahead + Mathf.PI, Mathf.PI * 2) - Mathf.PI;
             var swing = Mathf.Sign(off) * Mathf.Max(0, Mathf.Abs(off) - Keep);
             var look = at + Quaternion.Euler(0, swing * Mathf.Rad2Deg, 0) * (to - at);
+            // Kept up at `least`, it looks up at the target over the attacker's head, which fell out of the frame's foot
+            // (Producto, 28/11: the blow has to be seen): the view no higher than HeadUnder over the head.
+            if (least != null)
+            {
+                var most = Mathf.Atan2(head.y - at.y, new Vector2(head.x - at.x, head.z - at.z).magnitude) + HeadUnder;
+                var far = new Vector2(look.x - at.x, look.z - at.z).magnitude;
+                if (Mathf.Atan2(look.y - at.y, far) > most) look.y = at.y + Mathf.Tan(most) * far;
+            }
             return (at, look);
         }
+
+        /// <summary>
+        /// Whether the straight way from `from` to `to` goes through a wall that is drawn with the storeys up to `top` in view
+        /// (the buildings cut away over it): a wall, a door or a window's wall on the ground or on a storey, up to its own
+        /// storey's height. For the camera's way into a shot over a shoulder (Producto, 28/11: it cuts there instead).
+        /// </summary>
+        public static bool CrossesWall(GameState s, Vector3 from, Vector3 to, int top)
+        {
+            var length = Vector3.Distance(from, to);
+            for (var d = SightStep; d < length - Room; d += SightStep)
+            {
+                var p = Vector3.Lerp(from, to, d / length);
+                var h = p.y / Board.Storey;
+                if (h < 0 || h >= top + 1) continue;
+                var t = MapSpace.WorldToTile(p);
+                if (!Grid.InBounds(s, t.x, t.y)) continue;
+                var i = Grid.TileIndex(s, t.x, t.y);
+                var levels = s.Levels;
+                var kind = s.Tiles[i];
+                if (Height(Wall, kind) > 0)
+                {
+                    var tall = kind == "wall" && (levels == null || levels.Count == 0 || levels[0].Tiles[i] == null) ? Mathf.Max(1, Grid.StoreysAt(s, t.x, t.y)) : 1;
+                    if (h >= s.Elev[i] && h < s.Elev[i] + tall) return true;
+                }
+                var k = Mathf.FloorToInt(h);
+                var on = levels != null && k >= 1 && k - 1 < levels.Count ? levels[k - 1].Tiles[i] : null;
+                if (on != null && Height(Wall, on) > 0) return true;
+            }
+            return false;
+        }
+
+        /// <summary>What CrossesWall counts: what is as tall as its storey.</summary>
+        static readonly Dictionary<string, float> Wall = new Dictionary<string, float> { ["wall"] = 1, ["door"] = 1, ["window"] = 1, ["windowBroken"] = 1 };
 
         /// <summary>
         /// What stands where no tile says so, as boxes the camera keeps out of and doesn't see through: La Lata by its bay,

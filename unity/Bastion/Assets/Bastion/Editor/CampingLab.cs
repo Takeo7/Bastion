@@ -195,6 +195,90 @@ namespace Bastion.EditorTools
             }
         }
 
+        /// <summary>
+        /// The tents (0.14.16, cuadro 188: searched, they are drawn open): each one's box, pictures from its four sides, from
+        /// above and from the game's slant into BASTION_OUT, and its outline at its middle each way (the furthest out its
+        /// mesh reaches at each height, 10 cm steps, within a fifth of its width of its middle): where its door is and how
+        /// its front leans.
+        ///   BASTION_OUT=… unity/tools/unity.sh -executeMethod Bastion.EditorTools.CampingLab.Tiendas -quit
+        /// </summary>
+        public static void Tiendas()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            MapLab.Lighting(true);
+            string folder = Environment.GetEnvironmentVariable("BASTION_OUT") ?? throw new ArgumentException("BASTION_OUT is missing");
+            Directory.CreateDirectory(folder);
+            var camera = new GameObject("Shot camera").AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.72f, 0.78f, 0.86f);
+            camera.nearClipPlane = 0.05f;
+            camera.farClipPlane = 200;
+            foreach (string path in Drawn.Where(p => p.Contains("Tent")))
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null) continue;
+                string name = Path.GetFileNameWithoutExtension(path);
+                var made = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                made.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var renderers = made.GetComponentsInChildren<Renderer>();
+                var box = renderers[0].bounds;
+                foreach (var r in renderers.Skip(1)) box.Encapsulate(r.bounds);
+                Debug.Log($"[tiendas] {name}: box {box.min:F2}–{box.max:F2}, size {box.size:F2}");
+                foreach (var (label, way, across) in new[] { ("+z", Vector3.forward, Vector3.right), ("-z", Vector3.back, Vector3.right), ("+x", Vector3.right, Vector3.forward), ("-x", Vector3.left, Vector3.forward) })
+                {
+                    var far = new SortedDictionary<int, float>();
+                    foreach (var f in made.GetComponentsInChildren<MeshFilter>())
+                    {
+                        var m = f.transform.localToWorldMatrix;
+                        var v = f.sharedMesh.vertices;
+                        var ix = f.sharedMesh.triangles;
+                        for (int t = 0; t < ix.Length; t += 3)
+                            for (int e = 0; e < 3; e++)
+                            {
+                                Vector3 a = m.MultiplyPoint3x4(v[ix[t + e]]), b = m.MultiplyPoint3x4(v[ix[t + (e + 1) % 3]]);
+                                for (int n = 0; n <= 8; n++)
+                                {
+                                    var p = Vector3.Lerp(a, b, n / 8f) - box.center;
+                                    if (Mathf.Abs(Vector3.Dot(p, across)) > 0.2f * Mathf.Abs(Vector3.Dot(box.size, across))) continue;
+                                    int h = Mathf.RoundToInt((p.y + box.center.y) * 10);
+                                    float d = Vector3.Dot(p, way);
+                                    if (!far.TryGetValue(h, out float had) || d > had) far[h] = d;
+                                }
+                            }
+                    }
+                    Debug.Log($"[tiendas]   {label} from its middle, by height: {string.Join(" ", far.Select(kv => $"{kv.Key / 10f:0.0}:{kv.Value:0.00}"))}");
+                }
+                float tall = Mathf.Max(box.size.y, 2) + 0.6f, wide = Mathf.Max(box.size.x, box.size.z) + 1;
+                void Shot(string view, Vector3 from, Vector3 up)
+                {
+                    camera.transform.position = box.center + from.normalized * 40;
+                    camera.transform.rotation = Quaternion.LookRotation(-from.normalized, up);
+                    camera.orthographicSize = Mathf.Max(tall, wide * 0.6f) / 2;
+                    Shots.Render(camera, 900, 700, null);
+                    Shots.Render(camera, 900, 700, Path.Combine(folder, $"{name}{view}.png"));
+                }
+                Shot("+z", Vector3.forward, Vector3.up);
+                Shot("-z", Vector3.back, Vector3.up);
+                Shot("+x", Vector3.right, Vector3.up);
+                Shot("-x", Vector3.left, Vector3.up);
+                Shot("-arriba", Vector3.up, Vector3.forward);
+                Shot("-juego", new Vector3(0.7f, 1, 0.7f), Vector3.up);
+                // Its door shut (MapBuilder.TentDoors), the model's middle where Whole puts it.
+                made.transform.position = new Vector3(-box.center.x, -box.min.y, -box.center.z);
+                var holder = new GameObject(name + " (cerrada)");
+                made.transform.SetParent(holder.transform, true);
+                box.center += made.transform.position;
+                Debug.Log($"[tiendas]   door shut: {(Bastion.Client.Map.MapBuilder.ShutDoor(holder, name) != null ? "made" : "none")}");
+                Shot("-cerrada+z", Vector3.forward, Vector3.up);
+                Shot("-cerrada-juego", new Vector3(0.7f, 1, 0.7f), Vector3.up);
+                Shot("-cerrada-juego2", new Vector3(-0.7f, 1, 0.7f), Vector3.up);
+                Shot("-cerrada-atras", new Vector3(0.5f, 1, -0.8f), Vector3.up);
+                UnityEngine.Object.DestroyImmediate(holder);
+                UnityEngine.Object.DestroyImmediate(made);
+            }
+        }
+
         /// <summary>The prefabs the game's camping is drawn from (Map.Caravans, MapBuilder.CampScenery), in Resources/CaravanArt.asset.</summary>
         static readonly string[] Drawn =
         {

@@ -143,9 +143,21 @@ namespace Bastion.UI.Combat
                 return;
             }
             var shot = AimShot(units, u, target);
-            if (shot != null) Rig.CloseShot(shot.Value.pos, shot.Value.look);
+            // A blow with either of them on a flight's step (Producto, 28/11): where the camera's way to the shot would go
+            // through a wall, it cuts there (and back, as it ends).
+            var cut = shot != null && StepBlow(u, target) && !Rig.Away && ShotCam.CrossesWall(Shown, Rig.Camera.transform.position, shot.Value.pos, Mathf.Max(u.Pos.Z, target.Pos.Z));
+            if (shot != null && CameraRig.Logging) Debug.Log($"[camara] apuntar de {u.Id} a {target.Id}: golpe en un peldaño {StepBlow(u, target)}, corta {cut}");
+            if (shot != null) Rig.CloseShot(shot.Value.pos, shot.Value.look, cut);
             else if (was) Rig.EndCloseShot();
         }
+
+        /// <summary>
+        /// Whether what is armed is a blow at hand with `u` or `target` on a step of a flight of stairs (cuadro 189: fought
+        /// along it): its shot over the shoulder no lower than `u`'s head when struck upwards, and cut to through a wall.
+        /// </summary>
+        bool StepBlow(Unit u, Unit target) =>
+            modeAbility != null && Content.Abilities.TryGetValue(modeAbility, out var def) && def.Target == AbilityTargets.Melee
+            && (Flights.MidFlight(Shown, u.Pos) || Flights.MidFlight(Shown, target.Pos));
 
         /// <summary>
         /// The aim's shot (game.ts aimShot): from in cover (a car, a wall to the chest) a shoulder's height doesn't see over
@@ -156,10 +168,12 @@ namespace Bastion.UI.Combat
         {
             var from = units.Chest(u.Id);
             var to = units.Chest(target.Id);
+            // (A blow up a flight of stairs: no lower than the head of who strikes, Producto 28/11.)
+            float? least = to.y > from.y && StepBlow(u, target) ? units.Head(u.Id).y : (float?)null;
             (Vector3 pos, Vector3 look)? first = null;
             foreach (var rise in new[] { 0f, 0.6f, 1.2f, 1.8f, 2.6f })
             {
-                var shot = ShotCam.OverShoulder(Shown, from + Vector3.up * (rise * Board.Tile), to, aimAround, u.Id, target.Id);
+                var shot = ShotCam.OverShoulder(Shown, from + Vector3.up * (rise * Board.Tile), to, aimAround, least, u.Id, target.Id);
                 if (shot == null) continue;
                 if (!BodyInWay(shot.Value.pos, to, u.Id, target.Id)) return shot;
                 first ??= shot;

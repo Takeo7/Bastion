@@ -435,7 +435,8 @@ namespace Bastion.Engine
                 case Places.Plaza:
                     return "Al aire libre: una plaza con tiendas alrededor, y por sus escaparates se ve dentro. Registrando, salen más suministros y cosas para el cinturón, y en los estantes de la farmacia, medicinas y botiquines.";
                 case Places.Camping:
-                    return "Al aire libre: un claro cerrado por el pinar, con tiendas de campaña y caravanas en las que se puede entrar. Registrando, sale de todo un poco.";
+                    // Cuadro 188: the tents searched from outside (Looting.TentAt), the two of the fenced army's area a gun, a vest or a medicine.
+                    return "Al aire libre: un claro cerrado por el pinar, con tiendas de campaña y caravanas. En las caravanas se puede entrar; las tiendas se registran desde fuera. Registrando, sale de todo un poco, y en las dos tiendas militares, armas, chalecos y medicinas.";
                 default:
                     return null;
             }

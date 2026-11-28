@@ -689,7 +689,8 @@ namespace Bastion.UI.Combat
                 shown = new List<MoveTile>();
                 foreach (var t in tiles)
                 {
-                    if (t.Pos.Z != Level) continue;
+                    // (The steps that come up to the storey in view too, seen down their stairwell: cuadro 189.)
+                    if (t.Pos.Z != Level && !(t.Pos.Z == Level - 1 && Flights.MidFlight(State, t.Pos))) continue;
                     if (Interior(State, t.Pos) && !found[Grid.NodeOf(State, t.Pos)])
                     {
                         if (!JustInside(State, t.Pos)) continue;
@@ -884,6 +885,16 @@ namespace Bastion.UI.Combat
         int Kept(Unit u) => Paths.ConcealedBonus(State, u) is var extra && extra > 0 ? Math.Max(0, Paths.MoveBudget(State, u) - extra) : int.MaxValue;
 
         /// <summary>
+        /// The place under a point of the screen on the storey in view: a step of a flight of stairs, on its treads (cuadro
+        /// 189: a tile to stop on; Board.RayToStep), else the tile of that storey's floor. Null, off the map.
+        /// </summary>
+        Pos PlaceUnder(Vector2 at)
+        {
+            var ray = Rig.Camera.ScreenPointToRay(at);
+            return Board.RayToStep(State, ray, Level, out var step) ? step : Board.RayToPlace(State, ray, Level, out var p) ? p : null;
+        }
+
+        /// <summary>
         /// Someone standing in the way: the reach's border takes them in and doesn't ring them (Ana, 21/10 #18). Not a thing
         /// any more, a car, a crate or a console: the border goes round it and leaves it out of the ground one walks (Arturo,
         /// 7/11, Ana's #16: a van inside the reach, the line over it).
@@ -1025,7 +1036,7 @@ namespace Bastion.UI.Combat
             RightClick(at, overHud);
             if (!hoverHeld)
             {
-                var place = !overHud && Board.RayToPlace(State, Rig.Camera.ScreenPointToRay(at), Level, out var p) ? p : null;
+                var place = !overHud ? PlaceUnder(at) : null;
                 if (!Same(place, hover))
                 {
                     hover = place;
@@ -1089,7 +1100,7 @@ namespace Bastion.UI.Combat
                 }
                 return;
             }
-            var place = Board.RayToPlace(State, Rig.Camera.ScreenPointToRay(at), Level, out var p) ? p : null;
+            var place = PlaceUnder(at);
             if (letGo)
             {
                 // The enemy whose sight was held on the ground: its file once let go (a right click's).
@@ -1320,12 +1331,66 @@ namespace Bastion.UI.Combat
 
         /// <summary>
         /// A way's jump (N2, Arturo 22/11, cuadros 119 and 122): the storeys it drops off where nothing else gets there this turn
-        /// (Paths.FallAlong; Reach.Leapt), 1 of health a storey through armour, and whether that kills (it can). None, 0.
+        /// (Paths.FallAlong; Reach.Leapt) and the health it takes through armour, at least and at most (cuadro 189, Arturo 28/11:
+        /// 1–2 off the first storey, 2–3 off the second, rolled as it falls; Paths.FallDamageAlong); `dies`, that it can kill
+        /// (the most reaches its health). None, 0.
         /// </summary>
-        (int storeys, bool dies) JumpOf(Unit u, List<Pos> path)
+        (int storeys, int min, int max, bool dies) JumpOf(Unit u, List<Pos> path)
         {
-            var storeys = u != null && path != null && path.Count > 0 ? Paths.FallAlong(State, u.Pos, path) : 0;
-            return (storeys, storeys > 0 && storeys * Content.FallDamage >= u.Hp);
+            if (u == null || path == null || path.Count == 0) return (0, 0, 0, false);
+            var storeys = Paths.FallAlong(State, u.Pos, path);
+            var (min, max) = Paths.FallDamageAlong(State, u.Pos, path);
+            return (storeys, min, max, storeys > 0 && max >= u.Hp);
+        }
+
+        /// <summary>
+        /// The jump's words (Lore.JumpText): its note under the pointer, or the first click's question (`ask`; `touch`, the
+        /// finger's), in the danger red when it can kill.
+        /// </summary>
+        string JumpWords((int storeys, int min, int max, bool dies) jump, Unit u, bool ask, bool touch) =>
+            JumpLine(ask ? Lore.JumpText.Ask(jump.storeys, jump.min, jump.max, u.Hp, touch) : Lore.JumpText.Note(jump.storeys, jump.min, jump.max, u.Hp), jump.dies);
+
+        /// <summary>
+        /// Who closes to `u` the flight of stairs `tile` is on (cuadro 189, Arturo 28/11: its steps are tiles to stop on, and
+        /// nobody passes anyone on it): someone the squad sees standing on a step between `tile` (a step, the flight's foot or
+        /// its landing) and where `u` gets to on that flight (its own tile, or one of its reach), named as the log names them.
+        /// Null: no flight there, `tile` within reach, nobody between, or nobody the squad sees.
+        /// </summary>
+        string StairClosedBy(Unit u, Pos tile)
+        {
+            Flight flight = null;
+            if (Flights.LongFlightAt(State, tile) is FlightSpot on) flight = on.Flight;
+            else
+                foreach (var d in Grid.Dirs4)
+                {
+                    // Its foot (the flight starts beside, on its storey) or its landing (it ends beside, a storey down).
+                    foreach (var z in new[] { tile.Z, tile.Z - 1 })
+                    {
+                        var beside = new Pos { X = tile.X + d.X, Y = tile.Y + d.Y, Z = z };
+                        if (z < 0 || !Grid.InBounds(State, beside.X, beside.Y) || !(Flights.LongFlightAt(State, beside) is FlightSpot near)) continue;
+                        if (Same(Flights.FlightFoot(near.Flight), tile) || Same(Flights.FlightLanding(near.Flight), tile)) flight = near.Flight;
+                    }
+                    if (flight != null) break;
+                }
+            if (flight == null) return null;
+            // Along it: its foot, its steps from the lowest, its landing.
+            var line = new List<Pos> { Flights.FlightFoot(flight) };
+            line.AddRange(flight.Tiles.Select(t => new Pos { X = t.X, Y = t.Y, Z = flight.Z }));
+            line.Add(Flights.FlightLanding(flight));
+            var at = line.FindIndex(p => Same(p, tile));
+            var budget = Paths.MoveBudget(State, u);
+            bool Reached(Pos p) => Same(p, u.Pos) || (reach.Cost.TryGetValue(Grid.NodeOf(State, p), out var cost) && cost <= budget);
+            if (at < 0 || Reached(tile)) return null;
+            for (var k = 1; k < line.Count - 1; k++)
+            {
+                var who = Grid.UnitAt(State, line[k]);
+                if (who == null || !who.Alive || who.Id == u.Id || k == at) continue;
+                if (who.Team != Teams.Xcom && !Visible(who)) continue;
+                // Between the pointer's tile and one `u` gets to.
+                var from = at < k ? Enumerable.Range(k + 1, line.Count - k - 1) : Enumerable.Range(0, k);
+                if (from.Any(i => Reached(line[i]))) return who.Team == Teams.Alien ? OneOf(who) : who.Name;
+            }
+            return null;
         }
 
         /// <summary>The jump's line (Lore.JumpText): in the danger red when it kills (Arturo: «muy claro antes»).</summary>
@@ -1385,7 +1450,9 @@ namespace Bastion.UI.Combat
             // By hand: a click on what is marked does it, anywhere else backs out.
             if (HandArmed() != null)
             {
-                if (HandTiles().Any(t => Same(t, tile))) ConfirmHand(tile);
+                // (A tent by any of its tiles: cuadro 188.)
+                var at = HandArmed() == AbilityIds.Search ? SpotTile(tile) : tile;
+                if (HandTiles().Any(t => Same(t, at))) ConfirmHand(at);
                 else CancelMode();
                 return;
             }
@@ -1425,12 +1492,14 @@ namespace Bastion.UI.Combat
             // A boarded window beside, with the crowbar: the boards come off (02/11 A11).
             foreach (var id in new[] { AbilityIds.OpenDoor, AbilityIds.Search, AbilityIds.Pry })
             {
-                if (!HandTiles(id).Any(t => Same(t, tile))) continue;
+                // (A tent is searched by any of its tiles, at its mark's: cuadro 188.)
+                var on = id == AbilityIds.Search ? SpotTile(tile) : tile;
+                if (!HandTiles(id).Any(t => Same(t, on))) continue;
                 // A body is walked to like any other tile (U9), searched only with Registrar or its key (Arturo, 25/11, O5:
                 // «los cuerpos solo con el botón de registrar»).
-                if (id == AbilityIds.Search && BodyLike(Looting.SearchSpot(State, tile))) continue;
+                if (id == AbilityIds.Search && BodyLike(Looting.SearchSpot(State, on))) continue;
                 var view = BarView(id);
-                if (view?.Enabled == true) UseDoor(id, tile);
+                if (view?.Enabled == true) UseDoor(id, on);
                 else if (view?.Reason != null) Toast(view.Reason);
                 return;
             }
@@ -1447,7 +1516,7 @@ namespace Bastion.UI.Combat
             if (jump.storeys > 0 && jumpWarn != key && !GameInput.Touch)
             {
                 jumpWarn = key;
-                jumpToast = JumpLine(Lore.JumpText.Ask(jump.storeys, jump.dies, false), jump.dies);
+                jumpToast = JumpWords(jump, u, true, false);
                 Toast(jumpToast);
                 return;
             }
@@ -1606,7 +1675,9 @@ namespace Bastion.UI.Combat
                 // (A fallen comrade's body is a tile like any other under the pointer: its things are taken in the pack, Arturo
                 // 25/11, O5.)
                 // A box the squad has seen: its name, and whether it can be opened from here (docs/FASE8.md §B).
-                var decor = HasSpots ? Looting.SearchSpot(State, hover) : null;
+                // (A tent under the pointer, by any of its tiles: its mark's, where it is searched; cuadro 188.)
+                var spotAt = SpotTile(hover);
+                var decor = HasSpots ? Looting.SearchSpot(State, spotAt) : null;
                 // A body only where a click searches it (U9, Arturo 18/11): from further, beside it without the means, or
                 // searched, its tile is a tile like any other (the way there, its ring and its cover; below). And only once
                 // the figure is there, not while it still walks to it (Producto, 18/11). A police station's dead officer the
@@ -1631,7 +1702,7 @@ namespace Bastion.UI.Combat
                     var name = Capitalize(Lore.SearchSpots.TryGetValue(decor, out var spot) ? spot.Name : "la caja");
                     // A body is searched, the rest opened (Arturo, 02/11 A9, A13).
                     var body = decor == Looting.Body;
-                    if (Looting.WasSearched(State, hover))
+                    if (Looting.WasSearched(State, spotAt))
                     {
                         // A piece searched (G19): no mark and no words, as one empty from the start (Producto, 18/11, U15).
                         if (IsPiece(decor)) return;
@@ -1639,15 +1710,15 @@ namespace Bastion.UI.Combat
                         Note(hover, body ? $"{name} · ya está registrado" : $"{name} · ya está {(spot != null && spot.Masculine ? "abierto" : "abierta")}");
                         return;
                     }
-                    var near = HandTiles(AbilityIds.Search).Any(t => Same(t, hover));
+                    var near = HandTiles(AbilityIds.Search).Any(t => Same(t, spotAt));
                     var blocked = near ? Abilities.AbilityBlocker(State, u, AbilityIds.Search) : null;
                     // (A piece by Lore's title: «Abrir las taquillas», «Registrar el armero».)
                     var verb = SearchVerb(decor);
                     // The box or the furniture outlined and the rucksack over it, lit where a click opens it (Arturo, 7/11:
                     // not a tile on the floor); words only for why not and for the finger.
-                    searchNext = new List<(Pos, bool)> { (hover, near && blocked == null) };
+                    searchNext = new List<(Pos, bool)> { (spotAt, near && blocked == null) };
                     // Who would hear it, the squad hidden (R16 of Red: Saqueadores' stash guard turns to it): said under it.
-                    var hearing = near && blocked == null ? HeardLine(HearSearch(u, hover)) : null;
+                    var hearing = near && blocked == null ? HeardLine(HearSearch(u, spotAt)) : null;
                     if (blocked != null) Note(hover, $"{name} · {blocked.TrimEnd('.').ToLowerInvariant()}");
                     else if (GameInput.Touch && near) Note(hover, HudText.Touch.Open(name, verb), hearing);
                     else if (hearing != null) Note(hover, $"{name} · {char.ToLowerInvariant(hearing[0])}{hearing.Substring(1)}");
@@ -1657,6 +1728,8 @@ namespace Bastion.UI.Combat
             var dest = u != null && hover != null ? tiles?.FirstOrDefault(t => Same(t.Pos, hover)) : null;
             var enemy = hover != null ? Grid.UnitAt(State, hover) : null;
             if (enemy != null && (enemy.Team != Teams.Alien || !Visible(enemy))) enemy = null;
+            // A flight someone on a step closes (cuadro 189: nobody passes anyone on it): who, under the pointer (Lore's words).
+            if (dest == null && enemy == null && u != null && hover != null && reach != null && CanAct() && Commands(u) && StairClosedBy(u, hover) is string closer) Note(hover, Lore.StairText.Closed(closer));
             if (enemy != null || u == null || dest == null) return;
             var path = Paths.BuildPath(State, u, reach, hover);
             Overlay?.ShowPath(State, u.Pos, path, dest.Dash, Planning);
@@ -1671,7 +1744,7 @@ namespace Bastion.UI.Combat
             }
             Overlay?.ShowCover(State, CoverMatters() ? hover : null);
             // A jump that kills, in the noticed ring's red too (N2).
-            var jump = Planning ? (storeys: 0, dies: false) : JumpOf(u, path);
+            var jump = Planning ? (storeys: 0, min: 0, max: 0, dies: false) : JumpOf(u, path);
             Overlay?.ShowHover(State, hover, Planning ? MoveOverlay.PlanRing : dest.Detected || onWay != null || jump.dies ? MoveOverlay.NoticedRing : dest.Dash ? MoveOverlay.DashRing : MoveOverlay.WalkRing);
             // Into El Toro's line, his charge drawn to it before one stands there (Gameplay, 16/11).
             var charged = ChargeLineTo(u, hover);
@@ -1680,7 +1753,7 @@ namespace Bastion.UI.Combat
             // With the finger, the second tap: what it does (Lore, 7/11).
             var again = !GameInput.Touch ? null : Planning ? HudText.Touch.AgainPlan : jump.storeys > 0 ? null : dest.Detected ? HudText.Touch.Concealed : onWay != null ? HudText.Touch.ConcealedWay : HudText.Touch.AgainMove;
             // The jump (N2): its cost, and with the finger what the second tap does (Lore.JumpText).
-            var jumpLine = jump.storeys == 0 ? null : JumpLine(GameInput.Touch ? Lore.JumpText.Ask(jump.storeys, jump.dies, true) : Lore.JumpText.Note(jump.storeys, jump.dies), jump.dies);
+            var jumpLine = jump.storeys == 0 ? null : JumpWords(jump, u, GameInput.Touch, true);
             var heard = path != null && AbilityTexts.MoveNoise(State, u, path, dest.Run) != null;
             // Into the hidden squad's extra: that it is lost if they are seen (Gameplay, 16/11).
             // Who would see it on the way (U28; Lore's words): «Por el camino os ve un Saqueador», «… os ve El Toro».
@@ -1723,7 +1796,8 @@ namespace Bastion.UI.Combat
             if (Hud == null) return;
             var text = string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
             var shown = tile != null && (text.Length > 0 || icon != null);
-            Hud.SetNote(shown ? Board.TileToWorld(Shown, tile, 0.15f * Board.Tile) : (Vector3?)null, text, icon);
+            // (Over a step, at its treads' height: cuadro 189.)
+            Hud.SetNote(shown ? Board.WayPoint(Shown, tile, 0.15f * Board.Tile) : (Vector3?)null, text, icon);
         }
 
         static string Capitalize(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);

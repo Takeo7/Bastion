@@ -132,11 +132,11 @@ namespace Bastion.UI.Combat
             return e is ShotEvent blow && blow.Target == killCam && DeadsBlow(blow);
         }
 
-        void StartKillCam(string id, (Vector3 pos, Vector3 look) shot, bool bite = false)
+        void StartKillCam(string id, (Vector3 pos, Vector3 look) shot, bool bite = false, bool cut = false)
         {
             killCam = id;
             biting = bite;
-            control.Rig?.CloseShot(shot.pos, shot.look);
+            control.Rig?.CloseShot(shot.pos, shot.look, cut);
         }
 
         /// <summary>
@@ -1190,6 +1190,9 @@ namespace Bastion.UI.Combat
                         stopped.Add(actor);
                     }
                     if (e is DiedEvent died && Unit(died.Unit) is Unit dead && dead.Team == Teams.Xcom && Where(dead.Id) is Pos fell) held.Add(Grid.NodeOf(v, fell));
+                    // A door one of the dead breaks (cuadro 190): shut till its blow, which plays in its order after the walks; who
+                    // goes through it after walks in its order too, not through the door still shut.
+                    if (e is DoorBrokenEvent breaks) held.Add(Grid.NodeOf(v, breaks.Pos));
                     if (moved != null && Where(moved.Unit) is Pos from) held.Add(Grid.NodeOf(v, from));
                 }
                 if (moved != null && moved.Path.Count > 0) at[moved.Unit] = moved.Path[moved.Path.Count - 1];
@@ -2879,6 +2882,29 @@ namespace Bastion.UI.Combat
                     await Wait(Cam() ? 0.35f : 0.15f);
                     return;
                 }
+                // Cuadro 190 (Arturo, 28/11): one of the dead stops before a shut door and breaks it, its turn gone with that. Its
+                // blow as the siege's at a door (Arte's Smash), seen whole; the leaf opens with the TileChangedEvent that follows
+                // (broken by then: no creak, below) and its noise after. Out of sight, only the noise.
+                case DoorBrokenEvent broke:
+                {
+                    var u = Unit(broke.Unit);
+                    if (u == null || (!ShownToSquad(u) && !IsVisible(broke.Pos.X, broke.Pos.Y))) return;
+                    var place = Board.TileToWorld(v, broke.Pos, 1.65f);
+                    // (The door seen from inside and not who is behind it: the blow on the door alone, its figure not drawn
+                    // where the squad doesn't see.)
+                    var seen = ShownToSquad(u);
+                    if (seen) units?.ForceVisible(u.Id);
+                    Look(place);
+                    if (units != null) await units.Smash(u.Id, broke.Pos, null, stop);
+                    else await Wait(0.4f);
+                    fx?.Smash(place, "door", true);
+                    control.Sfx.Smash(place, "door", true);
+                    // (Lore's words: who, as the log names them, or from the other side when only the door is seen.)
+                    // (No word over the door: Arturo, 28/11, cuadro 197, «Hoja en el suelo, sin palabra».)
+                    Log(Lore.DoorText.Broken(seen ? AnEnemy(u) : null), "#ff6b5a");
+                    await Wait(Cam() ? 0.35f : 0.15f);
+                    return;
+                }
                 case TileChangedEvent tc:
                 {
                     var before = Grid.KindAt(v, tc.Pos);
@@ -2889,7 +2915,8 @@ namespace Bastion.UI.Combat
                     if (fx == null || !IsVisible(tc.Pos.X, tc.Pos.Y)) return;
                     if (tc.Kind == "doorOpen" && before == "door")
                     {
-                        control.Sfx.Door(Board.TileToWorld(v, tc.Pos, Board.Tile));
+                        // (One the dead broke has sounded with its blow: DoorBrokenEvent, on the view by now.)
+                        if (!Abilities.Broken(v, tc.Pos)) control.Sfx.Door(Board.TileToWorld(v, tc.Pos, Board.Tile));
                         return;
                     }
                     if (tc.Kind == "windowBroken")
@@ -3342,10 +3369,20 @@ namespace Bastion.UI.Combat
             // framed as any, never over the shoulder, which stays for the squad's own fights (a camp at the dead took ~2 s
             // more a kill).
             var ours = shooter.Team == Teams.Xcom || target.Team == Teams.Xcom;
+            // A blow with either of them on a flight's step (cuadro 189; Producto, 28/11): struck upwards, the camera no lower
+            // than the attacker's head (the line of the blow carried back left it under them, looking at the ceiling); and
+            // where its way there would go through a wall, it cuts. Any other shot, as it was.
+            var onStep = weapon.Melee && (Flights.MidFlight(v, shooter.Pos) || Flights.MidFlight(v, target.Pos));
+            float? least = onStep && chest.y > from.y ? units?.Head(shooter.Id).y ?? from.y + 0.22f * Board.Tile : (float?)null;
             var close = !cam() ? null
-                : fells ? (target.Team == Teams.Xcom ? DeathShot(target, shooter) : ours && ShownToSquad(shooter) ? ShotCam.OverShoulder(v, from, chest, shooter.Id, target.Id) : null)
-                : bite ? ShotCam.OverShoulder(v, from, chest, shooter.Id, target.Id) : null;
-            if (close != null) StartKillCam(target.Id, close.Value, bite);
+                : fells ? (target.Team == Teams.Xcom ? DeathShot(target, shooter) : ours && ShownToSquad(shooter) ? ShotCam.OverShoulder(v, from, chest, 0, least, shooter.Id, target.Id) : null)
+                : bite ? ShotCam.OverShoulder(v, from, chest, 0, least, shooter.Id, target.Id) : null;
+            var cut = close != null && onStep && control.Rig != null && !control.Rig.Away
+                && ShotCam.CrossesWall(v, control.Rig.Camera.transform.position, close.Value.pos, Math.Max(shooter.Pos.Z, target.Pos.Z));
+            if (close != null && CameraRig.Logging) Debug.Log($"[camara] plano de {shooter.Id} a {target.Id}: en un peldaño {onStep}, no más bajo que {(least != null ? least.Value.ToString("0.00") : "—")}, corta {cut}");
+            if (close != null) StartKillCam(target.Id, close.Value, bite, cut);
+            // (Cut to: a beat to find them before the blow, as the way there gave.)
+            if (cut) await WaitUnscaled(0.35f, cam);
             else if (cam())
             {
                 look(Vector3.Lerp(Feet(shooter.Id), Feet(target.Id), 0.5f));

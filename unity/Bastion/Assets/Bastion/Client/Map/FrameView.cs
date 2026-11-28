@@ -33,13 +33,22 @@ namespace Bastion.Client.Map
         /// <summary>BASTION_MARCO_JUNTO=1: all of them merged as before (a lab weighs what they cost: RendimientoLab, E-05).</summary>
         static readonly bool AllMerged = System.Environment.GetEnvironmentVariable("BASTION_MARCO_JUNTO") == "1";
 
-        /// <summary>The outline of `s` under `parent` ("Marco"); null if the map has none.</summary>
+        /// <summary>The outline of `s` under `parent` ("Marco"); null if the map has none. With it, an alley's closure (FrameArt.AlleyClosure), on a map without an outline alone.</summary>
         public static GameObject Build(GameState s, PropParts parts, Transform parent)
         {
-            if (s.Frame == null || s.Frame.Count == 0) return null;
+            var closure = FrameArt.AlleyClosure(s);
+            if (s.Frame == null || s.Frame.Count == 0)
+            {
+                if (closure.Count == 0) return null;
+                var alone = new GameObject("Marco");
+                alone.transform.SetParent(parent, false);
+                Shapes(alone.transform, "Formas", closure, "FrameShape", true);
+                return alone;
+            }
             List<FrameArt.Dressing> props;
             List<FrameArt.Shape> shapes;
             using (MapLoad.Time("dress")) (props, shapes) = FrameArt.Dress(s);
+            shapes.AddRange(closure);
             var root = new GameObject("Marco");
             root.transform.SetParent(parent, false);
             var at = MapOutline.FrameOf(s);

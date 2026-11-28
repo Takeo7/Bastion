@@ -615,7 +615,9 @@ namespace Bastion.UI.Combat
                 // The pointer on one of those within reach picks it. Each thing is outlined with its action's icon over it,
                 // the one picked lit, no frame on its tile (Arturo, 5/11 #12 for bodies and boots; 7/11 for the rest).
                 var list = HandTiles();
-                if (hover != null && list.Any(t => Same(t, hover))) handPick = hover;
+                // (A tent by any of its tiles: cuadro 188.)
+                var pointed = hand == AbilityIds.Search ? SpotTile(hover) : hover;
+                if (pointed != null && list.Any(t => Same(t, pointed))) handPick = pointed;
                 var pick = HandTarget();
                 // Dejar (U25): a frame on each free tile beside, white on the one picked; La Lata's in its green, where the
                 // wounded goes in at once (Producto, 19/11: seen before confirming).

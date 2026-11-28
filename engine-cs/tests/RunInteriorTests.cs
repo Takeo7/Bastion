@@ -47,7 +47,13 @@ namespace Bastion.Engine.Tests
                     var (w, h) = place == Places.Shed ? Mapgen.ShedOnlySize : place == Places.Police ? Mapgen.PoliceOnlySize : Mapgen.OfficesOnlySize;
                     Assert.True((s.Width, s.Height) == (w, h) || (s.Width, s.Height) == (h, w), $"{place} {seed}: {s.Width}×{s.Height}");
                     var ground = s.Ground!;
-                    var strip = Enumerable.Range(0, ground.Count).Where((i) => ground[i] != 2 && ground[i] != 4).ToList();
+                    // Cuadro 194: round the offices and down the police station's sides, an alley, joined to the strip; not the shed's (one storey).
+                    var alley = new HashSet<int>(s.Mission.Alley ?? new List<int>());
+                    Assert.Equal(place != Places.Shed, alley.Count > 0);
+                    Assert.All(alley, (i) => Assert.True(ground[i] == 3 && s.Tiles[i] == TileKinds.Floor));
+                    Assert.All(alley, (i) => Assert.Contains(i, Reached(s)));
+                    Assert.DoesNotContain(s.Units, (u) => u.Team == Teams.Alien && u.Pos.Z == 0 && alley.Contains(Grid.TileIndex(s, u.Pos.X, u.Pos.Y)));
+                    var strip = Enumerable.Range(0, ground.Count).Where((i) => ground[i] != 2 && ground[i] != 4 && !alley.Contains(i)).ToList();
                     // (The police station's yard behind its back door too.)
                     Assert.InRange(strip.Count, 1, w * (place == Places.Shed ? Mapgen.ShedStrip : place == Places.Police ? Mapgen.PoliceStrip + Mapgen.PoliceYard : Mapgen.OfficesStrip));
                     Assert.All(Enumerable.Range(0, ground.Count).Where((i) => ground[i] == 4), (i) => Assert.False(Grid.IsWalkable(s.Tiles[i])));

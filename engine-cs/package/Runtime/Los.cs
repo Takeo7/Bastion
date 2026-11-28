@@ -244,7 +244,7 @@ namespace Bastion.Engine
                 foreach (var side in new[] { (x: d.Y, y: -d.X), (x: -d.Y, y: d.X) })
                 {
                     var q = new Pos { X = p.X + side.x, Y = p.Y + side.y, Z = p.Z };
-                    if (Flights.CanStopAt(s, q) && Grid.HeightAt(s, q) == h && Grid.KindAt(s, q) != TileKinds.Door && !origins.Any((o) => Grid.SamePos(o, q))) origins.Add(q);
+                    if (Flights.CanPlaceAt(s, q) && Grid.HeightAt(s, q) == h && Grid.KindAt(s, q) != TileKinds.Door && !origins.Any((o) => Grid.SamePos(o, q))) origins.Add(q);
                 }
             }
             return origins;

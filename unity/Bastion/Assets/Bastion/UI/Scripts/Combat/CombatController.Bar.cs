@@ -96,7 +96,9 @@ namespace Bastion.UI.Combat
         {
             var m = State.Mission;
             // A door's key only while there is one to open or close beside the soldier (they come last, so no hotkey moves).
-            bool Door(string id) => (id != AbilityIds.OpenDoor && id != AbilityIds.CloseDoor) || Abilities.DoorTiles(State, u, id == AbilityIds.OpenDoor ? "door" : "doorOpen").Count > 0;
+            // (Cerrar stays, off, beside a door the dead broke and no other: its key says why it isn't closed; cuadro 190.)
+            bool Door(string id) => (id != AbilityIds.OpenDoor && id != AbilityIds.CloseDoor) || Abilities.DoorTiles(State, u, id == AbilityIds.OpenDoor ? "door" : "doorOpen").Count > 0
+                || (id == AbilityIds.CloseDoor && Abilities.AbilityBlocker(State, u, id) == Abilities.DoorBrokenRefusal);
             // Hablar only while a run's survivor waits and has been seen (N2, 17/11): the engine lists it for everyone.
             var waiting = Abilities.Waiting(State);
             // El herido (U25): the wounded is carried, never talked to (the engine refuses it): no Hablar in that stage.

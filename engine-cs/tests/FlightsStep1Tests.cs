@@ -127,27 +127,29 @@ namespace Bastion.Engine.Tests
             Assert.Equal(2 * Paths.CostOrtho + Paths.CostClimb, Paths.ComputeReach(old, v, 100).Cost.Get(Grid.NodeOf(old, P(7, 3, 1)), -1));
         }
 
-        [Fact(DisplayName = "a flight of stairs of several tiles › is no place to stop: never a destination, nor a path end, a step-out or a place to rise or drop things")]
+        [Fact(DisplayName = "a flight of stairs of several tiles › a place to stop since cuadro 189, never to be put on; what is dropped on it lands at its nearer end")]
         public void IsNoPlaceToStop()
         {
             var s = Hall();
             var u = AddUnit(s, "s1", TemplateIds.Assault, 2, 3);
             var reach = Paths.ComputeReach(s, u, 100);
-            // Walked across (the way up passes it), never stopped on.
+            // Walked across (the way up passes it), and since the 0.14.16 stopped on too (cuadro 189: «Que la escalera sean
+            // casillas tambien»), though nobody is put on it without walking there.
             foreach (var x in new[] { 4, 5, 6 })
             {
                 Assert.True(reach.Cost.Has(Grid.NodeOf(s, P(x, 3))));
-                Assert.False(Flights.CanStopAt(s, P(x, 3)));
-                Assert.Null(Paths.BuildPath(s, u, reach, P(x, 3)));
+                Assert.True(Flights.CanStopAt(s, P(x, 3)));
+                Assert.False(Flights.CanPlaceAt(s, P(x, 3)));
+                Assert.NotNull(Paths.BuildPath(s, u, reach, P(x, 3)));
             }
             var ends = Paths.Destinations(s, u, reach).Select((d) => d.Pos).ToList();
-            Assert.DoesNotContain(ends, (p) => Flights.MidFlight(s, p));
+            Assert.Contains(ends, (p) => Flights.MidFlight(s, p));
             HasPlace(ends, P(3, 3));
             HasPlace(ends, P(7, 3, 1));
             SamePlaces(new[] { P(3, 3), P(4, 3), P(5, 3), P(6, 3), P(7, 3, 1), P(8, 3, 1) }, Paths.BuildPath(s, u, reach, P(8, 3, 1)));
-            // A move that can't reach the landing ends short of the flight: its foot is as far as it goes.
+            // A move that can't reach the landing ends on the flight, as far as it goes.
             var @short = Paths.ComputeReach(s, u, 3 * Paths.CostOrtho);
-            Assert.Empty(Paths.Destinations(s, u, @short).Select((d) => d.Pos).Where((p) => p.X > 3 && p.Y == 3));
+            Assert.NotEmpty(Paths.Destinations(s, u, @short).Select((d) => d.Pos).Where((p) => p.X > 3 && p.Y == 3));
             // What a soldier falling on it carried lands at its nearer end.
             SamePlace(P(3, 3), Flights.RestingPlace(s, P(4, 3)));
             SamePlace(P(7, 3, 1), Flights.RestingPlace(s, P(6, 3)));

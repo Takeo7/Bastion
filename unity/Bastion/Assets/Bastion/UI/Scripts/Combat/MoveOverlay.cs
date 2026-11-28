@@ -328,6 +328,8 @@ namespace Bastion.UI.Combat
                 var dashIsle = new List<Vector3[]>();
                 var walkFloors = new Dictionary<int, float>();
                 var dashFloors = new Dictionary<int, float>();
+                // The steps in it (cuadro 189): their border and their glow lie on the treads' slope.
+                var slopes = new Dictionary<int, (float low, float high, int up)>();
                 var fill = FillAlpha * (planning ? 0.5f : 1);
                 var bands = Outline(tiles, soft);
                 var entries = new HashSet<int>();
@@ -335,11 +337,15 @@ namespace Bastion.UI.Combat
                     if (t.Entry) entries.Add(Key(t.Pos.X, t.Pos.Y));
                 // The islands: what is left out inside the range, not reached from round it.
                 Islands(bands, isleTiles);
-                if (tiles.Count > 0) isleZ = tiles[0].Pos.Z;
+                // (The storey in view: its tiles', over the steps that come up to it from the one below, cuadro 189.)
+                foreach (var t in tiles) isleZ = Mathf.Max(isleZ, t.Pos.Z);
                 foreach (var (p, dash) in bands.Values)
                 {
-                    var floor = Board.TileToWorld(s, p).y;
+                    // (A step of a flight at its treads' height, cuadro 189: Board.WayPoint.)
+                    var floor = Board.WayPoint(s, p).y;
                     (dash ? dashFloors : walkFloors)[Key(p.X, p.Y)] = floor;
+                    var sloped = Board.Treads(s, p, out var low, out var high, out var up);
+                    if (sloped) slopes[Key(p.X, p.Y)] = (low, high, up);
                     for (var side = 0; side < 4; side++)
                     {
                         var d = Grid.Dirs4[side];
@@ -347,6 +353,11 @@ namespace Bastion.UI.Combat
                         var outside = dash ? !has : !has || n.dash;
                         if (!outside) continue;
                         Side(p.X, p.Y, side, floor + 0.06f * T, out var a, out var b);
+                        if (sloped)
+                        {
+                            a.y = Board.TreadAt(p.X, p.Y, low, high, up, a) + 0.06f * T;
+                            b.y = Board.TreadAt(p.X, p.Y, low, high, up, b) + 0.06f * T;
+                        }
                         var isle = !has && isleTiles.Contains(Key(p.X + d.X, p.Y + d.Y));
                         (isle ? dash ? dashIsle : walkIsle : dash ? dashSegs : walkSegs).Add(new[] { a, b });
                     }
@@ -359,13 +370,13 @@ namespace Bastion.UI.Combat
                     if (t.Detected)
                     {
                         // An eye (a pattern besides colour: UX-REVISION-2 #49), in a soft red and with no frame round it (#14).
-                        var c = Board.TileToWorld(s, p, 0.03f * T) - apart;
+                        var c = Board.WayPoint(s, p, 0.03f * T) - apart;
                         var e = 0.17f * T;
                         eye.Quad(c + new Vector3(-e, 0, -e), c + new Vector3(e, 0, -e), c + new Vector3(e, 0, e), c + new Vector3(-e, 0, e), Alpha(SoftSight, 0.85f));
                     }
                     if (t.Fire)
                     {
-                        var c = Board.TileToWorld(s, p, 0.03f * T) + apart;
+                        var c = Board.WayPoint(s, p, 0.03f * T) + apart;
                         var e = 0.17f * T;
                         flame.Quad(c + new Vector3(-e, 0, -e), c + new Vector3(e, 0, -e), c + new Vector3(e, 0, e), c + new Vector3(-e, 0, e), Alpha(FireMark, 0.9f));
                     }
@@ -378,8 +389,8 @@ namespace Bastion.UI.Combat
                 var dashLine = RoundCorners(dashSegs, CornerR, dashBends);
                 foreach (var seg in walkLine) (Indoor(s, bands, entries, seg) ? linesIn : lines).Line(seg[0], seg[1], EdgePx, Alpha(planning ? PlanTint : WalkEdge, edge));
                 foreach (var seg in dashLine) (Indoor(s, bands, entries, seg) ? linesIn : lines).Line(seg[0], seg[1], EdgePx, Alpha(planning ? PlanTint : DashEdge, edge));
-                Glow(build, walkFloors, walkLine, walkBends, planning ? PlanTint : WalkFill, fill);
-                Glow(build, dashFloors, dashLine, dashBends, planning ? PlanTint : DashFill, fill);
+                Glow(build, walkFloors, walkLine, walkBends, planning ? PlanTint : WalkFill, fill, slopes);
+                Glow(build, dashFloors, dashLine, dashBends, planning ? PlanTint : DashFill, fill, slopes);
                 // The islands' the same, apart (PointIslands).
                 var walkIsleBends = new List<Bend>();
                 var dashIsleBends = new List<Bend>();
@@ -387,8 +398,8 @@ namespace Bastion.UI.Combat
                 var dashIsleLine = RoundCorners(dashIsle, CornerR, dashIsleBends);
                 foreach (var seg in walkIsleLine) (Indoor(s, bands, entries, seg) ? isleLinesIn : isleLines).Line(seg[0], seg[1], EdgePx, Alpha(planning ? PlanTint : WalkEdge, edge));
                 foreach (var seg in dashIsleLine) (Indoor(s, bands, entries, seg) ? isleLinesIn : isleLines).Line(seg[0], seg[1], EdgePx, Alpha(planning ? PlanTint : DashEdge, edge));
-                Glow(isleBuild, walkFloors, walkIsleLine, walkIsleBends, planning ? PlanTint : WalkFill, fill);
-                Glow(isleBuild, dashFloors, dashIsleLine, dashIsleBends, planning ? PlanTint : DashFill, fill);
+                Glow(isleBuild, walkFloors, walkIsleLine, walkIsleBends, planning ? PlanTint : WalkFill, fill, slopes);
+                Glow(isleBuild, dashFloors, dashIsleLine, dashIsleBends, planning ? PlanTint : DashFill, fill, slopes);
             }
             strips.sharedMesh = build.Build(strips.sharedMesh);
             rangeShade.sharedMesh = under.Build(rangeShade.sharedMesh);
@@ -496,7 +507,8 @@ namespace Bastion.UI.Combat
             foreach (var t in tiles) bands[Key(t.Pos.X, t.Pos.Y)] = (t.Pos, t.Dash);
             if (soft == null || tiles.Count == 0) return bands;
             var reach = new HashSet<int>(bands.Keys);
-            var z = tiles[0].Pos.Z;
+            var z = 0;
+            foreach (var t in tiles) z = Mathf.Max(z, t.Pos.Z);
             int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
             foreach (var t in tiles)
             {
@@ -645,7 +657,7 @@ namespace Bastion.UI.Combat
         /// the band (`floors`, by Key, with its floor's height) but past a bend's curve at a corner that sticks out, or within
         /// one at a corner that turns in (`bends`).
         /// </summary>
-        static void Glow(MeshBuilder into, Dictionary<int, float> floors, List<Vector3[]> line, List<Bend> bends, Color32 color, float alpha)
+        static void Glow(MeshBuilder into, Dictionary<int, float> floors, List<Vector3[]> line, List<Bend> bends, Color32 color, float alpha, Dictionary<int, (float low, float high, int up)> slopes = null)
         {
             if (floors.Count == 0 || line.Count == 0) return;
             // Each tile with the pieces of the line near enough to light it.
@@ -698,6 +710,8 @@ namespace Bastion.UI.Combat
                     {
                         var p = new Vector2(T * (tx + (float)i / GlowSteps), -T * (ty + (float)j / GlowSteps));
                         at[i, j] = new Vector3(p.x, pair.Value + 0.03f * T, p.y);
+                        // (A step's, on its treads' slope: cuadro 189.)
+                        if (slopes != null && slopes.TryGetValue(pair.Key, out var slope)) at[i, j].y = Board.TreadAt(tx, ty, slope.low, slope.high, slope.up, at[i, j]) + 0.03f * T;
                         var inside = inBand;
                         if (curves != null)
                             foreach (var c in curves)
@@ -880,7 +894,11 @@ namespace Bastion.UI.Combat
         {
             hover.gameObject.SetActive(s != null && tile != null);
             if (s == null || tile == null) return;
-            hover.transform.localPosition = Board.TileToWorld(s, tile, 0.04f * T);
+            hover.transform.localPosition = Board.WayPoint(s, tile, 0.04f * T);
+            // On a step (cuadro 189), tilted as its treads climb.
+            hover.transform.localRotation = Board.Treads(s, tile, out var low, out var high, out var up)
+                ? Quaternion.FromToRotation(new Vector3(Grid.Dirs4[up].X, 0, -Grid.Dirs4[up].Y), new Vector3(Grid.Dirs4[up].X * T, high - low, -Grid.Dirs4[up].Y * T).normalized)
+                : Quaternion.identity;
             hoverMaterial.color = color;
         }
 
@@ -897,7 +915,7 @@ namespace Bastion.UI.Combat
                 shields[i].gameObject.SetActive(level > 0);
                 if (level <= 0) continue;
                 var d = Grid.Dirs4[i];
-                shields[i].localPosition = Board.TileToWorld(s, tile, 1.25f * T) + new Vector3(d.X, 0, -d.Y) * (0.45f * T);
+                shields[i].localPosition = Board.WayPoint(s, tile, 1.25f * T) + new Vector3(d.X, 0, -d.Y) * (0.45f * T);
                 shieldMaterials[i].color = Bastion.UI.Hud.CoverShield.Colours[level >= 2 ? 2 : 1];
             }
         }
@@ -986,7 +1004,7 @@ namespace Bastion.UI.Combat
         {
             partnerHover.gameObject.SetActive(s != null && tile != null);
             if (s == null || tile == null) return;
-            partnerHover.localPosition = Board.TileToWorld(s, tile, 0.045f * T);
+            partnerHover.localPosition = Board.WayPoint(s, tile, 0.045f * T);
             partnerHoverMaterial.color = color;
         }
 

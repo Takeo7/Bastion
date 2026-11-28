@@ -34,6 +34,11 @@ namespace Bastion.Engine
         /// ground, but where the lone dead wait as they did when they counted as buildings (Setup.LurkerSpots). Not played.
         /// </summary>
         public List<int>? Ruins { get; set; }
+        /// <summary>
+        /// Cuadro 194 (Arturo, 28/11: «Callejón alrededor»): the alley round a map that is one building (its tiles), joined
+        /// to the street; nobody starts in it and no wave lands in it (MissionState.Alley). Null on any other map.
+        /// </summary>
+        public List<int>? Alley { get; set; }
         /// <summary>The storeys above the ground (GameState.levels; docs/FASE6-PLAN.md).</summary>
         public List<Level>? Levels { get; set; }
         /// <summary>A few places together on an upper floor, by a window and far from the squad, for a group of the living posted up there (decision 7).</summary>

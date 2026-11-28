@@ -691,14 +691,14 @@ namespace Bastion.Net
         }
 
         /// <summary>
-        /// The way to `to` takes all its health or more: its falls off storeys (N2: Paths.FallAlong, Content.FallDamage each,
-        /// through armour) and the burning tiles it steps on (Rules.MoveAlong: Content.Flames.Damage each).
+        /// The way to `to` may take all its health or more: its falls off storeys at their most (N2, cuadro 189:
+        /// Paths.FallDamageAlong, through armour) and the burning tiles it steps on (Rules.MoveAlong: Content.Flames.Damage each).
         /// </summary>
         public static bool Deadly(GameState s, Unit u, Reach reach, Pos to)
         {
             var path = Paths.BuildPath(s, u, reach, to);
             if (path == null) return false;
-            return Paths.FallAlong(s, reach.Origin, path) * Content.FallDamage + path.Count((p) => Burning.At(s, p)) * Content.Flames.Damage >= u.Hp;
+            return Paths.FallDamageAlong(s, reach.Origin, path).Max + path.Count((p) => Burning.At(s, p)) * Content.Flames.Damage >= u.Hp;
         }
 
         /// <summary>

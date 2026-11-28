@@ -310,8 +310,13 @@ namespace Bastion.Engine
         /// <summary>Spare magazines a soldier takes into a mission for the primary weapon (docs/FASE7.md): reloading spends one.</summary>
         public const int SpareMags = 3;
 
-        /// <summary>Damage per storey to whoever falls through a floor a grenade broke (docs/FASE7.md §5); armour doesn't stop it.</summary>
+        /// <summary>
+        /// Damage per storey to whoever falls, off a storey or through a floor a grenade broke (docs/FASE7.md §5); armour doesn't
+        /// stop it. Cuadro 189 (Arturo, 28/11: «Entre 1-2 primer piso y entre 2-3 segundo piso»): and up to FallExtra more, rolled
+        /// at the fall (Paths.RollFall).
+        /// </summary>
         public const int FallDamage = 1;
+        public const int FallExtra = 1;
 
         public const int LowCoverBonus = 20;
         public const int HighCoverBonus = 40;
@@ -664,7 +669,7 @@ namespace Bastion.Engine
             // The crowbar's (Arturo, 2/11): as loud as opening a box.
             [AbilityIds.Pry] = new AbilityDef { Id = AbilityIds.Pry, Name = "Quitar las tablas", Description = "Con la palanca, quita lo que tapia una ventana o una puerta que tengas al lado: las tablas y, en una ventana, también los muebles. Después, por la ventana se puede pasar y disparar, y la puerta se puede abrir. Hace un poco de ruido.", Target = AbilityTargets.Tile, Ap = 1, EndsTurn = false, Range = 1.5, Noise = 2 },
             [AbilityIds.OpenDoor] = new AbilityDef { Id = AbilityIds.OpenDoor, Name = "Abrir la puerta", Description = "Abre una puerta cerrada que tengas al lado.", Target = AbilityTargets.Tile, Ap = 0, EndsTurn = false, Range = 1.5, Noise = 1 },
-            [AbilityIds.CloseDoor] = new AbilityDef { Id = AbilityIds.CloseDoor, Name = "Cerrar la puerta", Description = "Cierra una puerta abierta que tengas al lado, si no hay nadie en ella.", Target = AbilityTargets.Tile, Ap = 0, EndsTurn = false, Range = 1.5, Noise = 1 },
+            [AbilityIds.CloseDoor] = new AbilityDef { Id = AbilityIds.CloseDoor, Name = "Cerrar la puerta", Description = Lore.DoorText.CloseHelp, Target = AbilityTargets.Tile, Ap = 0, EndsTurn = false, Range = 1.5, Noise = 1 },
             [AbilityIds.RunAndGun] = new AbilityDef { Id = AbilityIds.RunAndGun, Name = "Esfuerzo extra", Description = "Una acción más este turno, sin gastar ninguna.", Target = AbilityTargets.Self, Ap = 0, EndsTurn = false, Cooldown = 4 },
             [AbilityIds.RapidFire] = new AbilityDef { Id = AbilityIds.RapidFire, Name = "Ráfaga", Description = "Dos disparos seguidos, cada uno con −15 de puntería. Gasta dos disparos del cargador.", Target = AbilityTargets.Enemy, Ap = 1, EndsTurn = false, Cooldown = 3, Weapon = AbilityWeapons.Primary, Aim = -15, Ammo = 2 },
             [AbilityIds.Suppression] = new AbilityDef { Id = AbilityIds.Suppression, Name = "Supresión", Description = "Inmoviliza al objetivo: −50 de puntería hasta tu próximo turno, y si se mueve, le disparas. Gasta dos disparos del cargador.", Target = AbilityTargets.Enemy, Ap = 1, EndsTurn = false, Ammo = 2 },

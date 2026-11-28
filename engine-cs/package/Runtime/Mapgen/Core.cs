@@ -264,6 +264,11 @@ namespace Bastion.Engine
             public Rect? Clearing;
             public List<(Rect R, string Use)>? CampParts;
             public List<(Vec2 At, string Kind, int Facing, int Length)>? CampMarks;
+            /// <summary>Cuadro 194: the alley round a map that is one building (canvas frame), for MissionLayout.Alley; by index, AlleyAt.</summary>
+            public List<Vec2>? Alley;
+            public readonly HashSet<int> AlleyAt = new HashSet<int>();
+            /// <summary>Cuadro 188: each tent's block, by its mark's tile (canvas frame), for InteriorDetail.Block.</summary>
+            public List<(Vec2 At, Rect R)>? CampTents;
             /// <summary>Straight ways out to the edge the bus may leave by (a street, a track's last stretch), and the roads in line with them.</summary>
             public List<Entry> Exits = new List<Entry>(); // { road: PlanRoad; side: number }[]: townPlan.ts Entry.
             public List<PlanRoad> Lines = new List<PlanRoad>();

@@ -277,10 +277,13 @@ namespace Bastion.Engine
                 var end = -1;
                 Pos? jam = null;
                 var isShort = false;
+                // Cuadro 190: a shut door costs a turn on the plan (Paths.DoorCost); walked up to, it is broken there (Rules.MoveAlong).
+                var doors = 0;
                 for (var i = 0; i < way.Count; i++)
                 {
                     var p = way[i];
-                    if (reach.Cost.Get(Grid.NodeOf(s, p), 0) > budget)
+                    if (Paths.BreaksDoors(s, u) && Grid.KindAt(s, p) == TileKinds.Door) doors++;
+                    if (reach.Cost.Get(Grid.NodeOf(s, p), 0) - doors * Paths.DoorCost(u) > budget)
                     {
                         // Nowhere to stop before it runs out: at the foot of a flight it can't climb in these actions.
                         isShort = end < 0 && i > 0;

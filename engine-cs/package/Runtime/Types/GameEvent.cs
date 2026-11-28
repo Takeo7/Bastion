@@ -62,6 +62,19 @@ namespace Bastion.Engine
     /// or a flight of stairs. `Moves`: the movement given back, what the first segment took for the way not walked; null,
     /// none (nothing taken yet, or a walk that took all of it with an action: one of the dead's).
     /// </summary>
+    /// <summary>
+    /// Cuadro 190 (Arturo, 28/11: «Un turno siempre»; cuadro 195: «Frena al primero»): one of the dead walking into a shut
+    /// door stops before it and breaks it, loud (a NoiseEvent after), and its turn is over (Ap and movement spent). The
+    /// door stays open for good (MissionState.BrokenDoors): nobody closes it again; whoever comes after goes through. A
+    /// TileChangedEvent opens it after this one.
+    /// </summary>
+    public sealed class DoorBrokenEvent : GameEvent
+    {
+        public override string T => "doorBroken";
+        public string Unit { get; set; } = "";
+        public Pos Pos { get; set; } = new Pos();
+    }
+
     public sealed class WalkBlockedEvent : GameEvent
     {
         public override string T => "walkBlocked";

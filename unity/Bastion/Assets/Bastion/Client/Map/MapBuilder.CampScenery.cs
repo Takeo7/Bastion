@@ -44,8 +44,9 @@ namespace Bastion.Client.Map
         }
 
         /// <summary>
-        /// Tent d's block on state s: of those it may have with its mark on a corner (the engine's first tile, wherever the
-        /// map's turn took it), the one most of whose tiles still stand as the tent's (its cover, no decor); null if none does.
+        /// Tent d's block on state s: the engine's (InteriorDetail.Block, since the 0.14.16) while any of its tiles stands as
+        /// the tent's (its cover, no decor). On a map made before, of those it may have with its mark on a corner (the
+        /// engine's first tile, wherever the map's turn took it), the one most of whose tiles still stand; null if none does.
         /// </summary>
         static RectInt? BlockOf(GameState s, InteriorDetail d)
         {
@@ -54,6 +55,16 @@ namespace Bastion.Client.Map
             var tiles = TilesOf(s, 0);
             var decor = DecorOf(s, 0);
             string kind = d.Kind == CampDetailKinds.TentMilitary ? TileKinds.High : TileKinds.Low;
+            if (d.Block is TileBlock own)
+            {
+                for (int y = own.Y; y < own.Y + own.H; y++)
+                    for (int x = own.X; x < own.X + own.W; x++)
+                    {
+                        int i = y * s.Width + x;
+                        if (x >= 0 && y >= 0 && x < s.Width && y < s.Height && i < tiles.Count && tiles[i] == kind && (i >= decor.Count || decor[i] == 0)) return new RectInt(own.X, own.Y, own.W, own.H);
+                    }
+                return null;
+            }
             RectInt? best = null;
             float most = 0;
             foreach (var (w, h) in sizes)
@@ -125,6 +136,95 @@ namespace Bastion.Client.Map
             return stashGlows[from] = made;
         }
 
+        /// <summary>BASTION_TIENDAS_COMO=shut|open (a lab's, in the editor): every tent so, whatever the state says.</summary>
+        static readonly string TentsAs = Application.isEditor ? System.Environment.GetEnvironmentVariable("BASTION_TIENDAS_COMO") : null;
+
+        /// <summary>
+        /// Whether tent d is drawn shut (cuadro 188, Arturo 28/11: «Que se registren»; Gameplay's note of the 0.14.16): while
+        /// it holds something not yet searched (its mark's node in Mission.Pieces and not in Searched). Open any other way:
+        /// searched, empty from the start, the raiders', or on a map made before.
+        /// </summary>
+        bool TentShut(InteriorDetail d) => TentsAs == "shut" || (TentsAs != "open" && PieceOf(d.Z, d.Y * s.Width + d.X) == Piece.Full);
+
+        /// <summary>
+        /// A tent's door of canvas, shut (the packs' tents all stand open): its rows from the ground up, each (how high, how
+        /// far out to its front, from where to where across), in its model's metres from its box's middle, a little out of
+        /// its front as it leans; `both`, another at its back (a tunnel); `canvas`, a point on its cloth, whose colour the
+        /// door takes (CampingLab.Tiendas measured them).
+        /// </summary>
+        static readonly Dictionary<string, ((float y, float z, float x0, float x1)[] rows, bool both, Vector3 canvas)> TentDoors =
+            new Dictionary<string, ((float y, float z, float x0, float x1)[] rows, bool both, Vector3 canvas)>
+        {
+            ["SM_Prop_Tent_Dome_01"] = (new[] { (0.31f, 1.13f, -0.6f, 0.52f), (0.8f, 0.95f, -0.6f, 0.52f), (1.34f, 0.63f, -0.52f, 0.44f) }, false, new Vector3(-0.95f, 0.7f, 0)),
+            // (Its front stands upright behind its pole and ropes.)
+            ["SM_Prop_Tent_Long_01"] = (new[] { (0.08f, 1.47f, -0.84f, 0.84f), (0.96f, 1.47f, -0.05f, 0.05f) }, false, new Vector3(-0.5f, 0.55f, 0)),
+            ["SM_Bld_Military_Tent_01"] = (new[] { (0.02f, 3.1f, -0.28f, 1.46f), (2.12f, 2.85f, -0.28f, 1.46f) }, false, new Vector3(1.47f, 3, 0)),
+            ["SM_Bld_Quarantine_Tent_01"] = (new[] { (0.1f, 3.64f, -1.15f, 1.15f), (2.2f, 3.64f, -1.15f, 1.15f) }, true, new Vector3(2.5f, 0.5f, 2)),
+        };
+
+        /// <summary>
+        /// Tent `o`'s door shut (TentDoors), a child of it (it stretches with it): a strip of our own, seen from both sides, in
+        /// the tent's own material, every corner of it on the texel of its cloth (the triangle of the model nearest `canvas`).
+        /// </summary>
+        void TentDoor(GameObject o, string model)
+        {
+            if (TentDoors.ContainsKey(model) && ShutDoor(o, model) == null) Missing.Add($"camping ({model}: its mesh, to shut its door)");
+        }
+
+        /// <summary>TentDoor's (a lab's too: CampingLab.Tiendas): the door made, or null without the tent's mesh to read.</summary>
+        public static GameObject ShutDoor(GameObject o, string model)
+        {
+            if (!TentDoors.TryGetValue(model, out var door)) return null;
+            var filter = o.GetComponentsInChildren<MeshFilter>().FirstOrDefault(f => f.sharedMesh != null && (f.sharedMesh.isReadable || !Application.isPlaying));
+            var drawn = filter != null ? filter.GetComponent<MeshRenderer>() : null;
+            if (drawn == null) return null;
+            // (The model's middle is the holder's: Whole.)
+            var toHolder = o.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+            var v = filter.sharedMesh.vertices;
+            var uvs = filter.sharedMesh.uv;
+            var ix = filter.sharedMesh.triangles;
+            var cloth = Vector2.zero;
+            float nearest = float.MaxValue;
+            for (int t = 0; t + 2 < ix.Length && uvs.Length == v.Length; t += 3)
+            {
+                var middle = toHolder.MultiplyPoint3x4((v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3);
+                float far = (middle - door.canvas).sqrMagnitude;
+                if (far >= nearest) continue;
+                nearest = far;
+                cloth = (uvs[ix[t]] + uvs[ix[t + 1]] + uvs[ix[t + 2]]) / 3;
+            }
+            var points = new List<Vector3>();
+            var tris = new List<int>();
+            foreach (int end in door.both ? new[] { 1, -1 } : new[] { 1 })
+                foreach (int side in new[] { 1, -1 })
+                {
+                    int first = points.Count;
+                    foreach (var (y, z, x0, x1) in door.rows)
+                    {
+                        // (Each side its own corners, a hair apart, so each takes the light from its own way.)
+                        points.Add(new Vector3(x0, y, (z + side * 0.004f) * end));
+                        points.Add(new Vector3(x1, y, (z + side * 0.004f) * end));
+                    }
+                    for (int r = 0; r + 1 < door.rows.Length; r++)
+                    {
+                        int a = first + r * 2;
+                        bool flip = side * end < 0;
+                        tris.AddRange(flip ? new[] { a, a + 1, a + 2, a + 1, a + 3, a + 2 } : new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 });
+                    }
+                }
+            var mesh = new Mesh { name = model + " (puerta)" };
+            mesh.SetVertices(points);
+            mesh.SetUVs(0, Enumerable.Repeat(cloth, points.Count).ToList());
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var flap = new GameObject(model + " (puerta)");
+            flap.transform.SetParent(o.transform, false);
+            flap.AddComponent<MeshFilter>().sharedMesh = mesh;
+            flap.AddComponent<MeshRenderer>().sharedMaterial = drawn.sharedMaterial;
+            return flap;
+        }
+
         /// <summary>A stash crate's state (PieceOf: none before the engine names it a piece).</summary>
         Piece StashOf(InteriorDetail d) => StashAs == "full" ? Piece.Full : StashAs == "searched" ? Piece.Searched : PieceOf(d.Z, d.Y * s.Width + d.X);
 
@@ -142,6 +242,8 @@ namespace Bastion.Client.Map
                     h = h * 31 + (d.Y * s.Width + d.X) * 17 + d.Kind.GetHashCode();
                     // (A stash's crate, searched or not: its lid.)
                     if (d.Kind == CampDetailKinds.StashCrate) h = h * 31 + (int)StashOf(d);
+                    // (A tent, its door shut or not.)
+                    if (r != null) h = h * 31 + (TentShut(d) ? 1 : 0);
                     if (r == null) h = h * 31 + (tiles[d.Y * s.Width + d.X]?.GetHashCode() ?? 1);
                     else
                         foreach (var p in r.Value.allPositionsWithin)
@@ -177,13 +279,19 @@ namespace Bastion.Client.Map
             return (holder.gameObject, box.size);
         }
 
-        /// <summary>Tent `model` over block r, its door to `front`: as long and as wide as the block (a little in), stretched no more than a quarter one way than the other, no taller than the pack made it.</summary>
-        void Tent(string model, RectInt r, int front)
+        /// <summary>
+        /// Tent `model` over block r, its door to `front`: as long and as wide as the block (a little in), stretched no more
+        /// than a quarter one way than the other, no taller than the pack made it; `shut`, its door of canvas down (TentDoor).
+        /// Noted on its mark's tile `mark` (On: what is outlined to search it, and how high its top stands: SearchOutline).
+        /// </summary>
+        void Tent(string model, RectInt r, int front, bool shut, int mark)
         {
             var f = Bastion.Engine.Grid.Dirs4[front];
             float along = (f.Y != 0 ? r.height : r.width) * 0.95f * MapSpace.Tile, across = (f.Y != 0 ? r.width : r.height) * 0.95f * MapSpace.Tile;
             var (o, size) = Whole(model, r.x + r.width / 2f, r.y + r.height / 2f, YawOf(front));
             if (o == null) return;
+            if (shut) TentDoor(o, model);
+            Own(o, 0, new[] { mark });
             float sx = across / Mathf.Max(size.x, 0.01f), sz = along / Mathf.Max(size.z, 0.01f);
             sx = Mathf.Min(sx, 1.25f * sz);
             sz = Mathf.Min(sz, 1.25f * sx);
@@ -203,7 +311,10 @@ namespace Bastion.Client.Map
             long drawnFrom = site == null ? 0 : CampKey(site);
             if (drawnFrom == campKey && campScenery.All(o => o != null)) return;
             campKey = drawnFrom;
-            foreach (var o in campScenery) DestroyNow(o);
+            // (A tent is noted on its mark's tile: Own.)
+            foreach (var o in campScenery)
+                if (o != null && tilesOf.ContainsKey(o)) Drop(o);
+                else DestroyNow(o);
             campScenery.Clear();
             if (site == null || props.Length == 0) return;
             var tiles = TilesOf(0);
@@ -229,7 +340,7 @@ namespace Bastion.Client.Map
                         bool quarantine = d.Kind == CampDetailKinds.TentMilitary && d.Variant == 1;
                         string model = d.Kind == CampDetailKinds.TentDome ? "SM_Prop_Tent_Dome_01" : d.Kind == CampDetailKinds.TentLong ? "SM_Prop_Tent_Long_01"
                             : quarantine ? "SM_Bld_Quarantine_Tent_01" : "SM_Bld_Military_Tent_01";
-                        Tent(model, r.Value, d.Facing);
+                        Tent(model, r.Value, d.Facing, TentShut(d), i);
                         break;
                     }
                     case CampDetailKinds.FirePit:

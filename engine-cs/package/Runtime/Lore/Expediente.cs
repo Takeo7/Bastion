@@ -39,11 +39,12 @@ namespace Bastion.Engine
                 "Lo que entra por la puerta se apunta aquí. — N. A."),
             new ExpedientePage(
                 "Notas de la doctora",
-                "De noche ven igual que de día. Una puerta no los para. Un mordisco no contagia.",
+                "De noche ven igual que de día. Una puerta los frena un turno, no más. Un mordisco no contagia.",
                 new[]
                 {
                     "Notas de la Dra. Nwosu. La oscuridad no les quita nada: de noche ven igual que de día. Los que perdemos vista somos nosotros.",
-                    "Una puerta cerrada no los para: la empujan y pasan. Solo les tapa la vista. Para frenarlos sirve un paso estrecho, no una puerta.",
+                    // Cuadros 190 and 195 (Arturo, 28/11): the first to reach a shut door breaks it and loses its turn; the rest go through.
+                    "Una puerta cerrada no los para: el primero se queda reventándola y los de detrás pasan. Rota, ya no cierra. Para frenarlos sirve un paso estrecho, no una puerta.",
                     "Un mordisco hace daño, pero no contagia. Lo que levanta a un muerto es morir, sea de lo que sea: un mordisco, un tiro o el frío.",
                 }),
             new ExpedientePage(

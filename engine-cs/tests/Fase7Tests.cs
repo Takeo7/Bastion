@@ -242,7 +242,9 @@ namespace Bastion.Engine.Tests
             Assert.IsType<FellEvent>(events[i]);
             Assert.True(events.FindIndex((e) => e.T == "floorBroken") < i);
             var damaged = Assert.IsType<DamagedEvent>(events[i + 1]);
-            Assert.Equal(("z1", Content.FallDamage, 0), (damaged.Unit, damaged.Amount, damaged.Mitigated));
+            // Hurt as by a jump off a storey (cuadro 189: 1–2), through the armour.
+            Assert.Equal(("z1", 0), (damaged.Unit, damaged.Mitigated));
+            Assert.InRange(damaged.Amount, 1, 2);
             SamePlace(At(3, 3), z.Pos);
             // The partner, replaying the events, has the same hole and the zombie in the same place.
             foreach (var e in events) Events.ApplyEvent(before, e);

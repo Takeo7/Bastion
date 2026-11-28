@@ -85,7 +85,7 @@ namespace Bastion.Client.Map
                 {
                     h = h * 31 + p.id.GetHashCode();
                     h = h * 31 + p.matrix.GetHashCode();
-                    h = h * 31 + (p.open ? 1 : 0) + (p.otherHinge ? 2 : 0);
+                    h = h * 31 + (p.open ? 1 : 0) + (p.otherHinge ? 2 : 0) + (p.broken ? 4 : 0) + (p.fell + 1) * 8;
                 }
                 // (Whole or broken: a window broken in the mission makes its chunk again.)
                 foreach (var p in glass) h = (h * 31 + p.kit.GetHashCode() * 7 + p.matrix.GetHashCode()) * 3 + (p.broken ? 1 : 0) + (p.fallOutside ? 1 : 0);
@@ -494,6 +494,21 @@ namespace Bastion.Client.Map
             var swing = piece.open
                 ? Matrix4x4.Translate(hinge) * Pieces.RotationY((far ? -1 : 1) * Mathf.PI / 2) * Matrix4x4.Translate(-hinge)
                 : Matrix4x4.identity;
+            if (piece.broken)
+            {
+                // Broken by the dead (cuadro 190, Arturo 28/11): off its hinges and flat on the floor past the doorway, away
+                // from the one that broke it (WallPiece.fell; not known: into the building, between rooms to a side by its tile), a little askew; read from the game's
+                // camera with the walls cut too, as a leaf hanging crooked isn't.
+                float tall = 0;
+                var box = part.mesh.bounds;
+                for (int c = 0; c < 8; c++)
+                    tall = Mathf.Max(tall, part.fit.MultiplyPoint3x4(box.center + Vector3.Scale(box.extents, new Vector3((c & 1) * 2 - 1, (c >> 1 & 1) * 2 - 1, (c >> 2 & 1) * 2 - 1))).y);
+                float into = piece.fell != 0 ? 90 * piece.fell : piece.between && MapArt.Hash(piece.tile, piece.level, 61) < 0.5f ? 90 : -90;
+                var middle = new Vector3((part.hinge.x + part.otherEnd) / 2, 0, hinge.z + Mathf.Sign(into) * tall / 2);
+                float askew = (MapArt.Hash(piece.tile, piece.level, 62) - 0.5f) * 24;
+                swing = Matrix4x4.Translate(middle) * Matrix4x4.Rotate(Quaternion.AngleAxis(askew, Vector3.up)) * Matrix4x4.Translate(-middle)
+                    * Matrix4x4.Translate(new Vector3(0, 0.03f, hinge.z)) * Matrix4x4.Rotate(Quaternion.AngleAxis(into, Vector3.right)) * Matrix4x4.Translate(new Vector3(0, 0, -hinge.z));
+            }
             var world = MapSpace.FromGame(place * swing * thicken * part.fit);
             var o = new GameObject("hoja").transform;
             o.SetParent(parent, false);
@@ -512,8 +527,8 @@ namespace Bastion.Client.Map
                 all.RemoveAll(t => t == null);
                 all.Add(o);
             }
-            // (A siege's door on the ground wears and shakes: Wear, Knock.)
-            if (piece.level != 0 || piece.tile < 0) return;
+            // (A siege's door on the ground wears and shakes: Wear, Knock. A broken one hangs no more.)
+            if (piece.level != 0 || piece.tile < 0 || piece.broken) return;
             var leaf = new Hung { o = o, place = place, rest = thicken * part.fit, hinge = hinge, far = far, open = piece.open, baked = world.inverse };
             if (!hung.TryGetValue(piece.tile, out var list)) hung[piece.tile] = list = new List<Hung>();
             list.RemoveAll(h => h.o == null);

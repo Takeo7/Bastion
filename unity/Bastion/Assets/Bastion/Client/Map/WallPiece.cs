@@ -34,6 +34,10 @@ namespace Bastion.Client.Map
         public bool tint;
         /// <summary>A door leaf swung open; hinged on the other jamb.</summary>
         public bool open;
+        /// <summary>A door the dead broke (cuadro 190; MissionState.BrokenDoors): its leaf off its hinges, on the floor past its doorway.</summary>
+        public bool broken;
+        /// <summary>The way a broken door's leaf fell: 1 out of its outer face, −1 the other way, 0 not known (into its building).</summary>
+        public int fell;
         public bool otherHinge;
         /// <summary>Its cap (the top of the wall) is drawn.</summary>
         public bool cap;

@@ -297,7 +297,7 @@ Lo demás, código, modelos convertidos, sonidos, iconos y documentos, viene con
   - disparar gasta una acción;
   - la clase llega en Capitán;
   - no hay refuerzos humanos: los zombis solo entran por los bordes;
-  - abrir puertas es gratis;
+  - abrir puertas es gratis (desde la 0.14.16, cuadros 190 y 195: el muerto que llega a una puerta cerrada se para, la rompe y pierde el turno; rota, ya no se cierra);
   - la campaña empieza con una misión;
   - (14/10) evacuar es de los dos y se gana al irse; la clase no trae arma; registrar es por habitaciones.
 - **Progresión** (Fase 10, [FASE10.md](FASE10.md)): sin clases; se aprende haciendo, en seis barras sin niveles. Los puntos se gastan en el tablero hexagonal; lo comprado queda fijo (no hay reentrenar). El Taller de oficios hace que cada misión llene las barras un 20 % más por nivel.
@@ -305,7 +305,7 @@ Lo demás, código, modelos convertidos, sonidos, iconos y documentos, viene con
   - la Marea cae por zonas a 4/6/9/10/11 de infestación;
   - empieza con 16 raciones;
   - disparar desde más alto da +20 de puntería; la IA de los vivos valora la altura con +6 por planta al elegir sitio;
-  - una escalera es un tramo de 3 casillas (2 en casas, tiendas y hospitales pequeños; [MAPAS.md](MAPAS.md)): solo se entra por el pie y nadie se para en él. El tramo de 3 cuesta como 4 casillas y el de 2 como 3; la IA cuenta 4 de rodeo por planta (3 en los mapas de antes, con escaleras de una casilla);
+  - una escalera es un tramo de 3 casillas (2 en casas, tiendas y hospitales pequeños; [MAPAS.md](MAPAS.md)): solo se entra por el pie y nadie se para en él (desde la 0.14.16, cuadros 189 y 195: sus casillas son casillas donde pararse, para todos, sin cobertura). El tramo de 3 cuesta como 4 casillas y el de 2 como 3; la IA cuenta 4 de rodeo por planta (3 en los mapas de antes, con escaleras de una casilla);
   - los compañeros se bloquean y los muebles grandes ocupan su casilla (Arturo, 19/10): nadie atraviesa a nadie ni a nada.
 - **Interfaz:** Mixta, votada por Arturo. La cuadrícula del suelo, opción A (solo contornos). Las líneas y casillas, «Degradado» con el contorno de «Tiza», en «Hueso y óxido» (18/10).
 - **Cómo se juega:** Arturo y Ana juegan con la aplicación de escritorio; la web queda para probar (por eso Safari no se prueba).

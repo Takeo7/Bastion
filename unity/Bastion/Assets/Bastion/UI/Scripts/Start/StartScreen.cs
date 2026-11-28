@@ -219,7 +219,9 @@ namespace Bastion.UI.Start
             }
             // Arte's grain over the scene, under the words, and its darker edges (cuadro 149), when they are there.
             // The dark veil with Arte's grain over the top left, its edge on a slant (cuadro 150, Arturo's picture), under the words.
-            start.Insert(start.IndexOf(fade) + 1, StartLook.Veil());
+            // (In the editor, BASTION_SIN_VELO=1 leaves the backdrop bare: the labs measure what the veil lies on; cuadro 196.)
+            if (!(Application.isEditor && System.Environment.GetEnvironmentVariable("BASTION_SIN_VELO") == "1"))
+                start.Insert(start.IndexOf(fade) + 1, StartLook.Veil());
             menuEntries = new StartLook.Entries(root);
             twoEntries = new StartLook.Entries(root);
             formEntries = new StartLook.Entries(root);

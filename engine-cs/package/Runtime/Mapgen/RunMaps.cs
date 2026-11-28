@@ -151,26 +151,9 @@ namespace Bastion.Engine
         {
             var depth = rng.Range(HospitalDepth[0], HospitalDepth[1]);
             var footprint = Rect(HospitalMargin, HospitalStrip, HospitalAcross, depth);
-            c.EvacArea = null;
-            for (var y = 0; y < c.Height; y++)
-            {
-                for (var x = 0; x < c.Width; x++)
-                {
-                    var i = c.I(x, y);
-                    if (y < HospitalStrip)
-                    {
-                        c.Tiles[i] = TileKinds.Floor;
-                        c.Ground[i] = y < HospitalStreet ? Road : Open;
-                    }
-                    else if (!InRect(footprint, V(x, y)))
-                    {
-                        c.Tiles[i] = TileKinds.Wall;
-                        c.Ground[i] = Out;
-                        c.Keep[i] = true;
-                    }
-                }
-            }
+            OneBuildingGround(c, footprint, HospitalStrip, Open);
             var b = MakeBuilding(c, footprint, rng, Plans.Rooms, 0, style, Furnishes.Clinic, MedicalSiteKinds.Hospital);
+            LayAlley(c, footprint, HospitalStrip);
             b.Storeys = 3;
             b.MedicalWear = 0.85;
             // Before the main door, the one nearest the middle of the front; the middle with none.
@@ -234,6 +217,41 @@ namespace Bastion.Engine
             }
         }
 
+        /// <summary>Cuadro 194: the alley round a map that is one building, so many tiles wide (the margin it was, HospitalMargin).</summary>
+        public const int AlleyWidth = HospitalMargin;
+
+        /// <summary>
+        /// Cuadro 194 (Arturo, 28/11: «Callejón alrededor»; CONTRATO-0.14.16.md §6): once the building on `footprint` stands
+        /// as it did (its ground floor's windows and doors as before, made with the out of play round it), AlleyWidth of the
+        /// out of play round its sides and, but not `back`, its back, is yard: an alley joined to the strip at its corners,
+        /// kept clear (c.Alley). What is left at the back, out of play still. No door nor window of its ground floor onto it
+        /// (none was there before: Evac's LinkTile makes none either): into it by an upper window, or round from the street.
+        /// </summary>
+        private static void LayAlley(Canvas c, Rect footprint, int strip, bool back = true)
+        {
+            var round = Inset(footprint, -AlleyWidth);
+            if (!back) round = Rect(round.X, round.Y, round.W, footprint.Y + footprint.H - round.Y);
+            c.Alley = new List<Vec2>();
+            foreach (var p in TilesIn(round))
+            {
+                if (!c.In(p.X, p.Y) || p.Y < strip || InRect(footprint, p)) continue;
+                var i = c.I(p.X, p.Y);
+                if (c.Ground[i] != Out) continue;
+                c.Tiles[i] = TileKinds.Floor;
+                c.Ground[i] = Yard;
+                c.Keep[i] = true;
+                c.Alley.Add(p);
+                c.AlleyAt.Add(i);
+            }
+            foreach (var p in TilesIn(footprint))
+            {
+                var edge = p.X == footprint.X || p.X == footprint.X + footprint.W - 1 || back && p.Y == footprint.Y + footprint.H - 1;
+                if (!edge || p.Y == footprint.Y) continue;
+                var kind = c.Get(p.X, p.Y);
+                if (kind == TileKinds.Door || kind == TileKinds.DoorOpen || Grid.IsWindow(kind)) c.Force(p.X, p.Y, TileKinds.Wall);
+            }
+        }
+
         /// <summary>Where the squad comes in (H9): on the strip before the way in at `x`, three tiles out; kept clear round it.</summary>
         private static void SquadBefore(Canvas c, int x, int strip)
         {
@@ -253,6 +271,7 @@ namespace Bastion.Engine
             var footprint = Rect(HospitalMargin + (OfficesAcross[1] - across) / 2, OfficesStrip, across, depth);
             OneBuildingGround(c, footprint, OfficesStrip, Open);
             var b = MakeBuilding(c, footprint, rng, rng.Next() < 0.7 ? Plans.Corridor : Plans.Open, 0, style, Furnishes.Office);
+            LayAlley(c, footprint, OfficesStrip);
             b.Storeys = rng.Next() < 0.5 ? 3 : 2;
             b.InteriorKind = InteriorKinds.Offices;
             var mid = footprint.X + footprint.W / 2;
@@ -414,6 +433,8 @@ namespace Bastion.Engine
                 c.Keep[i] = false;
             }
             var b = MakeBuilding(c, footprint, rng, Plans.Open, 0, style, Furnishes.Office);
+            // Its back is the yard, as it was: the alley down its sides only (cuadro 194).
+            LayAlley(c, footprint, PoliceStrip, back: false);
             b.Storeys = rng.Int(2) == 0 ? 2 : 1;
             var inner = Inset(footprint, 1);
             // Its own plan: what the builder put inside goes, and every door in its outer walls.
@@ -1031,6 +1052,8 @@ namespace Bastion.Engine
             Block(quarantine, TileKinds.High);
             Mark(V(military.X, military.Y), CampDetailKinds.TentMilitary, 3);
             Mark(V(quarantine.X, quarantine.Y), CampDetailKinds.TentMilitary, 3);
+            Tent(c, military);
+            Tent(c, quarantine);
             parts.Add((Inset(zone, 1), CampUses.Military));
             // The caravans, to the west first, then to the south, where the clearing has room: their door on their east side.
             var caravans = rng.Range(3, 5);
@@ -1093,6 +1116,7 @@ namespace Bastion.Engine
                 var tent = Rect(pitch.X + 1, pitch.Y + 1, 2, dome ? 2 : 3);
                 Block(tent, TileKinds.Low);
                 Mark(V(tent.X, tent.Y), dome ? CampDetailKinds.TentDome : CampDetailKinds.TentLong, 2);
+                Tent(c, tent);
                 var free = TilesIn(pitch).Where((p) => !InRect(tent, p)).ToList();
                 foreach (var kindOf in new[] { CampDetailKinds.CampChair, CampDetailKinds.SleepingBag, CampDetailKinds.Cooler, CampDetailKinds.Clothesline })
                 {
@@ -1240,10 +1264,18 @@ namespace Bastion.Engine
                 var across = Grid.Dirs4[(facing + 1) % 4];
                 var end = T(V(at.X + (length - 1) * Math.Abs(across.X), at.Y + (length - 1) * Math.Abs(across.Y)));
                 var first = V(Math.Min(a.X, end.X), Math.Min(a.Y, end.Y));
-                site.Dressing.Add(new InteriorDetail { Kind = kind, X = first.X, Y = first.Y, Z = 0, Facing = f, Variant = kind == CampDetailKinds.TentMilitary && site.Dressing.Any((d) => d.Kind == CampDetailKinds.TentMilitary) ? 1 : (int?)null, Length = length > 1 ? length : (int?)null });
+                // A tent's block, as the turn left it (cuadro 188: searched from beside any of its tiles).
+                var block = (c.CampTents ?? new List<(Vec2 At, Rect R)>()).Where((t) => t.At.X == at.X && t.At.Y == at.Y).Select((t) => Turned(t.R)).FirstOrDefault();
+                var tile = block == null || !CampTentKinds.Contains(kind) ? null : new TileBlock { X = block.X, Y = block.Y, W = block.W, H = block.H };
+                site.Dressing.Add(new InteriorDetail { Kind = kind, X = first.X, Y = first.Y, Z = 0, Facing = f, Variant = kind == CampDetailKinds.TentMilitary && site.Dressing.Any((d) => d.Kind == CampDetailKinds.TentMilitary) ? 1 : (int?)null, Length = length > 1 ? length : (int?)null, Block = tile });
             }
             return site;
         }
+
+        private static readonly HashSet<string> CampTentKinds = new HashSet<string> { CampDetailKinds.TentDome, CampDetailKinds.TentLong, CampDetailKinds.TentMilitary };
+
+        /// <summary>Cuadro 188: a tent's block, by its mark on its first tile (CampingSite: InteriorDetail.Block).</summary>
+        private static void Tent(Canvas c, Rect r) => (c.CampTents ??= new List<(Vec2 At, Rect R)>()).Add((V(r.X, r.Y), r));
 
         // ------------------------------------------------------ rooms and marks, at the end
 
@@ -1757,6 +1789,7 @@ namespace Bastion.Engine
                     taken.Add((p.X, p.Y));
                 }
                 Mark(V(tent.X, tent.Y), dome ? CampDetailKinds.TentDome : CampDetailKinds.TentLong, 2);
+                Tent(c, tent);
                 parts.Add((tent, CampUses.Pitch));
                 var bag = V(east ? tent.X - 1 : tent.X + tw, south ? tent.Y + th - 1 : tent.Y);
                 if (rng.Int(3) != 0)

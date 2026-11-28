@@ -338,6 +338,13 @@ namespace Bastion.Engine
         /// A run's fight (Setup.NoPits). Missing: none.
         /// </summary>
         public List<int>? Pits { get; set; }
+        /// <summary>
+        /// Cuadro 194 (Arturo, 28/11): the alley round a map that is one building, by tile (MissionLayout.Alley): no wave
+        /// lands in it (Sim.ChooseDropZone). Missing: none (another map, or one made before the 0.14.16).
+        /// </summary>
+        public List<int>? Alley { get; set; }
+        /// <summary>Cuadro 190: the doors the dead broke (DoorBrokenEvent), by node: open for good, nobody closes them. Missing: none.</summary>
+        public List<int>? BrokenDoors { get; set; }
         /// <summary>G23.1: the unit the key is on (one of the dead in uniform), its body's to search for it.</summary>
         public string? KeyHolder { get; set; }
         /// <summary>

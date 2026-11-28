@@ -609,7 +609,7 @@ namespace Bastion.Engine
         /// <summary>
         /// A grenade breaks the slab of storey place `p` (docs/FASE7.md §5): whoever
         /// stands on it falls to the floor below (the nearest free place to stand
-        /// there), with FALL_DAMAGE a storey through the armour, and the objective
+        /// there), hurt as by a jump (Paths.RollFall) through the armour, and the objective
         /// lying on it drops too. If someone would have nowhere to land, the floor
         /// holds.
         /// </summary>
@@ -632,7 +632,7 @@ namespace Bastion.Engine
             foreach (var (u, to) in falling)
             {
                 Emit(new FellEvent { Unit = u.Id, From = Engine.Events.CopyPos(p), To = to! });
-                Damage(u, Content.FallDamage * Math.Max(1, p.Z - Grid.HeightAt(S, to!)), 0, null, u.Armor);
+                Damage(u, Paths.RollFall(Math.Max(1, p.Z - Grid.HeightAt(S, to!)), Rng), 0, null, u.Armor);
             }
         }
 
@@ -907,8 +907,8 @@ namespace Bastion.Engine
         /// the objective interrupt the walk, so a move may be emitted as several
         /// `moved` segments. Nobody walks through anyone (Arturo, 19/10): one who came
         /// into the way since the walk was planned (a pod scampering to cover) stops
-        /// it short of them, never in a window's frame nor on a flight of stairs
-        /// (flights.ts: nobody stops there, docs/MAPAS.md phase 2).
+        /// it short of them, never in a window's frame (on a flight of stairs, yes:
+        /// cuadro 189, its tiles are tiles to stop on since the 0.14.16).
         /// </summary>
         /// <remarks>
         /// `ap`, what the walk takes (Arturo, 5/11 #14: movement apart from the actions): 0, nothing (a patrol, a scamper, a
@@ -948,8 +948,8 @@ namespace Bastion.Engine
                 if (blocker != null && blocker != u)
                 {
                     Flush();
-                    // Halted in a window's frame or on a flight of stairs, where nobody stands: back the way it came, to the last
-                    // place it could have stopped on.
+                    // Halted in a window's frame, where nobody stands: back the way it came, to the last place it could have
+                    // stopped on (a flight's tile is one since cuadro 189).
                     if (u.Alive && !Flights.CanStopAt(S, u.Pos))
                     {
                         var back = new List<Pos>();
@@ -974,6 +974,16 @@ namespace Bastion.Engine
                 // Doors swing open and windows shatter before the unit steps in (19/10: it walked into the shut door, then the leaf
                 // swung through it): the walk so far, the door, then on through it.
                 var kind = Grid.KindAt(S, step);
+                // Cuadro 190 (Arturo, 28/11: «Un turno siempre»; cuadro 195: «Frena al primero»): one of the dead stops before
+                // a shut door and breaks it, loud; its turn is over. Whoever comes after goes through it.
+                if (kind == TileKinds.Door && Paths.BreaksDoors(S, u))
+                {
+                    Flush();
+                    Emit(new DoorBrokenEvent { Unit = u.Id, Pos = Engine.Events.CopyPos(step) });
+                    Emit(new TileChangedEvent { Pos = step, Kind = TileKinds.DoorOpen });
+                    MakeNoise(step, Content.Noise.Breach, u);
+                    return;
+                }
                 if (kind == TileKinds.Door || kind == TileKinds.Window)
                 {
                     Flush();
@@ -982,12 +992,13 @@ namespace Bastion.Engine
                 }
                 segment.Add(step);
 
-                // N2 (Arturo, 22/11, cuadro 119): a jump down off a storey hurts, a point a storey, through armour; it may kill.
+                // N2 (Arturo, 22/11, cuadro 119): a jump down off a storey hurts, through armour; it may kill. Cuadro 189 (28/11):
+                // 1–2 off the first floor, 2–3 off the second (Paths.RollFall), the dead's as the squad's.
                 var fell = Paths.FallOf(S, i == 0 ? origin : path[i - 1], step);
                 if (fell > 0)
                 {
                     Flush();
-                    Damage(u, Content.FallDamage * fell, 0, null, u.Armor);
+                    Damage(u, Paths.RollFall(fell, Rng), 0, null, u.Armor);
                     if (Felled(u) || Over) return;
                 }
 
@@ -1427,9 +1438,12 @@ namespace Bastion.Engine
             // Never into a police station's cell (H9): nobody could go in to finish them. Nor into a pit (cuadro 122: nobody
             // could get them out).
             var pits = s.Mission.Pits != null ? new HashSet<int>(s.Mission.Pits) : null;
+            // Nor into the alley round a map that is one building (cuadro 194: the waves come as they did).
+            var alley = s.Mission.Alley != null ? new HashSet<int>(s.Mission.Alley) : null;
             bool Free(int x, int y) =>
-                Grid.InBounds(s, x, y) && Flights.CanStopAt(s, new Pos { X = x, Y = y, Z = 0 }) && Js.At(s.Elev, Grid.TileIndex(s, x, y), 0) == 0 && Grid.UnitAt(s, new Pos { X = x, Y = y, Z = 0 }) == null &&
-                (s.Interiors == null || InteriorSite.UseAt(s, new Pos { X = x, Y = y, Z = 0 }) != PoliceUses.Cells) && (pits == null || !pits.Contains(Grid.TileIndex(s, x, y)));
+                Grid.InBounds(s, x, y) && Flights.CanPlaceAt(s, new Pos { X = x, Y = y, Z = 0 }) && Js.At(s.Elev, Grid.TileIndex(s, x, y), 0) == 0 && Grid.UnitAt(s, new Pos { X = x, Y = y, Z = 0 }) == null &&
+                (s.Interiors == null || InteriorSite.UseAt(s, new Pos { X = x, Y = y, Z = 0 }) != PoliceUses.Cells) && (pits == null || !pits.Contains(Grid.TileIndex(s, x, y))) &&
+                (alley == null || !alley.Contains(Grid.TileIndex(s, x, y)));
             bool[] Sides(int x, int y, int band) => new[] { y < band, x >= s.Width - band, y >= s.Height - band, x < band };
             bool Middle(int along, int span) => along >= span / 4.0 && along < (span * 3) / 4.0;
             // In a siege, never in a glade the pines close off: only where the way to the squad is open, or opened by breaking what was built.
@@ -1666,7 +1680,7 @@ namespace Bastion.Engine
                     {
                         if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
                         var p = new Pos { X = center.X + dx, Y = center.Y + dy, Z = center.Z };
-                        if (Grid.InBounds(s, p.X, p.Y) && Flights.CanStopAt(s, p) && Grid.UnitAt(s, p) == null && !zone.Any((z) => Grid.SamePos(z, p))
+                        if (Grid.InBounds(s, p.X, p.Y) && Flights.CanPlaceAt(s, p) && Grid.UnitAt(s, p) == null && !zone.Any((z) => Grid.SamePos(z, p))
                             && (s.Mission.Pits == null || !s.Mission.Pits.Contains(Grid.NodeOf(s, p)))) zone.Add(p);
                     }
                 }
@@ -2187,7 +2201,7 @@ namespace Bastion.Engine
                     {
                         if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r || !Grid.InBounds(s, p.X + dx, p.Y + dy)) continue;
                         var q = new Pos { X = p.X + dx, Y = p.Y + dy, Z = z };
-                        if (Flights.CanStopAt(s, q) && Grid.UnitAt(s, q) == null && !taken.Contains(Grid.NodeOf(s, q))) return q;
+                        if (Flights.CanPlaceAt(s, q) && Grid.UnitAt(s, q) == null && !taken.Contains(Grid.NodeOf(s, q))) return q;
                     }
                 }
             }
@@ -2556,7 +2570,7 @@ namespace Bastion.Engine
                     {
                         var whyTile = command.Ability == AbilityIds.Search ? "No hay ninguna caja que abrir ahí."
                             : command.Ability == AbilityIds.OpenDoor ? (Looting.LockedAt(s, tile ?? new Pos()) ? "Está cerrada. Hace falta la llave." : "Esa casilla no es una puerta cerrada contigua.")
-                            : command.Ability == AbilityIds.CloseDoor ? "Esa casilla no es una puerta abierta, libre y contigua."
+                            : command.Ability == AbilityIds.CloseDoor ? (Abilities.Broken(s, tile ?? new Pos()) ? Abilities.DoorBrokenRefusal : "Esa casilla no es una puerta abierta, libre y contigua.")
                             : "Fuera de alcance o fuera de la vista de la escuadra.";
                         return CommandResult.Failure(whyTile);
                     }

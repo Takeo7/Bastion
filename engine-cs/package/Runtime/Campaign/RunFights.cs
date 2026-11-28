@@ -463,7 +463,7 @@ namespace Bastion.Engine
             var side = lean < 0 ? -1 : 1;
             var chosen = new List<Vec2>();
             bool Free(Vec2 p) => Grid.InBounds(s, p.X, p.Y) && !bus.Tiles.Any((t) => t.X == p.X && t.Y == p.Y) && !chosen.Any((t) => t.X == p.X && t.Y == p.Y)
-                && Flights.CanStopAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 });
+                && Flights.CanPlaceAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 });
             // Against the vehicle or a tile of the zone already chosen (any of the eight ways).
             bool Next(Vec2 a, Vec2 b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) == 1;
             bool Touches(Vec2 p) => bus.Tiles.Any((t) => Next(t, p)) || chosen.Any((t) => Next(t, p));
@@ -503,7 +503,7 @@ namespace Bastion.Engine
                 spec.Add(door);
             }
             // All of them free, each against the vehicle or one before it: as drawn.
-            bool Usable(Vec2 p) => Free(p) || (s.Vehicle == Moto && bus.Tiles.Any((t) => t.X == p.X && t.Y == p.Y) && Flights.CanStopAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 }));
+            bool Usable(Vec2 p) => Free(p) || (s.Vehicle == Moto && bus.Tiles.Any((t) => t.X == p.X && t.Y == p.Y) && Flights.CanPlaceAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 }));
             foreach (var door in spec.Take(seats.Value))
             {
                 if (!Usable(door) || !Touches(door))
@@ -551,7 +551,7 @@ namespace Bastion.Engine
             for (var i = 0; i < s.Width * s.Height; i++)
             {
                 var p = new Pos { X = i % s.Width, Y = i / s.Width, Z = 0 };
-                if (s.Storeys[i] <= 0 || Abilities.InEvacZone(s, p) || Grid.UnitAt(s, p) != null || !Flights.CanStopAt(s, p)) continue;
+                if (s.Storeys[i] <= 0 || Abilities.InEvacZone(s, p) || Grid.UnitAt(s, p) != null || !Flights.CanPlaceAt(s, p)) continue;
                 if (!reach.Cost.TryGetValue(Grid.NodeOf(s, p), out var walk) || walk < LooseFrom) continue;
                 if (s.Mission.OutOfReach?.Contains(i) == true) continue;
                 spots.Add(p);

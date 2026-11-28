@@ -45,7 +45,7 @@ namespace Bastion.Engine
                 // Round a corner a diagonal step doesn't go.
                 if (sx != 0 && sy != 0 && (IsSolid(from.X + sx, from.Y) || IsSolid(from.X, from.Y + sy))) return null;
                 if (k == steps) break;
-                if (!Grid.InBounds(s, p.X, p.Y) || !Flights.CanStopAt(s, p) || Grid.UnitAt(s, p) != null || Grid.HeightAt(s, p) != Grid.HeightAt(s, u.Pos)) return null;
+                if (!Grid.InBounds(s, p.X, p.Y) || !Flights.CanPlaceAt(s, p) || Grid.UnitAt(s, p) != null || Grid.HeightAt(s, p) != Grid.HeightAt(s, u.Pos)) return null;
                 path.Add(p);
                 from = p;
             }
@@ -473,7 +473,7 @@ namespace Bastion.Engine
         /// <summary>The tiles one aboard may get down to (T24): La Lata's zone's, free, that can be stood on.</summary>
         public static List<Pos> AlightTiles(GameState s)
         {
-            return s.Mission.EvacZone.Select((z) => new Pos { X = z.X, Y = z.Y, Z = 0 }).Where((p) => Grid.UnitAt(s, p) == null && Flights.CanStopAt(s, p)).ToList();
+            return s.Mission.EvacZone.Select((z) => new Pos { X = z.X, Y = z.Y, Z = 0 }).Where((p) => Grid.UnitAt(s, p) == null && Flights.CanPlaceAt(s, p)).ToList();
         }
 
         /// <summary>Why `u` can't get down out of La Lata to `tile` now, as `slot` (T24, AbilityIds.Alight), or null.</summary>
