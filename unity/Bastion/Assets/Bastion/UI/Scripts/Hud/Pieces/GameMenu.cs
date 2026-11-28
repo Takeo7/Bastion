@@ -146,7 +146,6 @@ namespace Bastion.UI.Hud
                 // The same list as the base's (playtest 19/10 #7), one entry a line, all alike; the controls are in Ajustes.
                 Ui.Text(HudText.Menu.Title, "game-menu__title font-title", card);
                 if (!string.IsNullOrEmpty(view.PauseNote)) Ui.Text(view.PauseNote, "game-menu__note", card);
-                if (view.Invite != null) Invite(card, view.Invite);
                 Entry(card, HudText.Menu.Continue, Close);
                 if (!string.IsNullOrEmpty(view.GoTo)) Keyed(card, view.GoTo, HudText.Command.GoKey, HudText.Command.GoTip, () => Choose(GoTo));
                 if (!string.IsNullOrEmpty(view.Watch)) Keyed(card, view.Watch, HudText.Command.GoKey, HudText.Command.WatchTip, () => Choose(Watch));
@@ -166,70 +165,72 @@ namespace Bastion.UI.Hud
                     tips?.Attach(entry, waiting ? HudText.Menu.AbandonWaitingTip : view.AbandonTip);
                     if (!string.IsNullOrEmpty(view.AbandonWhy)) Ui.Text(view.AbandonWhy, "game-menu__note", card);
                 }
-                // Not with the finger: iOS apps aren't closed from inside them (Apple; Application.Quit there looks like a crash. Red, 7/11;
-                // Gameplay, 8/11: wherever the game is played with the finger, the lab's too).
-                if (view.Quit && !Bastion.Client.GameInput.Touch) Entry(card, view.QuitLabel, () => Choose(Quit));
-            }
-            else if (page == "settings")
-            {
-                Ui.Text(HudText.Menu.Settings.ToUpperInvariant(), "game-menu__title font-title", card);
-                if (!string.IsNullOrEmpty(view.SettingsNote)) Ui.Text(view.SettingsNote, "game-menu__note", card);
-                // Two columns (Lore, 26/10: one ran up over the turn strip): the sound's rows, then the rest; one without sound.
-                var rows = Scroll(card, "settings");
-                var sound = view.Settings.Where(s => s.Sound).ToList();
-                if (sound.Count > 0)
-                {
-                    card.AddToClassList("game-menu__card--settings");
-                    rows.AddToClassList("settings--cols");
-                    var first = Ui.El("settings__col", rows);
-                    var second = Ui.El("settings__col settings__col--second", rows);
-                    // The last rows, one by one, under the sound's while the first column is the shorter (the battle's second,
-                    // with its speeds and plans, ran past the card at 130 % in 720).
-                    var rest = view.Settings.Where(s => !s.Sound).ToList();
-                    foreach (var s in rest.Where(s => s.Tail).ToList())
-                    {
-                        if (sound.Count >= rest.Count) break;
-                        sound.Add(s);
-                        rest.Remove(s);
-                    }
-                    foreach (var s in sound) Setting(first, s);
-                    foreach (var s in rest) Setting(second, s);
-                }
-                else
-                    foreach (var s in view.Settings) Setting(rows, s);
-                Hints();
-                // Only where there are keys to tell (the battle's): the base's and the start screen's had an empty page.
-                if (view.Controls.Count > 0) Entry(card, HudText.Menu.Controls, () => Page("controls"));
-                BackTo(card, "main");
+                // (No «Salir» here since the 0.14.18: it is the main menu's alone; Arturo's note 11, 28/11.)
             }
             else
             {
-                // Wider, so the keys and the night's rules fit whole without a scroll.
-                card.AddToClassList("game-menu__card--wide");
-                Ui.Text(HudText.Menu.Controls.ToUpperInvariant(), "game-menu__title font-title", card);
-                var list = Scroll(card, "controls");
-                foreach (var c in view.Controls)
+                // Ajustes (Arturo's note 16, 28/11; his mockup, «Filete claro»): its tabs in a column on the left, a light rule,
+                // and the tab's rows, each its name on the left and its control on the right; «Controles», to read. At the foot,
+                // «Volver» and whose they are.
+                if (page == "controls") tab = "controls";
+                card.AddToClassList("game-menu__card--tabs");
+                Ui.Text(HudText.Menu.Settings.ToUpperInvariant(), "game-menu__title font-title", card);
+                var body = Ui.El("settings-body", card);
+                var tabs = Ui.El("settings-tabs", body);
+                var pane = Ui.El("settings-pane", body);
+                var names = new[] { ("game", Bastion.Engine.Lore.SettingsText.TabGame), ("sound", Bastion.Engine.Lore.SettingsText.TabSound), ("screen", Bastion.Engine.Lore.SettingsText.TabScreen), ("controls", Bastion.Engine.Lore.SettingsText.TabControls) };
+                // (A tab with nothing in it isn't there: no sound's rows, no keys to tell.)
+                bool Has(string id) => id == "controls" ? view.Controls.Count > 0 : view.Settings.Exists(x => TabOf(x) == id);
+                if (!Has(tab)) tab = "game";
+                foreach (var (id, name) in names)
                 {
-                    var row = Ui.El("controls__row", list);
-                    Ui.Text(c.Keys, "controls__keys", row);
-                    Ui.Text(c.What, "controls__what", row);
+                    if (!Has(id)) continue;
+                    var b = new Button(() =>
+                    {
+                        tab = id;
+                        Page("settings");
+                    }) { text = name };
+                    Ui.AddClasses(b, "settings-tab font-title");
+                    b.EnableInClassList("settings-tab--on", id == tab);
+                    tabs.Add(b);
+                    if (id == tab) Ui.Text(name.ToUpperInvariant(), "settings-pane__title font-title", pane);
                 }
-                // How the light works at night (Lore's, #50), here too for whenever it is wanted.
-                if (!string.IsNullOrEmpty(view.NightLabel))
+                if (tab == "controls")
                 {
-                    Ui.Text(view.NightLabel, "controls__night font-title", list);
-                    foreach (var line in view.NightRules) Ui.Text("· " + line, "controls__rule", list);
+                    Ui.Text(Bastion.Engine.Lore.SettingsText.ControlsAbout, "game-menu__note", pane);
+                    var list = Scroll(pane, "controls");
+                    foreach (var c in view.Controls)
+                    {
+                        var row = Ui.El("controls__row", list);
+                        Ui.Text(c.Keys, "controls__keys", row);
+                        Ui.Text(c.What, "controls__what", row);
+                    }
+                    // How the light works at night (Lore's, #50), how moving goes (Arturo 5/11 #14) and how cover hides from
+                    // the dead (#4): the battle's, here for whenever they are wanted.
+                    foreach (var (label, rules) in new[] { (view.NightLabel, view.NightRules), (view.MoveLabel, view.MoveRules), (view.CoverLabel, view.CoverRules) })
+                    {
+                        if (string.IsNullOrEmpty(label)) continue;
+                        Ui.Text(label, "controls__night font-title", list);
+                        foreach (var line in rules) Ui.Text("· " + line, "controls__rule", list);
+                    }
                 }
-                // How moving goes (Arturo 5/11 #14) and how cover hides from the dead (#4): Lore's, as the night's.
-                foreach (var (label, rules) in new[] { (view.MoveLabel, view.MoveRules), (view.CoverLabel, view.CoverRules) })
+                else
                 {
-                    if (string.IsNullOrEmpty(label)) continue;
-                    Ui.Text(label, "controls__night font-title", list);
-                    foreach (var line in rules) Ui.Text("· " + line, "controls__rule", list);
+                    var rows = Scroll(pane, "settings settings--wide");
+                    foreach (var x in view.Settings)
+                        if (TabOf(x) == tab) Setting(rows, x);
+                    Hints();
                 }
-                BackTo(card, "settings");
+                var foot = Ui.El("settings-foot", card);
+                BackTo(foot, "main");
+                if (!string.IsNullOrEmpty(view.SettingsNote)) Ui.Text(view.SettingsNote, "settings-foot__note", foot);
             }
         }
+
+        /// <summary>Ajustes' tab open: game («Partida»), sound, screen or controls. (In the editor, BASTION_AJUSTES picks the one a capture opens on.)</summary>
+        string tab = Application.isEditor && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BASTION_AJUSTES")) ? Environment.GetEnvironmentVariable("BASTION_AJUSTES") : "game";
+
+        static string TabOf(SettingView s) => s.Sound ? "sound" : s.Screen ? "screen" : "game";
 
         /// <summary>
         /// A list that scrolls when the card would be taller than the screen (Ajustes with the sound, a big «Interfaz»):
@@ -301,13 +302,6 @@ namespace Bastion.UI.Hud
             if (!string.IsNullOrEmpty(tip)) tips?.Attach(entry, tip);
         }
 
-        /// <summary>How the partner joins (InviteView; Gameplay, 14/11): its line (0.14.17: no addresses, router nor key).</summary>
-        void Invite(VisualElement card, InviteView v)
-        {
-            var box = Ui.El("game-menu__invite", card);
-            if (!string.IsNullOrEmpty(v.Line)) Ui.Text(v.Line, "game-menu__invite-line", box);
-        }
-
         void BackTo(VisualElement card, string page)
         {
             var b = new Button(() =>
@@ -356,11 +350,13 @@ namespace Bastion.UI.Hud
         void Setting(VisualElement rows, SettingView s)
         {
             var row = Ui.El("setting", rows);
-            Ui.Text(s.Label.ToUpperInvariant(), "setting__name", row);
+            // (Its name and what it does on the left, its control on the right: the mockup's, note 16.)
+            var words = Ui.El("setting__words", row);
+            Ui.Text(s.Label, "setting__name", words);
             if (!string.IsNullOrEmpty(s.Id)) rowsById[s.Id] = s;
             if (!string.IsNullOrEmpty(s.Hint))
             {
-                var hint = Ui.Text(s.Hint, "setting__hint", row);
+                var hint = Ui.Text(s.Hint, "setting__hint", words);
                 if (!string.IsNullOrEmpty(s.HintWith))
                 {
                     hints.Add((hint, s));
@@ -370,7 +366,7 @@ namespace Bastion.UI.Hud
             }
             tips?.Attach(row, s.About);
             var choices = Ui.El("setting__choices", row);
-            if (!string.IsNullOrEmpty(s.Note)) notes.Add((Ui.Text(s.Note, "setting__note", row), s.NoteGoesWith));
+            if (!string.IsNullOrEmpty(s.Note)) notes.Add((Ui.Text(s.Note, "setting__note", words), s.NoteGoesWith));
             if (s.Slider)
             {
                 // A volume's has no words at its ends (settingsPanel.ts volumeRow): only its share beside it.
@@ -388,6 +384,33 @@ namespace Bastion.UI.Hud
                     s.Value = k;
                     Change(s.Id, k);
                 });
+                return;
+            }
+            // «Sí» or «No»: a switch with its word beside it (the mockup's); a press anywhere on it flips it.
+            var yesAt = s.Choices.IndexOf("Sí");
+            if (s.Choices.Count == 2 && yesAt >= 0 && s.Choices.Contains("No"))
+            {
+                Button flip = null;
+                Label said = null;
+                void Shown()
+                {
+                    flip.EnableInClassList("game-menu__entry--on", s.On == yesAt);
+                    said.text = s.Choices[s.On];
+                }
+                flip = new Button(() =>
+                {
+                    s.On = 1 - s.On;
+                    Shown();
+                    Change(s.Id, s.On);
+                });
+                flip.AddToClassList("setting__flip");
+                said = Ui.Text("", "setting__flip-word", flip);
+                said.pickingMode = PickingMode.Ignore;
+                var track = Ui.El("game-menu__switch", flip);
+                track.pickingMode = PickingMode.Ignore;
+                Ui.El("game-menu__knob", track).pickingMode = PickingMode.Ignore;
+                Shown();
+                choices.Add(flip);
                 return;
             }
             var buttons = new List<Button>();

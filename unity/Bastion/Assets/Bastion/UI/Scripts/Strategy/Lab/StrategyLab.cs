@@ -203,7 +203,6 @@ namespace Bastion.UI.Strategy
             if (Case == "diario") root.SetModal(Diary());
             if (Case == "fin") root.SetModal(new StrategyModalView { Kind = "end", Kicker = "Fin de la campaña", Title = "Campaña perdida", Text = "No queda nadie que conteste por radio. El Bastión se queda a oscuras.", Buttons = { "Volver al menú" } });
             if (Case == "menu") root.ToggleMenu(new GameMenuView { Abandon = false, QuitLabel = "Salir de Bastión" });
-            if (Case == "menu-invitacion") root.ToggleMenu(new GameMenuView { Abandon = false, QuitLabel = "Salir de Bastión", Invite = Invite() });
             if (Case == "volver") root.SetModal(new StrategyModalView { Kind = "leave", Kicker = StrategyText.Leave.Kicker, Title = StrategyText.Leave.Title, Text = StrategyText.Leave.Text("Ana"), Buttons = { StrategyText.Leave.Yes, StrategyText.Leave.No } });
         }
 
@@ -392,9 +391,6 @@ namespace Bastion.UI.Strategy
                 },
             };
         }
-
-        /// <summary>«menu-invitacion»: the menu of a host whose partner isn't in (as RoomText.InviteOf gives it).</summary>
-        static InviteView Invite() => new InviteView { Line = Bastion.UI.Start.RoomText.InviteSeen("Arturo") };
 
         /// <summary>The strip as the sample's (renderTop), its tooltips from Lore; `proposal`: «theirs», «mine» or null.</summary>
         static TopView Top(string proposal)

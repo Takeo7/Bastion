@@ -13,10 +13,9 @@ namespace Bastion.UI.Start
     /// <summary>
     /// The room, between joining and the mission or the base (lobby.ts; docs/UNITY-UI.md), remade as a screen of the game
     /// (cuadro 124, Arturo 23/11) after the start screen it comes from: over Arte's crossroads, the main menu's band with the
-    /// title and the room's keys: «Continuar partida» (the saved one's chapter and level, where it is, or the mission left
-    /// half played), «Nueva partida» (its level, on the four cards, and what it replaces or that the partner isn't in),
-    /// «Escaramuza» (its sheet: the mission, the map, day or night, start: the `start` message) and «Ir al inicio» (a host
-    /// with the partner in is warned first). The two players big in the middle, each in its colour; under them how the
+    /// title and the room's keys: «Continuar» (nothing under it: note 5 of 28/11), «Nueva partida» (its level, on the four
+    /// cards, and what it replaces or that the partner isn't in) and «Volver» (a host with the partner in is warned first).
+    /// No «Escaramuza» since the 0.14.18 (note 10). The two players big in the middle, each in its colour; under them how the
     /// partner joins (a line: 0.14.17, all on the house's network).
     /// It reads NetLink.LastRoom and never listens to NetLink.Message: what the host sends waits there for the game, its
     /// snapshot first (AppFlow loads the battle when the room's phase is mission).
@@ -24,14 +23,10 @@ namespace Bastion.UI.Start
     [RequireComponent(typeof(UIDocument))]
     public sealed class RoomMenu : MonoBehaviour
     {
-        const string MissionKey = "bastion.room.mission";
-        const string NightKey = "bastion.room.night";
 
         VisualElement root;
         NetLink link;
         string key;
-        string mission;
-        bool night;
         bool warned;
         /// <summary>main, new (a new game's level and question) or skirmish.</summary>
         string page = "main";
@@ -43,6 +38,17 @@ namespace Bastion.UI.Start
         bool previewHosting;
         int previewSlot;
         string previewNotice;
+        /// <summary>A capture's saved games (Preview: «partidas»); null, NetLink's.</summary>
+        List<SavedGame> previewGames;
+        /// <summary>
+        /// «Continuar»'s list for whoever hosts (Arturo's note 6, 28/11): Multijugador's saved games, to pick one, rename it
+        /// or delete it (SavesPicker); how many there are, counted when they change; what the list says as it opens (full).
+        /// </summary>
+        SavesPicker saves;
+        int twoGames;
+        string savesNote;
+        /// <summary>What went wrong going on with a game or starting one (NetLink's words), at the foot till the next key.</summary>
+        string problem;
 
         void OnEnable()
         {
@@ -66,16 +72,15 @@ namespace Bastion.UI.Start
             // after a mission or the base (the start scene loaded anew).
             if (MenuBackdrop.Current == null || MenuBackdrop.Current.Shown != MenuBackdrop.Scene.Crossroads) MenuBackdrop.Show(MenuBackdrop.Scene.Crossroads);
             link = NetLink.Instance;
-            mission = PlayerPrefs.GetString(MissionKey, "elimination");
-            if (!RoomText.Missions.Any(m => m.Id == mission)) mission = "elimination";
-            night = PlayerPrefs.GetInt(NightKey, 0) == 1;
+            saves = new SavesPicker(() => previewGames ?? link.Games(true), PickSaved, (g, n) => previewRoom != null ? null : link.Rename(g, n), g => previewRoom != null ? null : link.Delete(g), () => Go("main"));
+            root.Q("center").Add(saves.Root);
+            link.GamesChanged -= CountGames;
+            link.GamesChanged += CountGames;
+            CountGames();
             warned = false;
             page = "main";
             key = null;
             root.Q<Label>("title").text = RoomText.Title.ToUpperInvariant();
-            root.Q<Label>("mission-head").text = RoomText.Mission.ToUpperInvariant();
-            root.Q<Label>("map-head").text = RoomText.Map.ToUpperInvariant();
-            root.Q<Label>("hour-head").text = RoomText.Hour.ToUpperInvariant();
             sheetEntries.Make(root.Q<Button>("start"), "", Begin, false);
             sheetEntries.Make(root.Q<Button>("back"), RoomText.Back, () => Go("main"), false);
             levels = new LevelPicker(StartScreen.HostLevel);
@@ -88,14 +93,17 @@ namespace Bastion.UI.Start
         /// A room to show without a connection (HudShots.Room): its players, hosting or not, the page (main, new, skirmish),
         /// this app's seat; why the partner may not find the game (as Red's HostNotice).
         /// </summary>
-        public void Preview(RoomMessage room, bool hosting, string page = "main", int slot = 0, string notice = null)
+        public void Preview(RoomMessage room, bool hosting, string page = "main", int slot = 0, string notice = null, List<SavedGame> games = null)
         {
+            previewGames = games;
+            twoGames = games?.Count ?? 0;
             previewRoom = room;
             previewHosting = hosting;
             previewSlot = slot;
             previewNotice = notice;
             this.page = page;
             key = null;
+            if (page == "saves") saves?.Open();
         }
 
         RoomMessage Room => previewRoom ?? link.LastRoom;
@@ -111,7 +119,7 @@ namespace Bastion.UI.Start
             // Drawn again only when who is in, their state, or the choices change.
             var k = room == null ? "" : string.Join("|", room.Players.Select(p => $"{p.Slot}:{p.Name}:{p.Connected}:{p.Away}:{p.Color}"));
             var saved = room?.SavedCampaign;
-            k += $"#{Hosting}#{mission}#{night}#{warned}#{page}#{(saved != null ? RoomText.Saved(saved) + saved.GameLevel : "")}#{room?.SetAside}#{room?.Restored}#{HostNotice}";
+            k += $"#{Hosting}#{warned}#{page}#{(saved != null ? RoomText.Saved(saved) + saved.GameLevel : "")}#{room?.SetAside}#{room?.Restored}#{HostNotice}";
             // One chosen always; the arrows and Intro on the band's column.
             if (page == "main")
             {
@@ -125,6 +133,11 @@ namespace Bastion.UI.Start
             Draw();
         }
 
+        void OnDisable()
+        {
+            if (link != null) link.GamesChanged -= CountGames;
+        }
+
         void Draw()
         {
             var room = Room;
@@ -133,11 +146,29 @@ namespace Bastion.UI.Start
             Ui.Show(root.Q("menu"), main);
             Ui.Show(root.Q("players"), main);
             Ui.Show(root.Q("center"), !main);
+            Ui.Show(root.Q("sheet"), page == "new");
+            Ui.Show(saves.Root, page == "saves");
             DrawSeats(room, players);
             DrawInvite(players);
             DrawMenu(room, players);
             DrawSheet(room, players);
-            Say(warned ? Lore.QuitHostWarning(Partner(players)) : "");
+            Say(warned ? Lore.QuitHostWarning(Partner(players)) : problem ?? "");
+        }
+
+        /// <summary>Multijugador's games counted again (NetLink.GamesChanged, and as the room comes up): «Continuar» with any.</summary>
+        void CountGames()
+        {
+            if (previewRoom == null) twoGames = link.Games(true).Count;
+            key = null;
+        }
+
+        /// <summary>A game of the list picked by the host: on with it (the same room if it is the one open, the partner still in).</summary>
+        void PickSaved(SavedGame game)
+        {
+            Go("main");
+            if (previewRoom != null) return;
+            App.AppFlow.Ask(App.AppFlow.Asked.GoOn);
+            problem = link.Continue(game, link.LastName);
         }
 
         /// <summary>
@@ -191,25 +222,34 @@ namespace Bastion.UI.Start
             roomEntries.Clear();
             var saved = room?.SavedCampaign;
             var ok = room != null && players.Any(p => p.Connected);
-            if (saved != null)
+            // «Continuar» (notes 5 and 6, 28/11: nothing under it; pressed, the saved games to pick one): the host's, with any
+            // game saved in Multijugador. Who joined goes on with the game the host has open, as before. «Nueva partida» is the
+            // host's alone: it adds a game to the host's list (five at most: with five, the list, to delete one first).
+            if (Hosting)
             {
+                if (twoGames > 0) Key(menu, RoomText.Continue, ok, () => Go("saves"));
+                Key(menu, RoomText.NewCampaign, ok, () =>
+                {
+                    if (previewRoom == null && link.GamesFull(true))
+                    {
+                        savesNote = Lore.SavesText.Full(true);
+                        Go("saves");
+                    }
+                    else Go("new");
+                });
+            }
+            else if (saved != null)
                 Key(menu, RoomText.Continue, ok, () =>
                 {
                     // (What the loading sheet says: what was pressed, R22.)
                     App.AppFlow.Ask(App.AppFlow.Asked.GoOn);
                     Send(new ContinueCampaignMessage());
                 });
-                if (saved.Chapter > 0) Ui.Text(StartText.SavedLine(saved.Chapter, Lore.GameLevelText.NameOf(saved.GameLevel)), "room__note room__note--level", menu);
-                Ui.Text(RoomText.SavedWhere(saved), "room__note", menu);
-            }
-            Key(menu, RoomText.NewCampaign, ok, () => Go("new"));
-            var blocked = saved?.InMission != null;
-            Key(menu, RoomText.Skirmish, ok && !blocked, () => Go("skirmish"));
-            if (blocked) Ui.Text(RoomText.SkirmishBlocked, "room__note", menu);
-            if (!string.IsNullOrEmpty(room?.SetAside)) Ui.Text(RoomText.SetAside(room.SetAside), "start__old", menu);
+            // (No «Escaramuza» since the 0.14.18, note 10: the mode is gone; nor the notice of the campaign of before, note 1.)
             // The save wouldn't start: which copy the game goes on from (the host's words, Red 0.12.17).
-            if (!string.IsNullOrEmpty(room?.Restored)) Ui.Text(room.Restored, "start__old", menu);
-            Key(menu, warned ? Lore.QuitText.Accept : Lore.HostClosed.Home, true, Leave);
+            if (!string.IsNullOrEmpty(room?.Restored)) Ui.Text(room.Restored, "room__note", menu);
+            // («Volver», note 12; not HostClosed.Home, which stands beside «Volver a entrar» on its card: Lore.)
+            Key(menu, warned ? Lore.QuitText.Accept : StartText.Back, true, Leave);
         }
 
         void Key(VisualElement menu, string text, bool enabled, System.Action click)
@@ -222,48 +262,35 @@ namespace Bastion.UI.Start
 
         /// <summary>
         /// The plate in the middle. A new game (cuadro 124: its level in view): the four levels (LevelPicker, the one last picked
-        /// marked), the saved game it replaces, that the partner isn't in yet; «Empezar» or «Empezar de cero». The skirmish's
-        /// sheet (lobby.ts renderSkirmish): the mission, the map, day or night; «Empezar en solitario» or «Empezar escaramuza».
+        /// marked), that the partner isn't in yet; «Empezar».
         /// </summary>
         void DrawSheet(RoomMessage room, List<PlayerInfo> players)
         {
-            var saved = room?.SavedCampaign;
             var alone = players.Count(p => p.Connected) < 2;
             var connected = players.Count(p => p.Connected);
             var isNew = page == "new";
-            var skirmish = page == "skirmish";
             root.Q("sheet").EnableInClassList("start__form--levels", isNew);
             root.Q("sheet").EnableInClassList("room__sheet--levels", isNew);
             Ui.Show(root.Q("levels"), isNew);
-            Ui.Show(root.Q("skirmish"), skirmish);
             if (isNew) levels.Set(StartScreen.HostLevel);
             var ask = root.Q("ask");
             ask.Clear();
-            if (isNew && saved != null) Ui.Text(RoomText.Replaces(saved), "room__ask-text room__ask-text--warn", ask);
             if (isNew && alone) Ui.Text(RoomText.AloneText, "room__ask-text", ask);
-            if (skirmish) Ui.Text(connected < 2 ? RoomText.StartAloneAbout : RoomText.StartTwoAbout, "room__ask-text", ask);
             var start = root.Q<Button>("start");
-            StartLook.Entries.SetText(start, isNew ? (saved != null ? RoomText.StartAgain : RoomText.StartNew) : connected < 2 ? RoomText.StartAlone : RoomText.StartTwo);
+            // (It replaces nothing since the 0.14.18: a new game is one more in the list.)
+            StartLook.Entries.SetText(start, RoomText.StartNew);
             start.SetEnabled(room != null && connected > 0);
-            if (!skirmish) return;
-            Options(root.Q("missions"), RoomText.Missions.Select(m => (m.Id, m.Name, m.About)), mission, id =>
-            {
-                mission = id;
-                PlayerPrefs.SetString(MissionKey, id);
-            });
-            Options(root.Q("maps"), RoomText.Maps.Select(m => (m.Id, m.Name, m.About)), "city", _ => { });
-            Options(root.Q("hours"), new[] { ("day", RoomText.Day, RoomText.DayAbout), ("night", RoomText.Night, RoomText.NightAbout) }, night ? "night" : "day", id =>
-            {
-                night = id == "night";
-                PlayerPrefs.SetInt(NightKey, night ? 1 : 0);
-            });
         }
 
         void Go(string to)
         {
             page = to;
             warned = false;
+            problem = null;
             key = null;
+            if (to != "saves") return;
+            saves.Open(savesNote);
+            savesNote = null;
         }
 
         void Send(ClientMessage msg)
@@ -271,22 +298,15 @@ namespace Bastion.UI.Start
             if (previewRoom == null) link.Send(msg);
         }
 
-        /// <summary>The plate's go key: the new game at the level picked, or the skirmish.</summary>
+        /// <summary>The plate's go key: the new game at the level picked.</summary>
         void Begin()
         {
-            if (page == "new")
-            {
-                Go("main");
-                App.AppFlow.Ask(App.AppFlow.Asked.New);
-                Send(new NewCampaignMessage { Level = levels.Level });
-                return;
-            }
+            if (page != "new") return;
+            Go("main");
             if (previewRoom != null) return;
-            // The skirmish's sheet with its words from the start: its kind and whether by night; its map with its state.
-            var words = new App.LoadView { Paper = true, Kicker = RoomText.Skirmish, Title = RoomText.Missions.FirstOrDefault(x => x.Id == mission).Name ?? mission };
-            if (night) words.Notes.Add((Lore.NightText.Label.ToLowerInvariant(), false));
-            App.AppFlow.Ask(App.AppFlow.Asked.Skirmish, words);
-            link.Send(new StartMessage { Mission = mission, Map = "city", Night = night });
+            App.AppFlow.Ask(App.AppFlow.Asked.New);
+            // One more game in the host's list (Red's NewGame; note 6), under the name this player came in with.
+            problem = link.NewGame(true, link.LastName, levels.Level);
         }
 
         /// <summary>
@@ -301,25 +321,6 @@ namespace Bastion.UI.Start
             var plate = Ui.El("room__invite-plate", invite);
             Ui.Text(RoomText.InviteSeen(players.FirstOrDefault(p => p.Slot == Slot)?.Name), "room__invite-line", plate);
             if (HostNotice is string why) Ui.Text(why, "room__invite-why", plate);
-        }
-
-        /// <summary>A row of choices, the chosen one marked; a click picks one and draws again.</summary>
-        void Options(VisualElement host, IEnumerable<(string Id, string Name, string About)> items, string chosen, System.Action<string> pick)
-        {
-            host.Clear();
-            foreach (var (id, name, about) in items)
-            {
-                var b = new Button(() =>
-                {
-                    pick(id);
-                    key = null;
-                });
-                b.AddToClassList("room__option");
-                b.EnableInClassList("room__option--on", id == chosen);
-                Ui.Text(name, "room__option-name", b).pickingMode = PickingMode.Ignore;
-                Ui.Text(about, "room__option-about", b).pickingMode = PickingMode.Ignore;
-                host.Add(b);
-            }
         }
 
         /// <summary>Back to the start screen; a host whose partner is in is told what happens first, and presses again.</summary>

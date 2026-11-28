@@ -147,6 +147,30 @@ namespace Bastion.Engine
         }
 
         /// <summary>
+        /// 0.14.18 (nota 14 del 28/11, cuadro 202: «Nueva partida» straight into the first node, without «Elegir soldados» nor
+        /// «Partir»; alone, always one soldier): the squad of a game just begun, one a player here (FirstSquad), out on its
+        /// run at once and at a node of row 1, the one with the most ways on (the leftmost of those). True when that is a
+        /// fight for the room to launch, as row 1's always are; false, nothing done (a run already on, or nobody to go).
+        /// </summary>
+        public static bool Begin(CampaignState c, IReadOnlyList<int> connected, Rng rng)
+        {
+            if (c.Run != null || c.Outcome != null) return false;
+            var squad = FirstSquad(c, connected);
+            if (squad.Count == 0) return false;
+            c.Squad = squad;
+            if (StartRunRefusal(c, connected) != null) return false;
+            StartRun(c, rng);
+            var first = RunMap.Choices(c.Run!).Where((n) => ChooseNodeRefusal(c, n.Id) == null).OrderByDescending((n) => n.Next.Count).ThenBy((n) => n.Col).FirstOrDefault();
+            return first != null && ChooseNode(c, first.Id, rng);
+        }
+
+        /// <summary>The squad a game begins with (nota 14): the first living soldier of each player here, alone one.</summary>
+        public static List<string> FirstSquad(CampaignState c, IReadOnlyList<int> connected)
+        {
+            return Bringers(c, connected).Select((p) => c.Soldiers.FirstOrDefault((s) => s.Owner == p && s.Alive && s.Kit != null)).Where((s) => s != null).Select((s) => s!.Id).Take(SeatsOf(c)).ToList();
+        }
+
+        /// <summary>
         /// A player who joins a run with none of their soldiers in it (the room calls it; N8: left with nobody alive): half
         /// the squad, rounded down and at least one if there are two, passes to them till the run ends (RunState.hands). One
         /// new to the game has that half already, theirs (AddPlayer). How many.
@@ -310,6 +334,14 @@ namespace Bastion.Engine
             }
             c.Squad = c.Squad.Where((id) => !rookies.Any((s) => s.Id == id)).ToList();
             for (var i = rookies.Count; i < StartSoldiers; i++) NewSoldier(c, slot, rng);
+            // A run with nothing to lend (nota 14: one soldier out, Begin): one of theirs joins it, as a survivor brought out
+            // does (RunFights), in the squad from its next fight.
+            if (c.Run != null && lent.Count == 0 && c.Run.Squad.Count < SeatsOf(c) && c.Soldiers.FirstOrDefault((x) => x.Owner == slot && x.Alive && x.Kit != null) is CampaignSoldier joins)
+            {
+                c.Run.Squad.Add(joins.Id);
+                c.Run.Hp[joins.Id] = MaxHp(joins);
+                Issue(c, new[] { joins });
+            }
             return StartSoldiers;
         }
 

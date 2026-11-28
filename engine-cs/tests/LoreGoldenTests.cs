@@ -518,6 +518,18 @@ namespace Bastion.Engine.Tests
             Assert.Equal("La partida de Ana sale aquí, pero no deja entrar. En el ordenador de Ana, mirad que no haya una VPN encendida y que el cortafuegos deje entrar a Bastion (en el Mac: Ajustes del Sistema › Red › Cortafuegos › Opciones).", Lore.JoinText.NoAnswerFrom("Ana"));
             Assert.Equal("La partida sale aquí, pero no deja entrar. En el ordenador que la aloja, mirad que no haya una VPN encendida y que el cortafuegos deje entrar a Bastion (en el Mac: Ajustes del Sistema › Red › Cortafuegos › Opciones).", Lore.JoinText.NoAnswerFrom(null));
             Assert.Equal("El cortafuegos de este Mac no deja entrar a nadie en la partida: en Ajustes del Sistema › Red › Cortafuegos › Opciones, permite las conexiones entrantes de «Bastion 0.14.17».", Lore.JoinText.FirewallMac("0.14.17"));
+            // 0.14.18 (notes of 28/11, third PDF): the saved games' picker and Ajustes' tabs.
+            Assert.Equal("Arturo y Ana", Lore.SavesText.DefaultName(new[] { "Arturo", "Ana" }, 1));
+            Assert.Equal("Arturo", Lore.SavesText.DefaultName(new[] { "Arturo", " Arturo " }, 1));
+            Assert.Equal("Partida 3", Lore.SavesText.DefaultName(new string[0], 3));
+            Assert.Equal("Hoy, 9:05", Lore.SavesText.When(new System.DateTime(2026, 11, 28, 9, 5, 0), new System.DateTime(2026, 11, 28, 21, 0, 0)));
+            Assert.Equal("Ayer, 21:40", Lore.SavesText.When(new System.DateTime(2026, 11, 27, 21, 40, 0), new System.DateTime(2026, 11, 28, 1, 0, 0)));
+            Assert.Equal("26 de noviembre, 18:30", Lore.SavesText.When(new System.DateTime(2026, 11, 26, 18, 30, 0), new System.DateTime(2026, 11, 28, 1, 0, 0)));
+            Assert.Equal("31 de diciembre de 2026, 23:59", Lore.SavesText.When(new System.DateTime(2026, 12, 31, 23, 59, 0), new System.DateTime(2027, 1, 2, 10, 0, 0)));
+            Assert.Equal("¿Borrar «Arturo y Ana»?", Lore.SavesText.DeleteTitle("Arturo y Ana"));
+            Assert.Equal("Ya hay 5 partidas guardadas en solitario. Borra una para empezar otra.", Lore.SavesText.Full(false));
+            Assert.Equal("Ya hay 5 partidas guardadas en multijugador. Borra una para empezar otra.", Lore.SavesText.Full(true));
+            Assert.Equal("Controles", Lore.SettingsText.TabControls);
             Assert.Equal("Cuando la vuelva a abrir, podrás entrar de nuevo.", Lore.HostClosed.Back);
             Assert.Equal("Volver a entrar", Lore.HostClosed.Retry);
             Assert.Equal("Aún no está abierta.", Lore.HostClosed.NotYet);
@@ -4124,9 +4136,7 @@ namespace Bastion.Engine.Tests
             Assert.Null(Lore.RankReward(5, "f"));
             Assert.Null(Lore.RankReward(5, "m"));
 
-            // premise and valley
-            Assert.Equal("El claro", Lore.Premise.Title);
-            Assert.Equal(new string[] { "Atalaya, la vieja estación militar, **cayó en otoño**. Los que salimos con vida hemos parado en un claro del pinar, sobre Metsovo, con **un cuchillo cada uno** y nada más.", "Este invierno, la nieve ha enterrado a muchos muertos: **es el momento de salir** a por armas, medicinas y suministros. Por ahora, **La Lata** es una moto, y caben dos." }, Lore.Premise.Lines);
+            // the alarms' names and the valley
             Assert.Equal("Coche patrulla", Lore.AlarmNames["police"]);
             Assert.Equal("Ambulancia", Lore.AlarmNames["ambulance"]);
             Assert.Equal("Alarma de la nave", Lore.AlarmNames["factory"]);

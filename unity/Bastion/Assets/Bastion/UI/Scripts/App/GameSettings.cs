@@ -527,10 +527,13 @@ namespace Bastion.UI.App
         {
             var rows = Sound();
             // (A row not for this machine is null: the sync's on iOS.)
-            rows.AddRange(Graphics().FindAll(r => r != null));
+            // (Ajustes' tabs since the 0.14.18, Arturo's note 16: the graphics and «Ajuste auto» are «Pantalla»'s.)
+            var screen = Graphics().FindAll(r => r != null);
+            screen.Add(Auto());
+            foreach (var r in screen) r.Screen = true;
             if (battle != null) rows.AddRange(battle);
             rows.AddRange(Looks());
-            rows.Add(Auto());
+            rows.AddRange(screen);
             // (No «Abrir el puerto del router» since the 0.14.17: Arturo, «Todo en local».)
             return rows;
         }

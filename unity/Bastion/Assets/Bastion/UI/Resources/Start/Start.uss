@@ -72,7 +72,7 @@
 }
 
 /*
-   An entry (cuadro 149): no plate, its words as written, bone and worn (start__wear: the scratches over them); the chosen
+   An entry (cuadro 149): no plate, its words as written, bone, plain (no wear over them since the 0.14.18); the chosen
    one (start__entry--chosen) on Arturo's dark red brush stroke, wider than its words, its words bone as the others' (28/11).
    Its words start at the column's edge; the stroke a little before them.
 */
@@ -137,12 +137,6 @@
     display: flex;
 }
 
-/* (Placed and sized over the words by StartLook.Entries.Size.) */
-.start__wear {
-    position: absolute;
-    background-repeat: repeat repeat;
-}
-
 .start__menu {
     align-items: flex-start;
 }
@@ -183,15 +177,6 @@
 
 .start__key:disabled {
     opacity: 0.5;
-}
-
-/* The campaign from before the expeditions, set aside: where «Continuar partida» would be (Red, 16/11). */
-.start__old {
-    max-width: 420px;
-    margin: 0 0 14px 0;
-    font-size: 15px;
-    white-space: normal;
-    color: #c4c9c0;
 }
 
 /* Under «Multijugador»'s entries while no game of this version is heard (0.14.17): searching, and why it may not come. */
@@ -408,3 +393,86 @@
     width: 300px;
 }
 
+
+/* The saved games (SavesPicker; Arturo's note 6, 28/11): a plate in the middle, a row a game: its name and when it was
+   played (pressed, it goes on), «Renombrar» and «Borrar». */
+.start__form.saves {
+    width: 600px;
+    padding: 16px 18px 6px;
+}
+
+.saves__title {
+    margin-bottom: 10px;
+    font-size: 24px;
+    letter-spacing: 1px;
+    color: #e6dccb;
+}
+
+.saves__row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    background-color: rgba(255, 255, 255, 0.05);
+    border-width: 1px;
+    border-color: rgba(196, 198, 194, 0.22);
+}
+
+.saves__words {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.saves__open {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0;
+    padding: 0;
+    align-items: flex-start;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    border-width: 0;
+}
+
+.saves__open:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.saves__open:hover > .saves__name {
+    color: #ffffff;
+}
+
+.saves__open:disabled {
+    opacity: 0.5;
+}
+
+.saves__name {
+    font-size: 20px;
+    letter-spacing: 0.5px;
+    white-space: normal;
+    color: #e6dccb;
+}
+
+.saves__when {
+    font-size: 13px;
+    white-space: normal;
+    color: var(--t-muted);
+}
+
+.saves__act {
+    margin: 0 0 0 8px;
+    padding: 4px 10px;
+    font-size: 13px;
+}
+
+.saves__act--danger {
+    color: #ff8a7a;
+}
+
+/* The list full, or what went wrong: the amber of the room's notices. */
+.saves__note {
+    margin: 2px 0 10px;
+    font-size: 14px;
+    white-space: normal;
+    color: rgb(242, 199, 115);
+}

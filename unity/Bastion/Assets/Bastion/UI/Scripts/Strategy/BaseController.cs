@@ -144,14 +144,13 @@ namespace Bastion.UI.Strategy
             }
             // The clock as the days pass.
             if (prev != null && c.Day > prev.Day) Bastion.Client.Audio.UiSounds.Play("tick");
-            var premise = p.Premise();
-            if (premise != null) alerts.Insert(0, premise);
+            // (No premise to read before the first stage any more: Arturo's note 15, 28/11.)
             // A save of the 0.13.0 down to 2 seats, said once (N4).
             if (p.SeatsReset() is StrategyModalView seats) alerts.Add(seats);
             // A mission chosen by either player sends both to the hangar; a finished one to the debrief. A new campaign
             // opens there too, under its premise, with its first operation chosen (Ana, 7/11 #20: it came up on Soldados),
             // whatever state came before it.
-            if (c.ActiveMission != null && (prev?.ActiveMission == null || premise != null)) SetView(BaseViews.Squad);
+            if (c.ActiveMission != null && prev?.ActiveMission == null) SetView(BaseViews.Squad);
             else if (prev?.ActiveMission != null && c.ActiveMission == null && view == BaseViews.Squad) SetView(BaseViews.Geoscape);
             if (ReportPending(c) && view != BaseViews.Debrief) SetView(BaseViews.Debrief);
             // The runs: on an expedition, its map; back from one, Almacén.
@@ -455,8 +454,8 @@ namespace Bastion.UI.Strategy
             root.ToggleMenu(new GameMenuView
             {
                 Abandon = false, QuitLabel = Lore.QuitText.Button, Settings = App.GameSettings.Views(), LeaveTip = "La campaña queda guardada",
+                Controls = Bastion.UI.Combat.CombatController.ControlViews(),
                 SettingsNote = partner != null && partner.Connected ? $"Solo para ti: {partner.Name} sigue a lo suyo." : Bastion.UI.Start.StartText.SettingsHere,
-                Invite = Bastion.UI.Start.RoomText.InviteOf(Bastion.Client.Net.NetLink.Instance),
             });
         }
 

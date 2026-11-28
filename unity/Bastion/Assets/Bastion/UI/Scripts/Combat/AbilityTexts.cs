@@ -49,6 +49,9 @@ namespace Bastion.UI.Combat
 
         public static readonly Menu[] Menus =
         {
+            // One key to shoot (Arturo, 28/11, note 17: «te aparezca pistola o arma principal como cuando te pones en
+            // vigilancia»): pressed, the gun in hand or the pistol; with no pistol, the gun's key as before.
+            new Menu { Id = "menu:shoot", Name = "Disparar", Icon = AbilityIds.Shoot, Members = new[] { AbilityIds.Shoot, AbilityIds.Pistol }, Shows = (v, crate) => true },
             new Menu { Id = "menu:watch", Name = "Vigilancia", Icon = AbilityIds.Overwatch, Members = new[] { AbilityIds.Overwatch, AbilityIds.OverwatchMelee }, Shows = (v, crate) => true },
             // The molotov before the grenades, as it comes before them (Arturo, 01/11 #10).
             new Menu { Id = "menu:throw", Name = "Lanzar", Icon = AbilityIds.Stone, Members = new[] { AbilityIds.Stone, AbilityIds.Molotov, AbilityIds.Grenade, AbilityIds.Smoke, AbilityIds.Flashbang }, Shows = (v, crate) => true },

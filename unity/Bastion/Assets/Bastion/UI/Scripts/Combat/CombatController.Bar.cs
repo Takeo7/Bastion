@@ -270,9 +270,17 @@ namespace Bastion.UI.Combat
                     Free = first.Free,
                     Depleted = options.All(o => o.Depleted),
                 };
+                // Disparar (note 17): the gun in hand's picture on its key; alone, that gun's key as it was («Disparar · Fusil
+                // de asalto»); with the pistol too, each choice by its weapon's name (Lore).
+                if (menu.Id == "menu:shoot")
+                {
+                    key.Weapon = first.Weapon;
+                    if (!several) key.Name = first.Name;
+                }
                 foreach (var o in options)
                 {
                     o.Menu = menu.Id;
+                    if (menu.Id == "menu:shoot" && several) o.Name = AbilityTexts.WeaponLabel(u, o.Id);
                     if (AbilityTexts.MenuLabels.TryGetValue(o.Id, out var label) && several) o.Name = o.Id == AbilityIds.Search && SearchBeside(u) is string spot ? AbilityTexts.SearchWords(spot).label : o.Id == AbilityIds.OpenDoor && UnlocksBeside(u) ? Lore.KeyText.OpenWithKey : label;
                 }
                 keys.Add((key, options));
@@ -298,7 +306,7 @@ namespace Bastion.UI.Combat
                 var number = place < 10 ? (place == 9 ? "0" : (place + 1).ToString()) : "";
                 place++;
                 // With the finger, no keys (Lore, 7/11).
-                key.Hotkey = Bastion.Client.GameInput.Touch || number == "" ? "" : key.Id == AbilityIds.Shoot ? $"{number} · Espacio" : number;
+                key.Hotkey = Bastion.Client.GameInput.Touch || number == "" ? "" : key.Id == "menu:shoot" ? $"{number} · Espacio" : number;
                 bar.Add(key);
                 if (options != null) bar.AddRange(options);
             }
@@ -306,7 +314,7 @@ namespace Bastion.UI.Combat
         }
 
         /// <summary>A soldier's usual keys, in the order they go along the bar (their number is their place: T15).</summary>
-        static readonly string[] Numbered = { AbilityIds.Shoot, AbilityIds.Slash, AbilityIds.Pistol, "menu:watch", "menu:throw", AbilityIds.Reload, AbilityIds.Hunker, AbilityIds.Hide, AbilityIds.FirstAid, "menu:investigate" };
+        static readonly string[] Numbered = { "menu:shoot", AbilityIds.Slash, "menu:watch", "menu:throw", AbilityIds.Reload, AbilityIds.Hunker, AbilityIds.Hide, AbilityIds.FirstAid, "menu:investigate" };
 
         /// <summary>`id`'s place among Numbered; -1, none.</summary>
         static int Slot(string id) => Array.IndexOf(Numbered, id);

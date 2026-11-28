@@ -381,7 +381,8 @@ namespace Bastion.UI.Hud
             public const string Settings = "Ajustes";
             public const string Controls = "Controles";
             // «Menú principal», as everywhere else (Lore, 24/10): «inicio» read as the start screen, which is another.
-            public const string Leave = "Volver al menú principal";
+            // («Menú principal» alone: Arturo's note 11, 28/11.)
+            public const string Leave = "Menú principal";
             public const string Back = "‹ Volver";
             /// <summary>«Abandonar la misión» off while one's own call waits: the partner answers on their bar.</summary>
             public const string AbandonWaitingTip = "Contesta en su barra";

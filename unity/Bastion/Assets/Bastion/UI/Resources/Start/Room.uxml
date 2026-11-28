@@ -23,17 +23,9 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="center" class="start__center" picking-mode="Ignore">
-            <!-- A new game's level (LevelPicker) and what it replaces; or the skirmish's sheet (lobby.ts renderSkirmish). -->
+            <!-- A new game's level (LevelPicker) and what it replaces. -->
             <ui:VisualElement name="sheet" class="start__form room__sheet">
                 <ui:VisualElement name="levels" class="room__levels" />
-                <ui:VisualElement name="skirmish" class="room__skirmish">
-                    <ui:Label name="mission-head" class="start__label" />
-                    <ui:VisualElement name="missions" class="room__options" />
-                    <ui:Label name="map-head" class="start__label" />
-                    <ui:VisualElement name="maps" class="room__options" />
-                    <ui:Label name="hour-head" class="start__label" />
-                    <ui:VisualElement name="hours" class="room__options" />
-                </ui:VisualElement>
                 <ui:VisualElement name="ask" class="room__ask" />
                 <ui:VisualElement class="start__row">
                     <ui:Button name="start" class="start__key start__key--go font-title" />

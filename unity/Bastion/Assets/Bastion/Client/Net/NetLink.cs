@@ -263,49 +263,6 @@ namespace Bastion.Client.Net
         public bool Opening => carry != null;
 
         /// <summary>
-        /// The campaign saved on this computer, for the start screen's «Continuar partida» (0.12.24): as the room would go
-        /// on with it (SaveStore.Peek), read without opening a room or moving anything; null without one, or with one over.
-        /// Read again when the save or its backup changes on disk.
-        /// </summary>
-        public SavedCampaign? Saved
-        {
-            get
-            {
-                var file = Path.Combine(DataDir, "save.json");
-                var stamp = Stamp(file) + " " + Stamp(Path.Combine(DataDir, "save.anterior.json"));
-                if (stamp == savedStamp) return saved;
-                savedStamp = stamp;
-                try
-                {
-                    var store = new SaveStore(file, log.Write, CampaignRules);
-                    saved = store.Peek();
-                    oldCampaign = saved == null ? store.PeekOutdated() : null;
-                }
-                catch (Exception e)
-                {
-                    saved = null;
-                    oldCampaign = null;
-                    log.Write($"[save] no se pudo mirar la partida guardada: {e.GetType().Name}: {e.Message}");
-                }
-                return saved;
-            }
-        }
-
-        /// <summary>
-        /// With no campaign to go on with (Saved null), the file a campaign from before the runs is kept in, or will be once
-        /// a game is hosted (SaveStore.PeekOutdated), for the start screen to say so: Arturo's and Ana's doesn't go on into
-        /// the runs (16/11). Null otherwise. Read with Saved, again when the save or its backup changes.
-        /// </summary>
-        public string? OldCampaign
-        {
-            get
-            {
-                _ = Saved;
-                return oldCampaign;
-            }
-        }
-
-        /// <summary>
         /// SaveStore.RecoverSetAside on this computer's save (Producto, 27/11: Arturo and Ana opened the 0.12.26 and the
         /// 0.12.27 over their expedition). What it did goes to red.log; if it fails, the files stay as they are.
         /// </summary>
@@ -321,10 +278,190 @@ namespace Bastion.Client.Net
             }
         }
 
-        private static string Stamp(string file)
+        // ------------------------------------------------------- saved games
+
+        /// <summary>The lists of games (SavedGames, 0.14.18); null in a test driver, which keeps save.json in its own folder.</summary>
+        private SavedGames? games;
+
+        /// <summary>Hosting, the game of a list this room writes (to keep who played its session); null otherwise.</summary>
+        private SavedGame? hosted;
+
+        /// <summary>Hosting a game alone: on 127.0.0.1 only, unannounced, no notices.</summary>
+        private bool hostingAlone;
+
+        /// <summary>Who came into the hosted game this session, in order (its default name, SavedGames.Played).</summary>
+        private readonly List<string> sessionPlayers = new List<string>();
+
+        /// <summary>A list changed: a game made, renamed, deleted, or its players or its save written.</summary>
+        public event Action? GamesChanged;
+
+        /// <summary>
+        /// The games saved alone (`together` false) or in Multijugador (true), the last played first, at most GamesCap
+        /// (cuadro 202). Each read from disk now, its campaign too: once when the picker opens, not every frame. Empty in a
+        /// test driver.
+        /// </summary>
+        public IReadOnlyList<SavedGame> Games(bool together)
         {
-            var f = new FileInfo(file);
-            return f.Exists ? $"{f.Length}:{f.LastWriteTimeUtc.Ticks}" : "-";
+            if (games == null) return new SavedGame[0];
+            try
+            {
+                return games.List(together);
+            }
+            catch (Exception e)
+            {
+                log.Write($"[partidas] no se pudo leer la lista: {e.GetType().Name}: {e.Message}");
+                return new SavedGame[0];
+            }
+        }
+
+        /// <summary>A list's most: «Nueva partida» with that many asks for one to be deleted first (Lore.SavesText.Full).</summary>
+        public const int GamesCap = SavedGames.Cap;
+
+        /// <summary>The list has GamesCap games: «Nueva partida» would be refused.</summary>
+        public bool GamesFull(bool together) => Games(together).Count >= GamesCap;
+
+        private SavedGame? Newest(bool together) => Games(together).FirstOrDefault();
+
+        /// <summary>
+        /// The name of whoever plays alone (note 7: asked only in Multijugador): the one last played with, or SoloName. The
+        /// room needs one for the seat; nobody else sees it.
+        /// </summary>
+        public string AloneName => settings.Name is string n && n.Trim().Length >= 1 && n.Trim().Length <= 20 ? n.Trim() : SoloName;
+
+        /// <summary>Another game asked for while the partner is in this one's room (HostGame).</summary>
+        private const string PartnerInProblem = "El otro jugador ya está en la sala. Para abrir otra partida, cerrad esta antes.";
+
+        /// <summary>The seat's name alone with none ever given (Lore may change it: nobody sees it in a game alone).</summary>
+        public const string SoloName = "Jugador";
+
+        /// <summary>
+        /// «Continuar» on a game of a list (the picker): hosted (alone: on this computer only; together: announced, as
+        /// `name`) and gone on with, to the base or the mission left half played; Opening until there. The problem, said
+        /// for the player, or null.
+        /// </summary>
+        public string? Continue(SavedGame game, string? name = null)
+        {
+            var problem = HostGame(game, name);
+            if (problem == null) Carry(new ContinueCampaignMessage());
+            return problem;
+        }
+
+        /// <summary>
+        /// «Nueva partida» in a list: a game added to it (refused with GamesCap: Lore.SavesText.Full), hosted as Continue
+        /// and begun straight in its first node (note 14: NewCampaignMessage.Straight, Gameplay's Runs.Begin), this
+        /// player's alone until the partner comes. `level`: the game's (N9), null for Difícil.
+        /// </summary>
+        public string? NewGame(bool together, string? name, string? level = null)
+        {
+            if (games == null) return NewGameHere(name ?? AloneName, level);
+            if (together && (name == null || name.Trim().Length < 1 || name.Trim().Length > 20)) return NameProblem;
+            // The partner in this room's lobby: the same room goes on in the new game (Room.WriteTo), the two kept in
+            // their seats. Out of the lobby, not under them.
+            bool keep = together && host != null && room != null && !hostingAlone && PartnerConnected && LastRoom?.Phase == RoomPhases.Lobby;
+            if (host != null && PartnerConnected && !keep) return PartnerInProblem;
+            if (host != null && !keep) Leave();
+            SavedGame? game;
+            try
+            {
+                game = games.New(together);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                log.Write($"[partidas] no se pudo hacer la partida nueva: {e.Message}");
+                return "No se pudo abrir la partida: no se puede escribir en la carpeta de datos del juego.";
+            }
+            if (game == null) return Lore.SavesText.Full(together);
+            GamesChanged?.Invoke();
+            if (keep)
+            {
+                room!.WriteTo(new SaveStore(game.SavePath, log.Write, CampaignRules));
+                hosted = game;
+                sessionPlayers.Clear();
+                if (LastRoom != null) KeepPlayers(LastRoom);
+                log.Write($"[partidas] dos/{game.Id}: nueva, en la misma sala");
+                Carry(new NewCampaignMessage { Level = level, Straight = true });
+                return null;
+            }
+            var problem = HostGame(game, name, true);
+            if (problem == null) Carry(new NewCampaignMessage { Level = level, Straight = true });
+            return problem;
+        }
+
+        /// <summary>«Renombrar»: empty, back to the default name. The problem, or null.</summary>
+        public string? Rename(SavedGame game, string? name)
+        {
+            if (games == null) return null;
+            try
+            {
+                games.Rename(game, name);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                log.Write($"[partidas] no se pudo renombrar: {e.Message}");
+                return "No se pudo cambiar el nombre: no se puede escribir en la carpeta de datos del juego.";
+            }
+            GamesChanged?.Invoke();
+            return null;
+        }
+
+        /// <summary>«Borrar», for good: the game hosted now is closed first. The problem, or null.</summary>
+        public string? Delete(SavedGame game)
+        {
+            if (games == null) return null;
+            if (hosted != null && hosted.Together == game.Together && hosted.Id == game.Id) Leave();
+            try
+            {
+                games.Delete(game);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                log.Write($"[partidas] no se pudo borrar: {e.Message}");
+                return "No se pudo borrar la partida: no se puede escribir en la carpeta de datos del juego.";
+            }
+            GamesChanged?.Invoke();
+            return null;
+        }
+
+        /// <summary>A game of a list hosted: alone on this computer, together announced and named. `afresh`: a new one.</summary>
+        private string? HostGame(SavedGame game, string? name, bool afresh = false)
+        {
+            if (game.Together && (name == null || name.Trim().Length < 1 || name.Trim().Length > 20)) return NameProblem;
+            // The same game open already (back on the start screen with its room): the same room, the partner still in.
+            bool same = host != null && !afresh && hosted != null && hosted.Together == game.Together && hosted.Id == game.Id;
+            // Another game would close this room and the partner's way into it: not while they are in (the room can't
+            // change its game under a seat; the game is chosen before «Alojar» or before they come).
+            if (host != null && !same && PartnerConnected) return PartnerInProblem;
+            if (host != null && !same) Leave();
+            var problem = Host(game.Together ? name! : AloneName, afresh, game.SavePath, !game.Together);
+            if (problem != null) return problem;
+            if (same) return null;
+            hosted = game;
+            sessionPlayers.Clear();
+            log.Write($"[partidas] {(game.Together ? "dos" : "solo")}/{game.Id}: «{game.Shown}»{(afresh ? ", nueva" : "")}");
+            return null;
+        }
+
+        /// <summary>The room's players heard hosting a game of two: who came this session, kept as its default name.</summary>
+        private void KeepPlayers(RoomMessage now)
+        {
+            if (games == null || hosted == null || !hosted.Together) return;
+            bool more = false;
+            foreach (var p in now.Players.Where((p) => p.Connected).OrderBy((p) => p.Slot))
+                if (!sessionPlayers.Contains(p.Name))
+                {
+                    sessionPlayers.Add(p.Name);
+                    more = true;
+                }
+            if (!more) return;
+            try
+            {
+                games.Played(hosted, sessionPlayers);
+                GamesChanged?.Invoke();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                log.Write($"[partidas] no se pudo apuntar quién juega: {e.Message}");
+            }
         }
 
         /// <summary>This player's slot, -1 before the welcome.</summary>
@@ -388,7 +525,20 @@ namespace Bastion.Client.Net
             settings = NetSettings.Load(Path.Combine(DataDir, driven ? "conexion.prueba.json" : "conexion.json"));
             if (LocalOnly) log.Write("[prueba] app de prueba: la sala solo en 127.0.0.1, sin anunciarse ni escuchar la red");
             // An expedition the 0.12 line set aside (27/11), back as the save before the start screen looks; a driver's save is its own.
-            if (!driven) RecoverSetAside();
+            if (!driven)
+            {
+                RecoverSetAside();
+                // The lists of games (0.14.18), with the 0.14.17's save.json as the first of its list, once.
+                games = new SavedGames(DataDir, log.Write, CampaignRules);
+                try
+                {
+                    games.Migrate(DataDir);
+                }
+                catch (Exception e)
+                {
+                    log.Write($"[partidas] la partida de antes no ha pasado a la lista: {e.GetType().Name}: {e.Message}");
+                }
+            }
             var mission = Environment.GetEnvironmentVariable("BASTION_MISION");
             if (!string.IsNullOrEmpty(mission)) Rules = EngineRules.Recorded(mission!);
             Application.logMessageReceivedThreaded += OnLog;
@@ -430,38 +580,33 @@ namespace Bastion.Client.Net
         /// <summary>
         /// Opens a game on this computer and joins it as `name`: the room (from its save, if there is one), its port and its
         /// announcement on the network (Arturo, 28/11: «Todo en local»). The problem, said for the player, or null; how
-        /// joining goes, by the events.
+        /// joining goes, by the events. A player's app (0.14.18) hosts the last played game of Multijugador's list (a new
+        /// one with none), and the room's own «Nueva partida» starts over in it: the list's is NewGame(true, …). A test
+        /// driver, save.json in its folder, as ever.
         /// </summary>
         public string? Host(string name)
         {
-            return Host(name, false);
+            if (games == null) return Host(name, false);
+            var game = Newest(true);
+            if (game != null) return HostGame(game, name);
+            if (name.Trim().Length < 1 || name.Trim().Length > 20) return NameProblem;
+            game = games.New(true);
+            if (game == null) return Lore.SavesText.Full(true);
+            GamesChanged?.Invoke();
+            return HostGame(game, name, true);
         }
 
         /// <summary>
-        /// «Continuar partida» (the start screen's menu, 0.12.24): hosts, as Host, and once in goes on with the saved
-        /// campaign, to the base or to the mission left half played; Opening until there. The problem, said for the
-        /// player, or null.
+        /// A test driver's «Nueva partida» (it has no lists): hosts a room that starts with nothing on save.json
+        /// (SaveStore.StartAfresh: what was saved stays next to it), and once in begins a campaign; Opening until the base.
         /// </summary>
-        public string? Continue(string name)
-        {
-            var problem = Host(name);
-            if (problem == null) Carry(new ContinueCampaignMessage());
-            return problem;
-        }
-
-        /// <summary>
-        /// «Nueva partida» (0.12.24): hosts a room that starts with nothing (SaveStore.StartAfresh: what was saved stays
-        /// next to the save, as with the room's «Nueva campaña»), and once in begins a campaign, this player's alone until
-        /// the partner comes; Opening until the base. `level`: the game's (N9, LevelIds), null for Difícil. The problem, said
-        /// for the player, or null.
-        /// </summary>
-        public string? NewGame(string name, string? level = null)
+        private string? NewGameHere(string name, string? level)
         {
             if (name.Trim().Length < 1 || name.Trim().Length > 20) return NameProblem;
             // A room still open from before (leaving the start screen closes it): closed and saved first.
             if (host != null) Leave();
             var problem = Host(name, true);
-            if (problem == null) Carry(new NewCampaignMessage { Level = level });
+            if (problem == null) Carry(new NewCampaignMessage { Level = level, Straight = true });
             return problem;
         }
 
@@ -471,20 +616,26 @@ namespace Bastion.Client.Net
             carried = false;
         }
 
-        /// <summary>`afresh`: NewGame's, the room from nothing.</summary>
-        private string? Host(string name, bool afresh)
+        /// <summary>
+        /// `afresh`: NewGame's, the room from nothing. `file`: the save (a list's game); by default save.json, or medida.json
+        /// measuring. `alone`: a game alone, its room on 127.0.0.1 only and unannounced (nobody else comes into it, and macOS
+        /// asks nothing about the network).
+        /// </summary>
+        private string? Host(string name, bool afresh, string? file = null, bool alone = false)
         {
             name = name.Trim();
             if (name.Length < 1 || name.Length > 20) return NameProblem;
             if (host == null)
             {
+                hosted = null;
+                hostingAlone = alone;
                 var first = int.TryParse(Environment.GetEnvironmentVariable("BASTION_PUERTO"), out var port) ? port : RoomHost.FirstPort;
                 try
                 {
                     // Measuring (BASTION_MEDIR) plays each case from nothing, on a save of its own emptied first: with the
                     // players' one, or the last case's, the room would go on with that game instead (26/10: every case
                     // after the first measured the city again).
-                    var file = Path.Combine(DataDir, measure != null ? "medida.json" : "save.json");
+                    file ??= Path.Combine(DataDir, measure != null ? "medida.json" : "save.json");
                     if (measure != null)
                         foreach (var old in new[] { file, file + ".tmp", Path.Combine(DataDir, "medida.anterior.json") })
                             if (File.Exists(old)) File.Delete(old);
@@ -492,11 +643,11 @@ namespace Bastion.Client.Net
                     if (afresh) store.StartAfresh();
                     // BASTION_SEMILLA, only in the tests' campaign (CampaignRun): the room's dice, as CampaignAutoRun's.
                     var seed = CampaignRun.Seed();
-                    var made = new Room(store, Rules, Version, LocalOnly ? new List<HostAddress>() : HostAddresses.List(), rng: seed != null ? new Rng(seed.Value) : null, say: (line) => Debug.Log(line), campaignRules: CampaignRules);
+                    var made = new Room(store, Rules, Version, LocalOnly || alone ? new List<HostAddress>() : HostAddresses.List(), rng: seed != null ? new Rng(seed.Value) : null, say: (line) => Debug.Log(line), campaignRules: CampaignRules);
                     if (seed != null) log.Write($"[prueba] sala con la semilla {seed}");
                     // A test app (LocalOnly; measuring among them), on 127.0.0.1 only: no firewall asking, whose window would
                     // also take the focus from the telemetry.
-                    host = RoomHost.StartFree(made, first, 10, LocalOnly ? System.Net.IPAddress.Loopback : null);
+                    host = RoomHost.StartFree(made, first, 10, LocalOnly || alone ? System.Net.IPAddress.Loopback : null);
                     room = made;
                 }
                 catch (Exception e)
@@ -507,12 +658,12 @@ namespace Bastion.Client.Net
                     if (e is IOException || e is UnauthorizedAccessException) return "No se pudo abrir la partida: no se puede escribir en la carpeta de datos del juego.";
                     return "No se pudo abrir la partida. El motivo queda en red.log.";
                 }
-                log.Write($"anfitrión arrancado: tcp {host.Port} · {(LocalOnly ? "solo 127.0.0.1 (prueba)" : $"redes: {Networks()}")} · versión {Version}");
+                log.Write($"anfitrión arrancado: tcp {host.Port} · {(LocalOnly ? "solo 127.0.0.1 (prueba)" : alone ? "solo 127.0.0.1 (en solitario)" : $"redes: {Networks()}")} · versión {Version}");
                 // iOS: no beacon (LanBlind); the others find it by LanSweep.
                 beaconRefused = null;
                 firewall = 0;
                 firewallAt = -100;
-                if (!LocalOnly && !LanBlind) announce = LanBeacon.Announce(host.Port, SystemInfo.deviceName, Version, room.Summary, sent: (e) =>
+                if (!LocalOnly && !alone && !LanBlind) announce = LanBeacon.Announce(host.Port, SystemInfo.deviceName, Version, room.Summary, sent: (e) =>
                 {
                     var before = beaconRefused;
                     beaconRefused = e;
@@ -650,6 +801,7 @@ namespace Bastion.Client.Net
             // A run's stage over: the room's line in the partner's red.log too (the host's has it from the room), so either
             // player's game says how each stage went (Producto, 23/11).
             if (msg is CampaignMessage { Line: string stageLine } && !Hosting) log.Write(stageLine);
+            if (msg is RoomMessage players && Hosting) KeepPlayers(players);
             if (carry != null && Hosting)
             {
                 if (msg is RoomMessage now) CarryOn(now);
@@ -789,7 +941,7 @@ namespace Bastion.Client.Net
             if (now - noticesAt < NoticeSeconds) return;
             noticesAt = now;
             bool looking = sweeping != null && !Hosting;
-            bool waiting = Hosting && !LocalOnly && !PartnerConnected && LastRoom?.Phase == RoomPhases.Lobby;
+            bool waiting = Hosting && !LocalOnly && !hostingAlone && !PartnerConnected && LastRoom?.Phase == RoomPhases.Lobby;
             if (!looking && !waiting) facts = null;
             else if (!factsReading)
             {
@@ -946,6 +1098,13 @@ namespace Bastion.Client.Net
             host?.Stop();
             host = null;
             room = null;
+            hostingAlone = false;
+            // Its save written last now: the list's time changes.
+            if (hosted != null)
+            {
+                hosted = null;
+                if (!quitting) GamesChanged?.Invoke();
+            }
             if (HostNotice != null && !quitting)
             {
                 HostNotice = null;

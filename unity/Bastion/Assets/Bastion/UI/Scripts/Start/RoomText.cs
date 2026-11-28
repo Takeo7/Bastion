@@ -27,39 +27,14 @@ namespace Bastion.UI.Start
         public static string InviteSeen(string name) => string.IsNullOrEmpty(name)
             ? $"Quien juegue contigo en tu misma red verá tu partida en «{StartText.Two}» de su app."
             : $"Quien juegue contigo en tu misma red verá «{StartText.JoinOf(name)}» en «{StartText.Two}».";
-        public const string Mission = "Misión";
-        public const string Map = "Mapa";
-        public const string Hour = "Hora";
-        public const string Day = "De día";
-        public const string DayAbout = "Como siempre";
-        public const string Night = "De noche";
-        public const string NightAbout = "Se ve poco, salvo bajo las farolas. Más muertos y más botín.";
-        public const string StartAlone = "Empezar en solitario";
-        public const string StartAloneAbout = "Controlarás a todos los soldados";
-        public const string StartTwo = "Empezar escaramuza";
-        public const string StartTwoAbout = "Cada uno manda a la mitad";
         /// <summary>Back on the start screen because the same seat was opened from another window or app of this computer (Lore, 23/10).</summary>
         public const string Replaced = "Has abierto la partida en otra ventana, y esta se ha desconectado.";
-
-        /// <summary>
-        /// How the partner joins, for the game's menu (Esc) in the base and in the mission: hosting while they aren't in
-        /// (Gameplay, 14/11), as DrawInvite in the room's menu: the line of where they will see this game (0.14.17, «Todo en
-        /// local»: no addresses, router nor key). Null otherwise.
-        /// </summary>
-        public static Bastion.UI.Hud.InviteView InviteOf(Bastion.Client.Net.NetLink link)
-        {
-            if (link == null || !link.Hosting || link.PartnerConnected) return null;
-            var name = link.LastRoom?.Players.FirstOrDefault(p => p.Slot == link.Slot)?.Name ?? link.LastName;
-            return new Bastion.UI.Hud.InviteView { Line = InviteSeen(name) };
-        }
 
         // The main page and a new campaign's question (lobby.ts renderMain, renderConfirm).
         public const string Continue = StartText.Continue;
         public const string NewCampaign = "Nueva partida";
         public const string NewCampaignAbout = "Expediciones desde una base compartida";
         public const string Skirmish = "Escaramuza";
-        public const string SkirmishAbout = "Una misión suelta, sin consecuencias";
-        public const string SkirmishBlocked = "Antes, acabad la etapa a medias";
         public const string Back = "Volver";
         public const string AskAgain = "¿Empezar de cero?";
         public const string AskAlone = "¿Empezar sin el otro jugador?";
@@ -109,15 +84,6 @@ namespace Bastion.UI.Start
             : $"La campaña guardada ({Lore.OutingsMark(s.Missions).ToLowerInvariant()}) se sustituye por una nueva.";
 
         static string Lower(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
-
-        /// <summary>A campaign from before the 0.7 kept aside (setAsideNote).</summary>
-        public static string SetAside(string file)
-        {
-            // The campaign from before the expeditions (Red, 16/11: save.antes-de-las-runs.json; Lore's words).
-            if ((file ?? "").Contains("antes-de-las-runs")) return $"La campaña anterior no se puede continuar con esta versión. Queda guardada aparte, en {file}. Con «Nueva partida» empezáis la de las expediciones.";
-            var release = System.Text.RegularExpressions.Regex.Match(file ?? "", @"antes-(\d+\.\d+)");
-            return $"Vuestra campaña anterior está guardada aparte, en {file}: {(release.Success ? $"con la {release.Groups[1].Value}" : "con esta versión")} empieza una nueva.";
-        }
 
         /// <summary>The maps of the first milestone: the city alone (lobby.ts MAPS).</summary>
         public static readonly (string Id, string Name, string About)[] Maps = { ("city", "Ciudad", "Edificios, azoteas y calles") };

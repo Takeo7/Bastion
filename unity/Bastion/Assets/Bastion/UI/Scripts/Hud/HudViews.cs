@@ -855,18 +855,6 @@ namespace Bastion.UI.Hud
         public List<string> CoverRules = new List<string>();
         public string MoveLabel;
         public List<string> MoveRules = new List<string>();
-        /// <summary>Under «MENÚ», hosting while the partner isn't in: how they join (InviteView); null, nothing.</summary>
-        public InviteView Invite;
-    }
-
-    /// <summary>
-    /// How the partner joins the game this app hosts, on its menu (Esc) in the base and in the mission while they aren't
-    /// in (Gameplay, 14/11: «Continuar partida» and «Nueva partida» go straight to the base, past the room's menu, which
-    /// showed it): a line (RoomText.InviteOf; 0.14.17, «Todo en local»: no addresses, router nor key).
-    /// </summary>
-    public sealed class InviteView
-    {
-        public string Line;
     }
 
     /// <summary>
@@ -890,8 +878,10 @@ namespace Bastion.UI.Hud
         public string High;
         /// <summary>The slider's value as a share («80 %»: a volume), not as a rate («×1,4»).</summary>
         public bool Percent;
-        /// <summary>A row of the sound (its switch, its volumes): in Ajustes' first column, the rest in the second.</summary>
+        /// <summary>A row of the sound (its switch, its volumes): Ajustes' «Sonido» tab.</summary>
         public bool Sound;
+        /// <summary>A row of the picture and its speed (the screen, the graphics, the FPS): Ajustes' «Pantalla» tab; neither, «Partida».</summary>
+        public bool Screen;
         /// <summary>Each choice's own help, besides the row's (settingsPanel.ts autoQualityRow: «Sí», «No»).</summary>
         public List<string> ChoiceTips;
         /// <summary>

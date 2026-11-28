@@ -34,7 +34,7 @@ namespace Bastion.UI.Start
         }
 
         /// <summary>(The short stroke, for a form's key: the long one's right part with its left end's shape, not to squeeze it.)</summary>
-        public const string VeilArt = "Start/velo", BrushArt = "Start/pincelada", BrushShortArt = "Start/pincelada-corta", WearArt = "Start/desgaste";
+        public const string VeilArt = "Start/velo", BrushArt = "Start/pincelada", BrushShortArt = "Start/pincelada-corta";
 
         // ---------------------------------------------------------------- the entries
 
@@ -44,10 +44,9 @@ namespace Bastion.UI.Start
         /// ends and 8 % above and below: measured the same way on both images at 1280 × 800, its paint from 4 % to 25.3 % of
         /// the width and 6 % high, as the picture's. Arturo's dark red stroke of 28/11, pincelada.png, cut from his original
         /// with the same insets, its paint 6.4 % high in his picture; a quarter lighter than the original, to that picture's
-        /// tone.)
-        /// WearWide: the letters' wear's tile (4 to 1) across, as a part of the screen's height.
+        /// tone.) No wear over the letters since the 0.14.18 (Arturo's note 2, 28/11: none, the chosen one's neither).
         /// </summary>
-        const float EntryStep = 0.065f, BrushHigh = 0.080f, BrushFrom = 0.036f, BrushLong = 0.233f, BrushShortHigh = 0.06f, WearWide = 0.64f;
+        const float EntryStep = 0.065f, BrushHigh = 0.080f, BrushFrom = 0.036f, BrushLong = 0.233f, BrushShortHigh = 0.06f;
 
         /// <summary>
         /// A screen's entries (a page's column, a form's keys): one chosen at a time, by the pointer over it, the finger on it or
@@ -94,14 +93,8 @@ namespace Bastion.UI.Start
                 words.AddToClassList("start__entry-text");
                 words.AddToClassList("font-title");
                 b.Add(words);
-                // The wear over the words alone, a different part of its tile for each entry.
-                var wear = new VisualElement { pickingMode = PickingMode.Ignore };
-                wear.AddToClassList("start__wear");
-                if (Resources.Load<Texture2D>(WearArt) is Texture2D worn) wear.style.backgroundImage = worn;
-                b.Add(wear);
-                var nth = all.Count;
-                words.RegisterCallback<GeometryChangedEvent>(_ => Size(b, brush, words, wear, nth, column));
-                screen.RegisterCallback<GeometryChangedEvent>(_ => Size(b, brush, words, wear, nth, column));
+                words.RegisterCallback<GeometryChangedEvent>(_ => Size(b, brush, words, column));
+                screen.RegisterCallback<GeometryChangedEvent>(_ => Size(b, brush, words, column));
                 if (click != null) b.clicked += click;
                 b.clicked += () => Debug.Log($"[entrada] pulsada «{(b.Q<Label>(className: "start__entry-text")?.text ?? text)}»");
                 b.RegisterCallback<PointerEnterEvent>(_ => Choose(b));
@@ -172,7 +165,7 @@ namespace Bastion.UI.Start
             /// stroke 6 % high, from 4 % of the width and 21.7 % long whatever its words (never shorter than them with a
             /// margin). A form's key: its stroke as high, round its words, longer after them, where it frays.
             /// </summary>
-            void Size(Button entry, VisualElement brush, Label words, VisualElement wear, int nth, bool column)
+            void Size(Button entry, VisualElement brush, Label words, bool column)
             {
                 var s = screen.layout;
                 var t = words.layout;
@@ -203,14 +196,6 @@ namespace Bastion.UI.Start
                 brush.style.height = h;
                 brush.style.right = StyleKeyword.Auto;
                 brush.style.bottom = StyleKeyword.Auto;
-                wear.style.left = t.x;
-                wear.style.top = t.y;
-                wear.style.width = t.width;
-                wear.style.height = t.height;
-                var tile = Mathf.Round(s.height * WearWide);
-                wear.style.backgroundSize = new BackgroundSize(new Length(tile), new Length(tile / 4));
-                wear.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Left, new Length(-Mathf.Round(tile * (nth * 0.37f % 1))));
-                wear.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, new Length(-Mathf.Round(tile / 4 * (nth * 0.29f % 1))));
                 Sized?.Invoke(entry, left, w);
             }
         }

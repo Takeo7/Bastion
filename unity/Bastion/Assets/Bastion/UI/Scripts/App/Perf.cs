@@ -283,8 +283,19 @@ namespace Bastion.UI.App
                     Counter.style.left = 8;
                     Counter.style.bottom = 6;
                 }
-                // In the battle, beside the Menú tab.
-                else Counter.style.right = SceneManager.GetActiveScene().name == BattleScene ? 74 : 8;
+                // In the battle, beside the Menú tab; in the base, under its «Menú» plate, which it lay over (Arturo's note 13,
+                // 28/11): wherever that plate is drawn.
+                else
+                {
+                    var battle = SceneManager.GetActiveScene().name == BattleScene;
+                    Counter.style.right = battle ? 74 : 8;
+                    var top = 8f;
+                    if (!battle)
+                        foreach (var doc in UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+                            if (doc.rootVisualElement?.Q(className: "strat-menu") is VisualElement plate && !float.IsNaN(plate.worldBound.yMax) && plate.worldBound.height > 0)
+                                top = plate.worldBound.yMax + 6;
+                    Counter.style.top = top;
+                }
             }
             counterFrames = 0;
             counterFrom = now;

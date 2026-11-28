@@ -191,6 +191,14 @@ namespace Bastion.UI.App
             GameSettings.WatchScreen();
             if (loading || departing || card != null) return;
             var phase = link.LastRoom?.Phase;
+            // A game opened from the main menu, back in its room's lobby («Menú principal», or nothing to go on with): the
+            // room is closed, saved, and the start screen is what comes, not the room's menu (Arturo's note 9, 28/11).
+            if (StartScreen.Solo && phase == RoomPhases.Lobby && !link.Opening && link.Hosting)
+            {
+                StartScreen.Solo = false;
+                link.Leave();
+                return;
+            }
             // The scene for the room's phase: the battle's in a mission, Arte's base on the campaign's base, else the start.
             var want = phase == RoomPhases.Mission ? battleScene : phase == RoomPhases.Base ? baseScene : startScene;
             var active = SceneManager.GetActiveScene().name;

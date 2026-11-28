@@ -14,6 +14,10 @@
 #                        went out signed with Arturo's «Apple Development» certificate, to see whether macOS stopped
 #                        asking about the firewall and the local network at each version: it didn't (Arturo, 10/11)
 #   REPO=<owner/name>    default: Takeo7/Bastion
+#   SIN_WINDOWS=1        «probar» builds no Windows app, and «publicar» and «principal» leave it out (cuadro 201: while
+#                        they play on two Macs); it marks the version so, and a Windows zip of before is never published
+#   REPETIR_PRUEBAS=1    the engine's tests again: without it, «probar» skips them when engine-cs is as it was when they
+#                        last passed for this version (a «probar» run again after a fault in Unity, cuadro 201)
 # The main tree's part never touches a working file there except the downloads, the app and bundleVersion: after it,
 # `git status` in the main tree shows what the roles have that the version doesn't. Put the version's patches in the
 # main tree before, or they show up backwards.
@@ -46,6 +50,15 @@ tree_state() {
 
 title() { sed -n 's/^\*\*Título:\*\* *//p' "$notes" | head -1; }
 
+# What the engine's tests depend on: engine-cs alone, as committed and as it is now.
+engine_state() {
+  git rev-parse HEAD:engine-cs
+  git diff HEAD -- engine-cs | shasum | cut -d' ' -f1
+  git ls-files -o --exclude-standard -z -- engine-cs | xargs -0 shasum 2>/dev/null | shasum | cut -d' ' -f1
+}
+tested=$out/pruebas-pasadas.txt
+nowin=$out/sin-windows.txt
+
 probar() {
   if [ "$root" = "$main" ]; then echo "Esto es el árbol principal: la versión se compila en la copia limpia."; exit 2; fi
   if [ ! -f "$notes" ]; then echo "Falta docs/NOTAS-$version.md (Lore)."; exit 2; fi
@@ -59,16 +72,24 @@ probar() {
     echo "El puerto ${PUBLICAR_PUERTO:-3400}, el de la sala de medida, está ocupado: «PUBLICAR_PUERTO=<otro> $0 …»."
     exit 2
   fi
-  rm -f "$mark"
+  rm -f "$mark" "$nowin"
+  [ "${SIN_WINDOWS:-}" = 1 ] && echo "Sin Windows (SIN_WINDOWS=1): ni se compila ni se publica." > "$nowin"
   # The version, in the project: it goes in the commit.
   sed -i '' "s/^  bundleVersion: .*$/  bundleVersion: $version/" "$settings"
   grep -q "^  bundleVersion: $version$" "$settings" || { echo "No he podido poner bundleVersion en $version."; exit 1; }
 
   echo "== pruebas del motor"
-  dotnet test engine-cs/tests -nologo > "$out/pruebas.log" 2>&1
-  code=$?
-  tail -1 "$out/pruebas.log"
-  if [ $code != 0 ]; then echo "Las pruebas fallan: $out/pruebas.log"; exit 1; fi
+  engine=$(engine_state)
+  if [ "${REPETIR_PRUEBAS:-}" != 1 ] && [ -f "$tested" ] && [ "$engine" = "$(cat "$tested")" ]; then
+    echo "ya pasaron con este mismo engine-cs ($(stat -f '%Sm' "$tested")): no se repiten (REPETIR_PRUEBAS=1 para pasarlas)"
+  else
+    rm -f "$tested"
+    dotnet test engine-cs/tests -nologo > "$out/pruebas.log" 2>&1
+    code=$?
+    tail -1 "$out/pruebas.log"
+    if [ $code != 0 ]; then echo "Las pruebas fallan: $out/pruebas.log"; exit 1; fi
+    echo "$engine" > "$tested"
+  fi
 
   # What FigureCatalogMake gives back here against Arte's, in the main tree (none of the three is in git).
   if [ -d "$main" ]; then
@@ -105,10 +126,17 @@ probar() {
   codesign -v --deep --strict "$app" || { echo "La firma de la app del Mac no pasa."; exit 1; }
   codesign -dvv "$app" 2>&1 | grep -E "^Authority|^Timestamp|^Signature" | head -3
 
-  echo "== Windows"
-  LOG=$logs/publicar-win.log TIMEOUT=3600 unity/tools/unity.sh \
-    -executeMethod Bastion.Client.Net.EditorTools.AppBuild.Windows || exit 1
-  ls -la unity/Bastion/Builds/Bastion-Mac.zip unity/Bastion/Builds/Bastion-Windows.zip || exit 1
+  if [ -f "$nowin" ]; then
+    echo "== Windows: no (SIN_WINDOWS=1)"
+    # One of an earlier version, gone: nothing can publish it by mistake.
+    rm -f unity/Bastion/Builds/Bastion-Windows.zip
+    ls -la unity/Bastion/Builds/Bastion-Mac.zip || exit 1
+  else
+    echo "== Windows"
+    LOG=$logs/publicar-win.log TIMEOUT=3600 unity/tools/unity.sh \
+      -executeMethod Bastion.Client.Net.EditorTools.AppBuild.Windows || exit 1
+    ls -la unity/Bastion/Builds/Bastion-Mac.zip unity/Bastion/Builds/Bastion-Windows.zip || exit 1
+  fi
 
   # The Mac app by itself, hosting on this machine with its own data: 90 s of combat in a city, 120 s in the base.
   # Run as a copy with an identifier of its own: Unity keeps an app's PlayerPrefs by its CFBundleIdentifier, and the real
@@ -183,21 +211,29 @@ publicar() {
   # The release's text: Lore's notes from the line after the title, with the commit.
   awk 'f{print} /^\*\*Título:\*\*/{f=1}' "$notes" | sed "s/\[commit\]/$hash/" | sed '1{/^$/d;}' > "$out/body.md"
   cp unity/Bastion/Builds/Bastion-Mac.zip "$out/Bastion-$version-mac.zip" || exit 1
-  cp unity/Bastion/Builds/Bastion-Windows.zip "$out/Bastion-$version-win-x64.zip" || exit 1
-  gh release create "v$version" --repo "$repo" --target main --title "$(title)" --notes-file "$out/body.md" \
-    "$out/Bastion-$version-mac.zip" "$out/Bastion-$version-win-x64.zip" || exit 1
+  zips=("$out/Bastion-$version-mac.zip")
+  if [ -f "$nowin" ]; then
+    rm -f "$out/Bastion-$version-win-x64.zip"
+  else
+    cp unity/Bastion/Builds/Bastion-Windows.zip "$out/Bastion-$version-win-x64.zip" || exit 1
+    zips+=("$out/Bastion-$version-win-x64.zip")
+  fi
+  gh release create "v$version" --repo "$repo" --target main --title "$(title)" --notes-file "$out/body.md" "${zips[@]}" || exit 1
   echo "Mac: https://github.com/$repo/releases/download/v$version/Bastion-$version-mac.zip"
   echo "Falta: unity/tools/publicar.sh $version principal"
 }
 
 principal() {
   if [ ! -d "$main/.git" ] || [ "$root" = "$main" ]; then echo "No encuentro el árbol principal en $main (PRINCIPAL=…)."; exit 2; fi
-  for zip in "Bastion-$version-mac.zip" "Bastion-$version-win-x64.zip"; do
+  zips=("Bastion-$version-mac.zip")
+  [ -f "$nowin" ] || zips+=("Bastion-$version-win-x64.zip")
+  for zip in "${zips[@]}"; do
     [ -f "$out/$zip" ] || { echo "Falta $out/$zip: primero «publicar»."; exit 2; }
   done
   # Where Arturo looks for the downloads, and the app he opens from the project.
   for folder in unity/Bastion/Builds/release packages/desktop/dist/release; do
-    mkdir -p "$main/$folder" && cp "$out/Bastion-$version-mac.zip" "$out/Bastion-$version-win-x64.zip" "$main/$folder/" || exit 1
+    mkdir -p "$main/$folder" || exit 1
+    for zip in "${zips[@]}"; do cp "$out/$zip" "$main/$folder/" || exit 1; done
   done
   # With the version in its name (cuadro 162), as in the zip: «Bastión 0.14.8.app»; the ones of before and Bastion.app out.
   copy="$main/unity/Bastion/Builds/Mac/Bastion $version.app"

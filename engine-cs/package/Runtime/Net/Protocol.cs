@@ -111,6 +111,12 @@ namespace Bastion.Net
         /// as every game before. One the room doesn't know starts nothing.
         /// </summary>
         public string? Level { get; set; }
+        /// <summary>
+        /// 0.14.18 (nota 14 del 28/11, cuadro 202): a game of runs goes straight into its first node, one soldier a player
+        /// (Runs.Begin), without the base's «Elegir soldados» nor «Partir». The game's start screen sends it; null, into the
+        /// base, as before.
+        /// </summary>
+        public bool? Straight { get; set; }
     }
 
     /// <summary>Back to the campaign: to its mission left half played, as it was, or else to the base.</summary>

@@ -435,17 +435,138 @@
     background-color: #ff6a55;
 }
 
-/* Hosting while the partner isn't in (GameMenu.Invite; Gameplay, 14/11): how they join, under the title, as the room's
-   menu has it (a line: 0.14.17, no addresses). */
-.game-menu__invite {
-    margin: 0 0 10px;
-    padding: 8px 10px 10px;
-    background-color: rgba(0, 0, 0, 0.3);
+
+
+/* ============================================================== Ajustes in tabs (0.14.18; Arturo's note 16, «Filete claro») */
+
+/* A wide plate: the tabs on the left, a light rule, the tab's rows; «Volver» and whose they are at its foot. */
+.game-menu__card--tabs {
+    width: 820px;
+    max-width: 100%;
+    height: 560px;
+    max-height: 100%;
 }
 
-.game-menu__invite-line {
-    font-size: 13px;
+.settings-body {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-top: 4px;
+}
+
+.settings-tabs {
+    width: 170px;
+    flex-shrink: 0;
+    padding-right: 12px;
+}
+
+.settings-tab {
+    margin: 0 0 6px 0;
+    padding: 3px 0 3px 10px;
+    font-size: 19px;
+    letter-spacing: 0.5px;
+    -unity-text-align: middle-left;
+    color: var(--t-muted);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    border-width: 0 0 0 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+}
+
+.settings-tab:hover {
     color: var(--t-text);
-    white-space: normal;
+    background-color: rgba(0, 0, 0, 0);
 }
 
+.settings-tab--on {
+    color: #e6dccb;
+    border-left-color: #e6dccb;
+}
+
+/* The light rule («Filete claro»). */
+.settings-pane {
+    flex-grow: 1;
+    flex-shrink: 1;
+    padding-left: 14px;
+    border-left-width: 1px;
+    border-left-color: rgba(230, 220, 203, 0.35);
+}
+
+.settings-pane__title {
+    margin-bottom: 6px;
+    font-size: 18px;
+    letter-spacing: 1px;
+    color: #e6dccb;
+}
+
+/* A row: its name (and what it does, small) on the left, its control on the right. */
+.settings--wide .setting {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 0;
+}
+
+.setting__words {
+    flex-shrink: 1;
+    padding-right: 12px;
+}
+
+.settings--wide .setting__name {
+    margin-bottom: 0;
+    font-size: 14px;
+    letter-spacing: 0.3px;
+    -unity-font-style: bold;
+    color: var(--t-text);
+}
+
+.settings--wide .setting__choices {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}
+
+.settings--wide .setting__slider {
+    width: 170px;
+}
+
+.setting__flip {
+    flex-direction: row;
+    align-items: center;
+    margin: 0;
+    padding: 2px 0 2px 6px;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    border-width: 0;
+}
+
+.setting__flip:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.setting__flip-word {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--t-text);
+}
+
+.settings-foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.settings-foot > .game-menu__back {
+    margin-top: 0;
+}
+
+.settings-foot__note {
+    font-size: 12px;
+    color: var(--t-muted);
+}

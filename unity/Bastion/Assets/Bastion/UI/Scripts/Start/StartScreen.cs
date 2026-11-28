@@ -47,7 +47,7 @@ namespace Bastion.UI.Start
         /// <summary>The main band's dark: solid to these shares of the width at the top and the foot, then clear over Band more.</summary>
         const float SolidTop = 0.3f, SolidFoot = 0.2f, Band = 0.2f;
 
-        enum Page { Menu, Name, Two }
+        enum Page { Menu, Name, Two, Saves }
 
         VisualElement root;
         VisualElement fade, side, menu, cards, form, nameBox;
@@ -101,12 +101,30 @@ namespace Bastion.UI.Start
         /// <summary>The frame a form opened: its fields heed no Intro in it nor the next two (Go).</summary>
         int formOpened = -10;
 
+        /// <summary>
+        /// The game under way was opened from the main menu («Continuar», «Nueva partida»), not from «Multijugador»: its
+        /// «Menú principal» goes back to the start screen, not to the room's menu (Arturo's note 9, 28/11; AppFlow).
+        /// </summary>
+        public static bool Solo;
+
         /// <summary>Labs (TeclasLab): what would be opened, hosted or joined only said in the log, nothing done.</summary>
         public static bool DryRun;
 
         /// <summary>The name last played with (a preview's own).</summary>
         string KnownName => previewing && previewName != null ? previewName : link.LastName;
         SavedCampaign previewSaved;
+        /// <summary>A capture's saved games («partidas»); null, NetLink's.</summary>
+        List<SavedGame> previewGames;
+        /// <summary>
+        /// «Continuar»'s list (Arturo's note 6, 28/11): the games alone to go on with, picked, renamed or deleted (SavesPicker).
+        /// </summary>
+        SavesPicker saves;
+        /// <summary>How many games alone there are: «Continuar» with any (Red's lists read when they change, not every second).</summary>
+        int aloneGames;
+        /// <summary>What the list says when it opens next: that it is full («Nueva partida» with five).</summary>
+        string savesNote;
+        /// <summary>The form asks the name too (Multijugador's; alone only the level: note 7).</summary>
+        bool nameAsked = true;
         LanGame previewHeard;
         /// <summary>A capture's SearchNotice (Preview): another version's, nothing found, a VPN; null, none.</summary>
         string previewNotice;
@@ -134,13 +152,13 @@ namespace Bastion.UI.Start
             link.Joined += OnJoined;
             link.Failed += OnFailed;
             link.LanGamesChanged += Heard;
+            link.GamesChanged += CountGames;
+            CountGames();
             // (On iOS too: no beacon is heard there, the sweep finds the games; Red, 0.14.17.)
             link.StartLooking();
             Heard(link.LanGames);
             Go(Page.Menu);
             ShowSaved();
-            // «Continuar partida» as soon as there is a game saved (NetLink.Saved reads the save again when it changes).
-            root.schedule.Execute(ShowSaved).Every(1000);
             if (!string.IsNullOrEmpty(Note))
             {
                 Say(Note, true);
@@ -160,6 +178,7 @@ namespace Bastion.UI.Start
             link.Joined -= OnJoined;
             link.Failed -= OnFailed;
             link.LanGamesChanged -= Heard;
+            link.GamesChanged -= CountGames;
             link.StopLooking();
         }
 
@@ -195,13 +214,30 @@ namespace Bastion.UI.Start
                 // «nueva-supervivencia»: the form with Supervivencia picked (the proposal's photo).
                 case "nueva-supervivencia": NewGame(); PickLevel(Bastion.Engine.LevelIds.Survival); break;
                 case "multijugador": Go(Page.Two); break;
+                // («partidas»: «Continuar»'s list with three made-up games; «partidas-llena», five and the line that says so.)
+                case "partidas":
+                case "partidas-llena":
+                    previewGames = new List<SavedGame>();
+                    var now = DateTime.Now;
+                    var whens = new[] { now.AddMinutes(-40), now.AddDays(-1).AddHours(-2), now.AddDays(-6), now.AddDays(-20), now.AddDays(-400) };
+                    for (var i = 0; i < (open == "partidas" ? 3 : 5); i++)
+                        previewGames.Add(new SavedGame { Id = $"partida-{i + 1}", Number = 5 - i, Name = i == 1 ? "La del hospital" : null, Played = whens[i], Campaign = new SavedCampaign { Chapter = 1 } });
+                    savesNote = open == "partidas-llena" ? Bastion.Engine.Lore.SavesText.Full(false) : null;
+                    ShowSaved();
+                    Go(Page.Saves);
+                    break;
                 // (Nothing found after a sweep: the line of what to check.)
                 case "multijugador-tarde": Go(Page.Two); break;
                 case "ajustes": OpenSettings(); break;
             }
         }
 
-        SavedCampaign Saved => previewing ? previewSaved : link.Saved;
+        /// <summary>The games alone counted again (NetLink.GamesChanged, and as the screen comes up): «Continuar» with any.</summary>
+        void CountGames()
+        {
+            aloneGames = link.Games(false).Count;
+            ShowSaved();
+        }
 
         void Fill()
         {
@@ -240,10 +276,7 @@ namespace Bastion.UI.Start
                 start.Insert(start.IndexOf(fade) + 1, e);
             }
             continueKey = Entry("continue", StartText.Continue, Continue);
-            // Where it would be, the campaign from before the expeditions, set aside (Red, 16/11).
-            oldNote = new Label();
-            Ui.AddClasses(oldNote, "start__old");
-            continueKey.parent.Insert(continueKey.parent.IndexOf(continueKey) + 1, oldNote);
+            // (No notice of the campaign from before the expeditions any more: Arturo's note 1, 28/11.)
             // (No chapter nor level by «Continuar» any more: Arturo, cuadro 171, «Fuera»; the room keeps them, and the loading
             // window says them.)
             Entry("new", StartText.New, NewGame);
@@ -286,6 +319,9 @@ namespace Bastion.UI.Start
             nameField = root.Q<TextField>("name");
             nameField.value = link.LastName ?? "";
             Levels();
+            saves = new SavesPicker(() => previewGames ?? link.Games(false), PickSaved, (g, n) => previewing ? null : link.Rename(g, n), g => previewing ? null : link.Delete(g), () => Go(Page.Menu));
+            root.Q("center").Add(saves.Root);
+            Ui.Show(saves.Root, false);
             // (The form's keys as entries too, their strokes round their words; the fields as they were, cuadro 151.)
             goKey = formEntries.Make(root.Q<Button>("go"), StartText.Start, FormGo, false);
             buttons.Add(goKey);
@@ -327,27 +363,28 @@ namespace Bastion.UI.Start
             return b;
         }
 
-        /// <summary>Arte's worn, stencilled «BASTION» (cuadro 149; without its accent since 28/11); the boot's sheet takes it too (LoadWindow.StartTitle).</summary>
+        /// <summary>The worn, stencilled «BASTION»: Arturo's own picture since the 0.14.18 (his note 4, 28/11: as it is); the boot's sheet takes it too (LoadWindow.StartTitle).</summary>
         public const string TitleArt = "Start/titulo";
 
         /// <summary>
-        /// Arte's title placed as Arturo's picture's (CORRECCIONES-2; his final one of 28/11, measured: its letters from
-        /// 35.4 % to 64.4 % of the width and from 5.8 % of the height): 29 % of the screen's width, as high as its own shape
-        /// makes it (Arte's picture ends at its letters, no accent over them any more), from 5.8 % of the height.
+        /// The title placed as Arturo's mockup's (CORRECCIONES-2; his final one of 28/11, measured: its letters from 35.4 %
+        /// to 64.4 % of the width and from 5.8 % of the height): its letters 29 % of the screen's width, from 5.8 % of the
+        /// height. His picture (1920 × 819) has room round its letters, measured on its alpha: they span ArtLeft to ArtRight
+        /// of its width and start at ArtTop of its height.
         /// </summary>
         public static void PlaceTitle(VisualElement title, Texture2D art, float w, float h)
         {
             if (art == null || float.IsNaN(w) || w <= 0 || h <= 0) return;
-            var width = Mathf.Round(w * TitleWide);
+            var width = Mathf.Round(w * TitleWide / (ArtRight - ArtLeft));
             var high = Mathf.Round(width * art.height / art.width);
-            title.style.left = Mathf.Round((w - width) / 2);
+            title.style.left = Mathf.Round(w / 2 - width * (ArtLeft + ArtRight) / 2);
             title.style.right = StyleKeyword.Auto;
             title.style.width = width;
-            title.style.top = Mathf.Round(h * TitleLetters);
+            title.style.top = Mathf.Round(h * TitleLetters - high * ArtTop);
             title.style.height = high;
         }
 
-        const float TitleWide = 0.29f, TitleLetters = 0.058f;
+        const float TitleWide = 0.29f, TitleLetters = 0.058f, ArtLeft = 40f / 1920, ArtRight = 1883f / 1920, ArtTop = 187f / 819;
 
         /// <summary>A main menu's entry (cuadro 149; StartLook): the button of the layout by its name.</summary>
         Button Entry(string name, string text, Action click)
@@ -382,6 +419,7 @@ namespace Bastion.UI.Start
             if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             if (settings.Back() || busy) return;
             if (page == Page.Name) Go(nameFrom);
+            else if (page == Page.Saves) Go(Page.Menu);
             else if (page == Page.Two) Go(Page.Menu);
         }
 
@@ -405,14 +443,20 @@ namespace Bastion.UI.Start
             Ui.Show(backKey, false);
             var asking = to == Page.Name;
             Ui.Show(form, asking);
-            Ui.Show(nameBox, asking);
+            Ui.Show(nameBox, asking && nameAsked);
+            Ui.Show(saves.Root, to == Page.Saves);
+            if (to == Page.Saves)
+            {
+                saves.Open(savesNote);
+                savesNote = null;
+            }
             Ui.Show(levelsBox, to == Page.Name && askingLevel);
             form.EnableInClassList("start__form--levels", to == Page.Name && askingLevel);
             form.EnableInClassList("start__form--cards", to == Page.Name && askingLevel);
             if (asking) (two || (to == Page.Name && askingLevel) ? root.Q("center") : side).Add(form);
             Say("", false);
             ShowScene(two ? "multijugador" : "menu");
-            if (to == Page.Name) nameField.Focus();
+            if (to == Page.Name && nameAsked) nameField.Focus();
         }
 
         void ShowScene(string scene)
@@ -453,60 +497,70 @@ namespace Bastion.UI.Start
         /// <summary>«Continuar partida» with a game saved; the menu's other keys close up when it goes.</summary>
         void ShowSaved()
         {
-            if (continueKey != null) Ui.Show(continueKey, Saved != null);
-            if (oldNote == null) return;
-            var old = previewing ? null : link.OldCampaign;
-            Ui.Show(oldNote, Saved == null && old != null);
-            if (old != null) oldNote.text = StartText.OldCampaign(old);
+            if (continueKey != null) Ui.Show(continueKey, previewing ? previewSaved != null || previewGames != null : aloneGames > 0);
         }
-
-        /// <summary>The campaign from before the expeditions, where «Continuar partida» would be; hidden without one.</summary>
-        Label oldNote;
 
         // ------------------------------------------------------------ the keys
 
         /// <summary>«Continuar partida»: the saved game hosted and gone on with (NetLink.Continue), to the base or the mission.</summary>
-        void Continue() => WithName(Page.Menu, name =>
+        /// <summary>«Continuar» (note 6, 28/11): the games alone, to pick one.</summary>
+        void Continue() => Go(Page.Saves);
+
+        /// <summary>A game of the list picked: on with it, alone, no name asked (note 7).</summary>
+        void PickSaved(SavedGame game)
         {
-            // (What the loading sheet says: what was pressed, R22.)
-            App.AppFlow.Ask(App.AppFlow.Asked.GoOn);
-            return link.Continue(name);
-        }, StartText.Opening, StartText.ContinueGo);
+            if (previewing) return;
+            Attempt("", _ =>
+            {
+                Solo = true;
+                // (What the loading sheet says: what was pressed, R22.)
+                App.AppFlow.Ask(App.AppFlow.Asked.GoOn);
+                return link.Continue(game);
+            }, StartText.Opening);
+        }
 
         /// <summary>
-        /// «Nueva partida»: over a saved game, asked first as the room's «Nueva campaña» asks (it is kept aside, as there);
-        /// then the name, always (p1: «pide el nombre antes de empezar»), and a game of one's own that the partner can join.
+        /// «Nueva partida»: a game alone added to the list (cuadro 202: five at most; with five, the list to delete one
+        /// first), its level asked and no name (note 7, 28/11: the name only in Multijugador).
         /// </summary>
         void NewGame()
         {
-            void Ask() => AskName(Page.Menu, name =>
+            if (!previewing && link.GamesFull(false))
             {
-                App.AppFlow.Ask(App.AppFlow.Asked.New);
-                return link.NewGame(name, level);
-            }, StartText.Opening, StartText.Start, true);
-            var saved = Saved;
-            if (saved == null)
-            {
-                Ask();
+                savesNote = Bastion.Engine.Lore.SavesText.Full(false);
+                Go(Page.Saves);
                 return;
             }
-            settings.Confirm(new ConfirmView { Title = RoomText.AskAgain, Lines = { RoomText.Replaces(saved) }, Yes = RoomText.StartAgain, No = RoomText.Cancel, Danger = true }, Ask);
+            AskName(Page.Menu, _ =>
+            {
+                App.AppFlow.Ask(App.AppFlow.Asked.New);
+                Solo = true;
+                return link.NewGame(false, null, level);
+            }, StartText.Opening, StartText.Start, true, false);
         }
 
-        void OpenSettings() => settings.Show(new GameMenuView { Settings = App.GameSettings.Views(), SettingsNote = StartText.SettingsHere }, "settings");
+        void OpenSettings() => settings.Show(new GameMenuView { Settings = App.GameSettings.Views(), SettingsNote = StartText.SettingsHere, Controls = Bastion.UI.Combat.CombatController.ControlViews() }, "settings");
 
         /// <summary>
         /// The left card: the game hosted under the name last played with (asked first with none). Its level isn't asked here
         /// but in the room, on «Nueva partida» (cuadro 124: going on with a game saved needs none).
         /// </summary>
-        void Host() => WithName(Page.Two, name => link.Host(name), StartText.Opening, StartText.HostGo);
+        void Host() => WithName(Page.Two, name =>
+        {
+            Solo = false;
+            return link.Host(name);
+        }, StartText.Opening, StartText.HostGo);
 
         /// <summary>«Unirse a Ana»: into the game heard on the network (none, nothing: 0.14.17, no addresses).</summary>
         void JoinCard()
         {
             if (heard == null) return;
             var game = heard;
-            WithName(Page.Two, name => link.Join(game, name), StartText.Entering(game.Name), StartText.Join);
+            WithName(Page.Two, name =>
+            {
+                Solo = false;
+                return link.Join(game, name);
+            }, StartText.Entering(game.Name), StartText.Join);
         }
 
         /// <summary>`run` as the name last played with; with none, the name asked first, under it `go` (what was pressed).</summary>
@@ -516,9 +570,10 @@ namespace Bastion.UI.Start
             else Attempt(KnownName.Trim(), run, waiting);
         }
 
-        void AskName(Page from, Func<string, string> run, string waiting, string go, bool levels = false)
+        void AskName(Page from, Func<string, string> run, string waiting, string go, bool levels = false, bool withName = true)
         {
             askingLevel = levels;
+            nameAsked = withName;
             nameFrom = from;
             afterName = run;
             afterNameWaiting = waiting;
@@ -531,7 +586,7 @@ namespace Bastion.UI.Start
         {
             if (busy || page != Page.Name) return;
             var name = nameField.value.Trim();
-            if (name.Length == 0)
+            if (nameAsked && name.Length == 0)
             {
                 Say(StartText.NameMissing, true);
                 nameField.Focus();

@@ -122,8 +122,6 @@ namespace Bastion.UI.Combat
                 AbandonWhy = !over && State.Run != null && Rules.AbandonAllowed(State) ? Lore.AbandonText.NoWay : null,
                 AbandonLabel = Lore.AbandonText.Button,
                 QuitLabel = Lore.QuitText.Button,
-                // Hosting while the partner isn't in: how they join (Gameplay, 14/11).
-                Invite = Bastion.UI.Start.RoomText.InviteOf(Bastion.Client.Net.NetLink.Instance),
                 AbandonTip = HudText.Menu.AbandonTip(partner?.Name, Players.Count > 1),
                 // One's own call waiting for the partner: off, saying so.
                 AbandonWaiting = State.AbandonCall != null && State.AbandonCall.By == MySlot ? Lore.EvacWaiting(partner?.Name ?? "el otro jugador") : null,
@@ -167,7 +165,7 @@ namespace Bastion.UI.Combat
                         On = AutoPlan ? 0 : 1,
                     },
                 }),
-                Controls = (Bastion.Client.GameInput.Touch ? TouchControls : Controls).Select(c => new ControlView { Keys = c.keys, What = c.what }).ToList(),
+                Controls = ControlViews(),
                 NightLabel = Lore.NightText.Label,
                 NightRules = Lore.NightText.Rules.ToList(),
                 CoverLabel = Lore.CoverText.Label,
@@ -176,6 +174,9 @@ namespace Bastion.UI.Combat
                 MoveRules = Lore.MoveText.Rules.ToList(),
             };
         }
+
+        /// <summary>The battle's keys and what each does, for Ajustes' «Controles» wherever it is opened (the base, the start screen too: note 16, 28/11).</summary>
+        public static List<ControlView> ControlViews() => (Bastion.Client.GameInput.Touch ? TouchControls : Controls).Select(c => new ControlView { Keys = c.keys, What = c.what }).ToList();
 
         /// <summary>A setting of Ajustes changed, kept on this computer and applied at once.</summary>
         public void SettingChanged(string id, float value)

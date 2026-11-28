@@ -18,6 +18,14 @@ namespace Bastion.Engine
             /// <summary>Playtest 19/10 #15: the camera goes by itself to whoever's turn it is (18 letters at most).</summary>
             public const string CameraFollow = "Cámara al soldado";
             public const string CameraFollowAbout = "Al cambiar el turno o el mando, la cámara va sola al soldado al que le toca, salvo si acabas de moverla tú.";
+
+            // 0.14.18 (notes of 28/11, third PDF, #16; cuadro 202): Ajustes in four tabs, no «Red»; «Controles» to look the
+            // keys up, not to change them.
+            public const string TabGame = "Partida";
+            public const string TabSound = "Sonido";
+            public const string TabScreen = "Pantalla";
+            public const string TabControls = "Controles";
+            public const string ControlsAbout = "Solo para consultar: las teclas no se cambian.";
         }
 
         /// <summary>#3: the soldier walks the planned route: «Mateo sigue la ruta planeada.»</summary>

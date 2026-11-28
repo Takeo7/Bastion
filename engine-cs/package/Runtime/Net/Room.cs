@@ -122,7 +122,8 @@ namespace Bastion.Net
             public Later? Timer;
         }
 
-        private readonly SaveStore store;
+        /// <summary>Where the room saves: the one it was opened on, or a list's new game (WriteTo).</summary>
+        private SaveStore store;
         private readonly IRules rules;
         /// <summary>The campaign's rules; without them, skirmishes only.</summary>
         private readonly ICampaignRules? campaignRules;
@@ -365,6 +366,27 @@ namespace Bastion.Net
         }
 
         // ---------------------------------------------------------- connections
+
+        /// <summary>
+        /// In the lobby (from any thread; NetLink, 0.14.18, cuadro 202): the room saves in `next` from now on, a new game of
+        /// a list, with whoever is in kept in their seats and nothing of the game it had; «Nueva partida»
+        /// (NewCampaignMessage) then begins it there. The game it had stays as it was saved. Out of the lobby, nothing.
+        /// </summary>
+        public void WriteTo(SaveStore next) => Post(() =>
+        {
+            if (phase != RoomPhases.Lobby)
+            {
+                store.Log($"[partidas] la sala no cambia de partida fuera del vestíbulo (fase {phase})");
+                return;
+            }
+            store = next;
+            campaign = null;
+            state = null;
+            resultApplied = false;
+            mode = "skirmish";
+            store.Log("[partidas] la sala guarda ahora en una partida nueva, con quien está dentro");
+            BroadcastRoom();
+        });
 
         /// <summary>A line for red.log from the host's port (from any thread): a connection that failed as it came.</summary>
         public void Note(string line) => Post(() => store.Log(line));
@@ -901,6 +923,15 @@ namespace Bastion.Net
                     campaignRules.OpeningMission(campaign);
                     say($"[room] Nueva campaña con {campaign.Players.Count} jugador(es).");
                     store.Log($"[campaña] Nueva partida, nivel {Levels.Of(campaign).Id}, con {campaign.Players.Count} jugador(es).");
+                    // 0.14.18 (nota 14, cuadro 202): a game of runs goes straight into its first node, one soldier a player
+                    // (Runs.Begin), without the base's «Elegir soldados» nor «Partir».
+                    if (m.Straight == true && Campaign.IsRuns(campaign) && Runs.Begin(campaign, ConnectedSlots(), rng))
+                    {
+                        mode = "campaign";
+                        LaunchCampaignMission();
+                        Persist();
+                        break;
+                    }
                     EnterBase();
                     break;
                 }

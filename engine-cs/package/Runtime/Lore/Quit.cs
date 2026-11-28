@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Bastion.Engine
 {
     public static partial class Lore
@@ -41,6 +43,44 @@ namespace Bastion.Engine
             public const string NotYet = "Aún no está abierta.";
             /// <summary>In the app: back to its start screen.</summary>
             public const string Home = "Ir al inicio";
+        }
+
+        /// <summary>
+        /// The saved games' picker (0.14.18: notes of 28/11, third PDF, #6; cuadro 202: up to SavesText.Cap a mode): opened by
+        /// «Continuar», alone and in Multijugador. Each game by its name, by default who played its last session, and when.
+        /// </summary>
+        public static class SavesText
+        {
+            public const int Cap = 5;
+            public const string Title = "Partidas guardadas";
+            public const string Empty = "No hay ninguna partida guardada.";
+            /// <summary>The default name: «Arturo y Ana», «Arturo»; alone, where no name is asked (#7), «Partida 3» by `n`.</summary>
+            public static string DefaultName(IReadOnlyList<string>? names, int n)
+            {
+                var who = new List<string>();
+                if (names != null) foreach (var name in names) if (!string.IsNullOrWhiteSpace(name) && !who.Contains(name.Trim())) who.Add(name.Trim());
+                if (who.Count == 0) return $"Partida {n}";
+                return who.Count == 1 ? who[0] : $"{string.Join(", ", who.GetRange(0, who.Count - 1))} y {who[who.Count - 1]}";
+            }
+            /// <summary>When it was last played, by the clock of this computer: «Hoy, 21:40», «Ayer, 19:05», «26 de noviembre, 18:30», another year's with it.</summary>
+            public static string When(System.DateTime when, System.DateTime now)
+            {
+                var time = $"{when.Hour}:{when.Minute:00}";
+                if (when.Date == now.Date) return $"Hoy, {time}";
+                if (when.Date == now.Date.AddDays(-1)) return $"Ayer, {time}";
+                var day = $"{when.Day} de {Months[when.Month - 1]}";
+                return when.Year == now.Year ? $"{day}, {time}" : $"{day} de {when.Year}, {time}";
+            }
+            private static readonly string[] Months = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre" };
+            public const string Rename = "Renombrar";
+            public const string NameLabel = "NOMBRE DE LA PARTIDA";
+            public const string Save = "Guardar";
+            public const string Delete = "Borrar";
+            public static string DeleteTitle(string name) => $"¿Borrar «{name}»?";
+            public const string DeleteText = "Se borra para siempre: no se puede recuperar.";
+            public const string Cancel = "Cancelar";
+            /// <summary>«Nueva partida» with the mode's Cap games saved: one is deleted first.</summary>
+            public static string Full(bool two) => $"Ya hay {Cap} partidas guardadas {(two ? "en multijugador" : "en solitario")}. Borra una para empezar otra.";
         }
 
         /// <summary>«Arturo ha cerrado la partida.»; without the host's name, a neutral one.</summary>
