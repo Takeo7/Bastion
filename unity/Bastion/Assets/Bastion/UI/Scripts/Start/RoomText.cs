@@ -17,40 +17,16 @@ namespace Bastion.UI.Start
         public const string Offline = "Sin conexión";
         public const string Away = "Ausente";
         /// <summary>
-        /// How the partner finds this game (Lore, 15/11: as their card in «Multijugador» says it, with the host's
-        /// name); without the name, in general.
-        /// </summary>
-        public static string Invite(string name) => string.IsNullOrEmpty(name)
-            ? $"Quien juegue contigo verá tu partida en «{StartText.Two}» de su app. Si no la ve, que pulse «Unirse por dirección» y escriba:"
-            : $"Quien juegue contigo verá «{StartText.JoinOf(name)}» en «{StartText.Two}». Si no le sale, que pulse «Unirse por dirección» y escriba:";
-        /// <summary>
         /// The room as a screen of the game (cuadro 124, Arturo 23/11): its title, the start screen's «Multijugador»;
-        /// this app's seat; Invite in two, its first half on the screen and the addresses behind «¿No le sale tu partida?»
-        /// (Arturo's words). Lore's, 23/11; the card quoted by StartText.JoinOf itself, so the two never part.
+        /// this app's seat; where the partner sees this game (Lore's, 23/11; the card quoted by StartText.JoinOf itself, so
+        /// the two never part).
         /// </summary>
         public static string Title => StartText.Two;
         public const string You = "Tú";
+        /// <summary>(«En tu misma red»: Lore, 0.14.17, all on the house's network.)</summary>
         public static string InviteSeen(string name) => string.IsNullOrEmpty(name)
-            ? $"Quien juegue contigo verá tu partida en «{StartText.Two}» de su app."
-            : $"Quien juegue contigo verá «{StartText.JoinOf(name)}» en «{StartText.Two}».";
-        public const string NotSeen = "¿No le sale tu partida?";
-        public const string InviteAddress = "Que pulse «Unirse por dirección» en su app y escriba:";
-        /// <summary>On iOS the game isn't announced on the network (NetLink.LanBlind): the address is the only way in (Lore, 7/11).</summary>
-        public const string InviteBlind = "Quien juegue contigo tiene que escribir en «Unirse por dirección» de su app:";
-        /// <summary>Each of the host's addresses, by what it is (net.ts inviteLinks of the 0.10.1).</summary>
-        public const string Lan = "En tu misma red";
-        /// <summary>«Con Tailscale» (Lore, 01/11: «Por internet» is the router's alone now).</summary>
-        public const string Tailscale = "Con Tailscale";
-        /// <summary>The router's port opened (Red's RouterPort; Arturo, 01/11): the host's address on the internet with the room's key (Lore).</summary>
-        public const string Internet = "Por internet, con la clave";
-        /// <summary>
-        /// The room's key without the internet's address (Red, 0.12.17): asked of whoever comes from the internet, and from
-        /// the house, by address, while the router's port is open: «Unirse a…» brings it from the beacon (Red, 0.14.14;
-        /// Lore, 27/11).
-        /// </summary>
-        public static string KeyLine(string key) => $"Clave de la partida: {key}. Se pide al entrar por internet, y también desde tu red, por dirección, si el puerto del router está abierto.";
-        public const string Copy = "Copiar";
-        public const string Copied = "Copiada";
+            ? $"Quien juegue contigo en tu misma red verá tu partida en «{StartText.Two}» de su app."
+            : $"Quien juegue contigo en tu misma red verá «{StartText.JoinOf(name)}» en «{StartText.Two}».";
         public const string Mission = "Misión";
         public const string Map = "Mapa";
         public const string Hour = "Hora";
@@ -65,39 +41,17 @@ namespace Bastion.UI.Start
         /// <summary>Back on the start screen because the same seat was opened from another window or app of this computer (Lore, 23/10).</summary>
         public const string Replaced = "Has abierto la partida en otra ventana, y esta se ha desconectado.";
 
-        public static string OtherAddresses(int n) => $"Otras direcciones ({n})";
-
         /// <summary>
         /// How the partner joins, for the game's menu (Esc) in the base and in the mission: hosting while they aren't in
-        /// (Gameplay, 14/11), as DrawInvite in the room's menu: the first of the host's addresses and any by Tailscale, the
-        /// internet's with the key once the router's port is open, else why not, and the key's line. Null otherwise.
+        /// (Gameplay, 14/11), as DrawInvite in the room's menu: the line of where they will see this game (0.14.17, «Todo en
+        /// local»: no addresses, router nor key). Null otherwise.
         /// </summary>
         public static Bastion.UI.Hud.InviteView InviteOf(Bastion.Client.Net.NetLink link)
         {
             if (link == null || !link.Hosting || link.PartnerConnected) return null;
-            var addresses = link.Addresses;
-            var router = link.Router;
-            var internet = router == RouterState.Open ? link.Invite ?? link.Internet : null;
-            if (addresses.Count == 0 && internet == null) return null;
             var name = link.LastRoom?.Players.FirstOrDefault(p => p.Slot == link.Slot)?.Name ?? link.LastName;
-            var v = new Bastion.UI.Hud.InviteView { Line = Bastion.Client.Net.NetLink.LanBlind ? InviteBlind : Invite(name), Copy = Copy, Copied = Copied };
-            for (var i = 0; i < addresses.Count; i++)
-                if (i == 0 || addresses[i].Kind == "tailscale") v.Addresses.Add((addresses[i].Kind == "tailscale" ? Tailscale : Lan, addresses[i].Address));
-            if (internet != null) v.Addresses.Add((Internet, internet));
-            else if (router != null && router != RouterState.Open) v.Router = RouterLine(router.Value);
-            if (link.Key is string key) v.Key = KeyLine(key);
-            return v;
+            return new Bastion.UI.Hud.InviteView { Line = InviteSeen(name) };
         }
-
-        /// <summary>The router's port while it opens, or why it won't (Lore's words, 01/11).</summary>
-        public static string RouterLine(RouterState state) => state switch
-        {
-            RouterState.Trying => "Abriendo el puerto del router…",
-            RouterState.NoRouter => "El router no deja abrir el puerto desde la app. Para jugar por internet, usad Tailscale los dos.",
-            RouterState.Shared => "Tu compañía de internet comparte tu dirección con otros clientes, y desde fuera no se llega a tu router. Para jugar por internet, usad Tailscale los dos.",
-            RouterState.Refused => "El router no ha abierto el puerto. Para jugar por internet, usad Tailscale los dos.",
-            _ => null,
-        };
 
         // The main page and a new campaign's question (lobby.ts renderMain, renderConfirm).
         public const string Continue = StartText.Continue;

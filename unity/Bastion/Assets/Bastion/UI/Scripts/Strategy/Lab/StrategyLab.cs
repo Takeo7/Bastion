@@ -393,15 +393,8 @@ namespace Bastion.UI.Strategy
             };
         }
 
-        /// <summary>«menu-invitacion»: the menu of a host whose partner isn't in, the router's port open (as RoomText.InviteOf gives it).</summary>
-        static InviteView Invite() => new InviteView
-        {
-            Line = Bastion.UI.Start.RoomText.Invite("Arturo"),
-            Addresses = { (Bastion.UI.Start.RoomText.Lan, "192.168.1.20:41391"), (Bastion.UI.Start.RoomText.Internet, "83.45.12.7:41391 · KXRT5") },
-            Key = Bastion.UI.Start.RoomText.KeyLine("KXRT5"),
-            Copy = Bastion.UI.Start.RoomText.Copy,
-            Copied = Bastion.UI.Start.RoomText.Copied,
-        };
+        /// <summary>«menu-invitacion»: the menu of a host whose partner isn't in (as RoomText.InviteOf gives it).</summary>
+        static InviteView Invite() => new InviteView { Line = Bastion.UI.Start.RoomText.InviteSeen("Arturo") };
 
         /// <summary>The strip as the sample's (renderTop), its tooltips from Lore; `proposal`: «theirs», «mine» or null.</summary>
         static TopView Top(string proposal)

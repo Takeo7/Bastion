@@ -4,7 +4,7 @@ namespace Bastion.UI.Start
 {
     /// <summary>
     /// The start screen's words (Arturo's notes of 14/11, menu-inicial; 0.12.24): the main menu's keys, «Partida
-    /// multijugador»'s two cards, and what is asked (the name, an address and its key); no help under them (Lore reviews
+    /// multijugador»'s entries, and what is asked (the name); no help under them (Lore reviews
     /// them, docs/UNITY-UI.md §6). Red's NetLink gives its own texts for what fails (Failed).
     /// </summary>
     public static class StartText
@@ -24,30 +24,22 @@ namespace Bastion.UI.Start
         public const string Quit = "Salir";
         public const string Back = "Volver";
 
-        // «Multijugador» (p2): to host; to join the game heard on the network, or by address when there is none
-        // (Arturo's choice, 14/11).
+        // «Multijugador» (p2): to host; to join the game heard on the network (0.14.17, Arturo: «Todo en local», no addresses).
         public const string Host = "Alojar";
-        /// <summary>In the infinitive as «Unirse por dirección» and «Alojar» (Lore, 23/11; Producto's review: two forms of the verb side by side).</summary>
+        /// <summary>In the infinitive as «Alojar» (Lore, 23/11; Producto's review: two forms of the verb side by side).</summary>
         public static string JoinOf(string name) => $"Unirse a {name}";
-        public const string ByAddress = "Unirse por dirección";
 
-        // What is asked: the name (before a new game; before anything else while there is none), an address and its key.
+        // What is asked: the name (before a new game; before anything else while there is none).
         // Under the name, the verb of what was pressed (Lore, 15/11: «Seguir» is staying, in «¿Salir de Bastión?»).
         public const string NameLabel = "TU NOMBRE";
         public const string NameMissing = "Escribe tu nombre.";
         public const string Start = "Empezar";
         public const string ContinueGo = "Continuar";
         public const string HostGo = "Alojar";
-        public const string AddressLabel = "DIRECCIÓN";
-        public const string JoinPlaceholder = "192.168.1.20:41391";
-        /// <summary>The key is always on the host's screen: needed only where the game asks it (Lore, 15/11).</summary>
-        public const string KeyLabel = "CLAVE, SI LA PIDE";
-        public const string KeyPlaceholder = "KXRT5";
         public const string Join = "Unirse";
 
         // While it goes.
         public const string Opening = "Abriendo la partida…";
-        public const string Looking = "Buscando la partida…";
         public static string Entering(string name) => $"Entrando en la partida de {name}…";
         public static string Version(string v) => $"versión {v}";
 

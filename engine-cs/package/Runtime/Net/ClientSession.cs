@@ -103,8 +103,6 @@ namespace Bastion.Net
         /// <summary>The seat given on the last welcome (0 or 1), or -1 before.</summary>
         public int Slot { get; private set; } = -1;
 
-        /// <summary>The room's key, to join from the internet (Room.Key), sent with each hello; null on the local network or Tailscale.</summary>
-        public string? Key { get; set; }
 
         /// <summary>
         /// `connect`: opens a connection to the host (TCP in the game). `version`: the app's, which the host checks: a
@@ -245,7 +243,7 @@ namespace Bastion.Net
         }
 
         /// <summary>The socket's own error under `failed`, if it is one (a task's or a wrapper's inner exception), or `failed`.</summary>
-        private static Exception? SocketErrorOf(Exception? failed)
+        internal static Exception? SocketErrorOf(Exception? failed)
         {
             for (var e = failed; e != null; e = e.InnerException)
                 if (e is System.Net.Sockets.SocketException) return e;
@@ -324,7 +322,6 @@ namespace Bastion.Net
             var hello = new JObject { ["t"] = "hello", ["name"] = name, ["version"] = version };
             var token = tokens.Load();
             if (token != null) hello["token"] = token;
-            if (!string.IsNullOrEmpty(Key)) hello["key"] = Key;
             socket?.Send(hello.ToString(Newtonsoft.Json.Formatting.None));
         }
 

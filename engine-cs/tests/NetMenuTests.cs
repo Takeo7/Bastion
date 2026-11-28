@@ -10,8 +10,7 @@ namespace Bastion.Engine.Tests
 {
     /// <summary>
     /// What the start screen's menu (0.12.24) asks of the save before a room is open: whether there is a campaign to go on
-    /// with (SaveStore.Peek, «Continuar partida»), a new game over it (SaveStore.StartAfresh, «Nueva partida»), and the key
-    /// typed apart («Unirse por dirección», GameAddress.IsKey).
+    /// with (SaveStore.Peek, «Continuar partida») and a new game over it (SaveStore.StartAfresh, «Nueva partida»).
     /// </summary>
     public class NetMenuTests : IDisposable
     {
@@ -219,21 +218,6 @@ namespace Bastion.Engine.Tests
             var room = Host(store);
             Join(room, "Ana");
             Assert.DoesNotContain(Files(), (f) => f.Contains(SaveStore.NewCampaignLabel));
-        }
-
-        [Theory]
-        [InlineData("KXRT5", true)]
-        [InlineData(" kxr-t5 ", true)]
-        [InlineData("KX RT 5", true)]
-        [InlineData("KXRT", true)]
-        [InlineData("KX", false)]
-        [InlineData("KXRT5XY", false)]
-        [InlineData("KX·RT5", false)]
-        [InlineData("", false)]
-        [InlineData(null, false)]
-        public void AKeyTypedApartIsAKeysLength(string? text, bool key)
-        {
-            Assert.Equal(key, GameAddress.IsKey(text));
         }
     }
 }

@@ -21,15 +21,13 @@ namespace Bastion.Engine.Tests
         }
 
         [Theory]
-        [InlineData("83.45.12.7:41391 · KXRT5", "83.45.12.7", 41391, "KXRT5")]
-        [InlineData(" 83.45.12.7:41391   kxrt5 ", "83.45.12.7", 41391, "KXRT5")]
-        [InlineData("83.45.12.7:41392 · KXR-T5", "83.45.12.7", 41392, "KXRT5")]
-        [InlineData("83.45.12.7 KXRT", "83.45.12.7", RoomHost.FirstPort, "KXRT")]
-        [InlineData("192.168.1.20:41391", "192.168.1.20", 41391, null)]
-        public void AnAddressFromTheInternetBringsItsKey(string text, string host, int port, string? key)
+        [InlineData("83.45.12.7:41391 · KXRT5", "83.45.12.7", 41391)]
+        [InlineData("192.168.1.20:41392 · KXR-T5", "192.168.1.20", 41392)]
+        public void AKeyKeptByTheOldOnesIsLeftOut(string text, string host, int port)
         {
-            Assert.True(GameAddress.TryParse(text, out var h, out var p, out var k));
-            Assert.Equal((host, port, key), (h, p, k));
+            // The 0.14.16 kept the key after the address in conexion.json (Last): going back in, the address alone.
+            Assert.True(GameAddress.TryParse(text, out var h, out var p));
+            Assert.Equal((host, port), (h, p));
         }
 
         [Theory]
@@ -38,7 +36,6 @@ namespace Bastion.Engine.Tests
         [InlineData("192.168.1.20:99999")]
         [InlineData("dos palabras")]
         [InlineData("mac de arturo")]
-        [InlineData("83.45.12.7:41391 · KX")]
         public void ANonAddressIsNot(string text)
         {
             Assert.False(GameAddress.TryParse(text, out _, out _));
@@ -67,29 +64,6 @@ namespace Bastion.Engine.Tests
                 // An unreadable file is a fresh start.
                 File.WriteAllText(path, "{ a medias");
                 Assert.Null(NetSettings.Load(path).Name);
-            }
-            finally
-            {
-                if (Directory.Exists(dir)) Directory.Delete(dir, true);
-            }
-        }
-
-        [Fact]
-        public void TheRoutersPortIsOnUntilThePlayerTurnsItOff()
-        {
-            // Gameplay's review, 10/11, #10: a switch in Ajustes; a file of before, without it, keeps it on.
-            var dir = Path.Combine(Path.GetTempPath(), "bastion-router-" + Guid.NewGuid().ToString("N"));
-            var path = Path.Combine(dir, "conexion.json");
-            try
-            {
-                Assert.True(NetSettings.Load(path).Router);
-                Directory.CreateDirectory(dir);
-                File.WriteAllText(path, "{\"name\":\"Ana\",\"tokens\":{}}");
-                var settings = NetSettings.Load(path);
-                Assert.True(settings.Router);
-                settings.Router = false;
-                settings.Save();
-                Assert.False(NetSettings.Load(path).Router);
             }
             finally
             {

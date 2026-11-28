@@ -82,6 +82,8 @@ namespace Bastion.Net
             public bool Said;
             /// <summary>The kinds of message turned away from it that red.log has told (Refused): each once.</summary>
             public HashSet<string>? Refused;
+            /// <summary>It only asked whether there is a game (`who`, LanSweep): its leaving goes to red.log in a word.</summary>
+            public bool Swept;
 
             public Link(IConnection socket)
             {
@@ -167,57 +169,20 @@ namespace Bastion.Net
         /// <summary>The seats' tokens already given that note.</summary>
         private readonly HashSet<string> toldRestored = new HashSet<string>();
 
-        /// <summary>The game's port is open on the router (RouterPort, Exposed): the key from anywhere but this machine.</summary>
-        private bool exposed;
-
         private readonly object summaryGate = new object();
         private IReadOnlyList<string> summaryPlayers = new string[0];
         private string summaryPhase = RoomPhases.Lobby;
-        /// <summary>The addresses from the internet that gave a wrong key: how many since when, and till when they're shut out.</summary>
-        private readonly Dictionary<string, (int Wrong, long Since, long Until)> keyTries = new Dictionary<string, (int, long, long)>();
-
-        /// <summary>The symbols of a key: without 0, O, 1, I, L and U, which are read one for another.</summary>
-        public const string KeyAlphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
-
-        /// <summary>A key's length: 30⁵, some 24 million, against KeyTries wrong ones an address.</summary>
-        public const int KeyLength = 5;
-
-        /// <summary>Wrong keys from one address within KeyTriesMs before it is shut out for KeyShutMs.</summary>
-        public const int KeyTries = 10;
-        public const long KeyTriesMs = 10 * 60_000;
-        public const long KeyShutMs = 30 * 60_000;
-
-        /// <summary>
-        /// What a partner gives to join from the internet, through the port the router opened (RouterPort): the repository
-        /// and so the protocol are public, and anyone may knock (Arturo, 1/11). A new one each time the game is hosted; a
-        /// seat's token, given after an earlier key, goes in without it. Not on the local network or Tailscale.
-        /// </summary>
-        public string Key { get; }
-
-        private static string NewKey()
-        {
-            var bytes = new byte[KeyLength];
-            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(bytes);
-            // 256 isn't a multiple of 30: the first 16 symbols come a little more often (9 in 256 against 8), which leaves it hard enough.
-            return new string(bytes.Select((b) => KeyAlphabet[b % KeyAlphabet.Length]).ToArray());
-        }
-
-        /// <summary>A key as typed: any case, without spaces or dashes.</summary>
-        public static string NormalKey(string? key)
-        {
-            return Regex.Replace((key ?? "").ToUpperInvariant(), @"[\s-]", "");
-        }
+        /// <summary>When red.log last said a connection from outside the house was turned away (FromHome): once a minute at most.</summary>
+        private long? outsideNoted;
 
         /// <summary>
         /// The room, from its save if there is one. `version`: this build's, which every player's must match. `hosts`:
         /// where the partner can connect, for the welcome. `say`: the host's console (room.ts console.log); red.log is the
-        /// store's Log. `campaignRules`: the campaign's; without them, skirmishes only. `key`: the one to join from the
-        /// internet; by default, a new one each time (Key).
+        /// store's Log. `campaignRules`: the campaign's; without them, skirmishes only.
         /// </summary>
-        public Room(SaveStore store, IRules rules, string version, IReadOnlyList<HostAddress>? hosts = null, IClock? clock = null, Rng? rng = null, Action<string>? say = null, ICampaignRules? campaignRules = null, string? key = null, Action<string>? stageNoted = null)
+        public Room(SaveStore store, IRules rules, string version, IReadOnlyList<HostAddress>? hosts = null, IClock? clock = null, Rng? rng = null, Action<string>? say = null, ICampaignRules? campaignRules = null, Action<string>? stageNoted = null)
         {
             this.stageNoted = stageNoted;
-            Key = key ?? NewKey();
             this.store = store;
             this.rules = rules;
             this.campaignRules = campaignRules;
@@ -401,25 +366,30 @@ namespace Bastion.Net
 
         // ---------------------------------------------------------- connections
 
-        /// <summary>
-        /// Whether the game's port is open on the router (RouterPort; from any thread): while it is, whoever isn't on this
-        /// machine brings the key or a seat's token (Gameplay's review, 10/11, #9).
-        /// </summary>
-        public void Exposed(bool open) => Post(() => exposed = open);
-
         /// <summary>A line for red.log from the host's port (from any thread): a connection that failed as it came.</summary>
         public void Note(string line) => Post(() => store.Log(line));
 
         /// <summary>
-        /// A player's app connected (from any thread): before it says anything. Its hello within HelloMs, or it is closed;
-        /// past MaxSeatless connections without a seat, it is closed as it comes (Gameplay's review, 10/11, #8: anyone may
-        /// knock on the router's port, and once nothing sent them away).
+        /// A player's app connected (from any thread): before it says anything. From outside the house (Arturo, 28/11:
+        /// «Todo en local»; HostAddresses.FromHome), closed as it comes: a port a router keeps open lets no one in. Its
+        /// hello within HelloMs, or it is closed; past MaxSeatless connections without a seat, it is closed as it comes
+        /// (Gameplay's review, 10/11, #8).
         /// </summary>
         public void Connect(IConnection socket)
         {
             var link = new Link(socket);
             Post(() =>
             {
+                if (!HostAddresses.FromHome(socket.Peer))
+                {
+                    if (outsideNoted == null || clock.Now - outsideNoted >= 60_000)
+                    {
+                        outsideNoted = clock.Now;
+                        store.Log($"rechaza {socket.Peer}: no es de la red de casa");
+                    }
+                    socket.Close("fuera de casa");
+                    return;
+                }
                 if (links.Count((l) => l.Seat == null) >= MaxSeatless)
                 {
                     // Someone knocking again and again: said once a minute, or red.log would fill with it.
@@ -466,6 +436,15 @@ namespace Bastion.Net
                 Refused(link, msg);
                 return;
             }
+            if (msg is WhoMessage)
+            {
+                // The start screen of another app looking for games (LanSweep): what the beacon says, and goodbye.
+                var (players, now) = Summary();
+                Send(link.Socket, new HereMessage { Name = players.Count > 0 ? players[0] : "", Players = players.ToList(), Phase = now, Version = version });
+                link.Swept = true;
+                link.Socket.Close("buscaba partidas");
+                return;
+            }
             if (msg is ReportMessage report)
             {
                 // Only from a player in their seat: one without could write anything into red.log, and make it turn over.
@@ -507,7 +486,7 @@ namespace Bastion.Net
         {
             // One turned away as it came was never in: nothing to say.
             if (!links.Remove(link)) return;
-            store.Log($"desconecta {link.Socket.Peer} ({why})");
+            store.Log(link.Swept ? $"desconecta {link.Socket.Peer} (buscaba partidas)" : $"desconecta {link.Socket.Peer} ({why})");
             var seat = link.Seat;
             if (seat == null || seat.Socket != link.Socket) return;
             seat.Socket = null;
@@ -763,50 +742,6 @@ namespace Bastion.Net
             store.Log($"[sala] {link.Seat.Name}: mensaje no válido ({kind})");
         }
 
-        /// <summary>Why a hello is asked for the room's key (KeyGiven): what the refusal without one says.</summary>
-        private enum KeyFor
-        {
-            /// <summary>From the internet.</summary>
-            Internet,
-
-            /// <summary>From outside this machine with the router's port open (it may be the internet, looking like the house).</summary>
-            Exposed,
-        }
-
-        /// <summary>
-        /// Whether a hello brings the room's key, asked `why`. If not, it is told so and closed, and its address counts one
-        /// more wrong one: KeyTries within KeyTriesMs shut it out for KeyShutMs, the right key and all.
-        /// </summary>
-        private bool KeyGiven(IConnection socket, string? key, KeyFor why)
-        {
-            var at = socket.Peer.LastIndexOf(':');
-            var address = at > 0 ? socket.Peer.Substring(0, at) : socket.Peer;
-            var now = clock.Now;
-            if (keyTries.Count > 1000)
-                foreach (var old in keyTries.Where((k) => now - k.Value.Since > KeyTriesMs && now > k.Value.Until).Select((k) => k.Key).ToList()) keyTries.Remove(old);
-            keyTries.TryGetValue(address, out var tries);
-            string? refusal = null;
-            if (now < tries.Until) refusal = $"Demasiadas claves equivocadas desde tu conexión. Espera {(KeyShutMs == 30 * 60_000 ? "media hora" : $"{KeyShutMs / 60_000} minutos")} y vuelve a probar.";
-            else if (NormalKey(key) != Key)
-            {
-                tries = now - tries.Since > KeyTriesMs ? (1, now, 0L) : (tries.Wrong + 1, tries.Since, 0L);
-                if (tries.Wrong >= KeyTries)
-                {
-                    tries.Until = now + KeyShutMs;
-                    store.Log($"{address}: {KeyTries} claves equivocadas, fuera durante {KeyShutMs / 60_000} min");
-                }
-                keyTries[address] = tries;
-                // Lore's (1/11): a wrong one is most likely an old one, from an earlier time it was hosted.
-                refusal = !string.IsNullOrWhiteSpace(key) ? "Esa clave no es la de esta partida: cambia cada vez que se aloja. Pide la de ahora a quien la aloja."
-                    : why == KeyFor.Exposed ? "Esta partida está abierta a internet, así que hace falta su clave. Quien la aloja la ve en su pantalla o en su «Menú», junto a la dirección. Escribe las dos en «Unirse por dirección»."
-                    : "Por internet hace falta la clave de la partida. Quien la aloja la ve en su pantalla o en su «Menú», junto a la dirección. Escribe las dos en «Unirse por dirección».";
-            }
-            if (refusal == null) return true;
-            Send(socket, new ErrorMessage { Message = refusal });
-            socket.Close("sin clave");
-            return false;
-        }
-
         private Seat? Join(IConnection socket, HelloMessage hello)
         {
             var name = hello.Name;
@@ -818,19 +753,10 @@ namespace Bastion.Net
                 socket.Close("otra versión");
                 return null;
             }
-            // The key or a seat's token from the internet, and from anywhere but this machine while the router's port is open
-            // (Gameplay's review, 10/11, #9: a router that rewrites where it comes from, a double NAT or a tunnel brought the
-            // internet in looking like the house); shut out after too many wrong keys. Asked once (Keyed).
-            var bySeat = seats.FirstOrDefault((s) => s != null && token != null && s.Token == token);
-            var here = HostAddresses.FromThisMachine(socket.Peer);
-            bool? keyed = null;
-            bool Keyed(KeyFor why) => keyed ??= KeyGiven(socket, hello.Key, why);
-            var internet = HostAddresses.FromTheInternet(socket.Peer);
-            if (bySeat == null && !here && (exposed || internet) && !Keyed(internet ? KeyFor.Internet : KeyFor.Exposed)) return null;
             // By the seat's token; from an app without it (another computer, a reinstall), by the player's name, so each
             // finds their own seat and soldiers. Only a seat nobody plays from: one in use with that name is someone else's
-            // (below). No key for it from the house with the router's port closed (Gameplay, 10/11: the token is kept by the
-            // host's address, which changes at home, and the partner would be asked a key there); with it open, asked above.
+            // (below). Everyone here is in the house (Connect).
+            var bySeat = seats.FirstOrDefault((s) => s != null && token != null && s.Token == token);
             var seat = bySeat ?? seats.FirstOrDefault((s) => s != null && s.Socket == null && SameName(s.Name, name));
             // Two commanders with one name can't be told apart (Arturo, 18/10 #51): the other seat's name is theirs.
             // Asked before any seat is made, so a refusal leaves none behind.
@@ -850,10 +776,8 @@ namespace Bastion.Net
                 }
                 else
                 {
-                    // Both seats taken: allow taking over a seat whose player is offline. Not from the internet (the port the
-                    // router opened: RouterPort), where anyone may knock: there an offline seat is only its own player's, by
-                    // its token or its name (above).
-                    seat = HostAddresses.FromTheInternet(socket.Peer) ? null : seats.FirstOrDefault((s) => s != null && s.Socket == null);
+                    // Both seats taken: allow taking over a seat whose player is offline.
+                    seat = seats.FirstOrDefault((s) => s != null && s.Socket == null);
                     if (seat == null)
                     {
                         Send(socket, new ErrorMessage { Message = "La partida ya tiene dos jugadores." });

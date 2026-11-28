@@ -194,6 +194,22 @@
     color: #c4c9c0;
 }
 
+/* Under «Multijugador»'s entries while no game of this version is heard (0.14.17): searching, and why it may not come. */
+.start__lan {
+    max-width: 440px;
+    margin: 18px 0 0 0;
+    font-size: 16px;
+    white-space: normal;
+    color: #c4c9c0;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* Why (Red's SearchNotice): the amber of the room's (Room.uss .room__invite-why). */
+.start__lan.start__lan--why {
+    margin-top: 6px;
+    color: rgb(242, 199, 115);
+}
+
 /* «Volver» of «Partida multijugador»: where the keys were, at the foot. */
 .start__back {
     position: absolute;
@@ -278,7 +294,7 @@
     border-top-color: rgba(196, 198, 194, 0.55);
 }
 
-/* What is asked (the name; a game by its address and key): a dark plate where the keys were, or in the middle. */
+/* What is asked (the name): a dark plate where the keys were, or in the middle. */
 .start__form {
     width: 380px;
     padding: 14px 16px 4px;

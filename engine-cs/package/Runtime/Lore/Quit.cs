@@ -65,12 +65,33 @@ namespace Bastion.Engine
             public static string NoLocalNetworkMac(string version) => $"Este Mac no deja a Bastion usar la red local: en Ajustes del Sistema › Privacidad y seguridad › Red local, activa «Bastion {version}». Si salen otras versiones de Bastion, bórralas.";
             /// <summary>The same on iOS: `device` is «iPhone» or «iPad».</summary>
             public static string NoLocalNetworkIos(string device) => $"Este {device} no deja a Bastion usar la red local: en Ajustes › Privacidad y seguridad › Red local, activa Bastion.";
-            /// <summary>No route anywhere else (Windows): no network that leads there.</summary>
-            public static string NoRoute(string where) => $"No hay camino hasta {where} desde aquí. Mirad que los dos estéis en la misma wifi; desde otra red, usad la dirección «Por internet, con la clave» o la de «Con Tailscale».";
-            /// <summary>Refused: nobody listens on that port, the game not open or another port.</summary>
-            public static string Refused(string where) => $"En {where} no hay ninguna partida abierta. Que quien aloja pulse «Alojar», y copiad la dirección entera de su sala.";
-            /// <summary>No answer in the time (NetLink.ConnectTimeoutMs): a firewall or a VPN between, or not that address.</summary>
-            public static string NoAnswer(string where) => $"No responde nadie en {where}. Mirad que la dirección sea la de su sala, que quien aloja haya permitido a Bastion en su cortafuegos y que ninguno de los dos tenga una VPN puesta. Desde otra red, usad la dirección «Por internet, con la clave» o la de «Con Tailscale».";
+
+            // ---- 0.14.17, «todo en local» (Arturo, 28/11; producto/CONTRATO-0.14.17-local.md §3): the card on the same
+            // network, no addresses, no key, no router, no Tailscale. `name` is the host's, as its card says it; null going back
+            // in by the address kept (NetLink).
+
+            /// <summary>The start screen while nothing is heard yet (the beacon, or the sweep of the network: cuadro 199).</summary>
+            public const string Searching = "Buscando partidas en tu red…";
+            /// <summary>Nothing heard after a few seconds (causes 4, 6 and 7, which the app can't tell apart).</summary>
+            public const string NoneHeard = "¿No sale la partida? Los dos tenéis que estar en la misma red de casa (no en la wifi de invitados), con la misma versión y sin VPN.";
+            /// <summary>No address of a home network at all: `device`, «ordenador», «iPhone» or «iPad».</summary>
+            public static string NoNetwork(string device) => $"Este {device} no está conectado a ninguna red. Conéctalo a la de casa para jugar a dos.";
+            /// <summary>Cause 1: the way to the home network goes through a VPN or Tailscale, joining or hosting.</summary>
+            public const string Vpn = "Tienes una VPN o Tailscale encendida, y por ella no se llega a la red de casa. Apágala para jugar a dos.";
+            /// <summary>Cause 3: a game heard of another version, on its card instead of hiding it: «0.14.15», «0.14.16».</summary>
+            public static string OtherVersion(string? name, string theirs, string mine) => string.IsNullOrEmpty(name)
+                ? $"Hay una partida abierta de la {theirs}, y tú tienes la {mine}. Poned los dos la misma versión."
+                : $"{name} tiene abierta una partida de la {theirs}, y tú tienes la {mine}. Poned los dos la misma versión.";
+            /// <summary>The card pressed, no route to it from here, and no VPN found (that is Vpn).</summary>
+            public static string NoRouteTo(string? name) => $"Desde aquí no se llega a {GameOf(name)}. Mirad que los dos estéis en la misma red de casa y sin VPN.";
+            /// <summary>The card pressed, nobody listening any more: the game closed since it was heard.</summary>
+            public static string GameClosed(string? name) => $"{Capital(GameOf(name))} ya no está abierta: que vuelva a pulsar «Alojar».";
+            /// <summary>Cause 5: heard, but no answer in NetLink.ConnectTimeoutMs and no VPN here: the host's firewall or VPN.</summary>
+            public static string NoAnswerFrom(string? name) => $"{Capital(GameOf(name))} sale aquí, pero no deja entrar. En el ordenador {(string.IsNullOrEmpty(name) ? "que la aloja" : $"de {name}")}, mirad que no haya una VPN encendida y que el cortafuegos deje entrar a Bastion (en el Mac: Ajustes del Sistema › Red › Cortafuegos › Opciones).";
+            /// <summary>Cause 5 seen by the host: the Mac's firewall shuts it (Red reads it with socketfilterfw, NetLink.HostNotice).</summary>
+            public static string FirewallMac(string version) => $"El cortafuegos de este Mac no deja entrar a nadie en la partida: en Ajustes del Sistema › Red › Cortafuegos › Opciones, permite las conexiones entrantes de «Bastion {version}».";
+
+            private static string GameOf(string? name) => string.IsNullOrEmpty(name) ? "la partida" : $"la partida de {name}";
         }
     }
 }

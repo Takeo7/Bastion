@@ -28,19 +28,18 @@ namespace Bastion.Net
         public string Version { get; set; } = "";
 
         /// <summary>
-        /// The room's key, as its announcement brought it (cuadro 186, Arturo 27/11): the right card joins with it, so a
-        /// game heard in the house goes in with the router's port open and nothing typed. Only what hears the broadcast
-        /// has it, never the internet. Null from a build that doesn't say it.
+        /// Found by LanSweep (asked at its address), not heard: kept until the next sweep, not GoneMs. For red.log: «oída»
+        /// or «hallada».
         /// </summary>
-        public string? Key { get; set; }
+        public bool Swept { get; set; }
     }
 
     /// <summary>
     /// Finding a game on the local network without typing addresses (server lan.ts). The host's app says every two
     /// seconds, by UDP broadcast, that there is a game here and on which port (Announce); the start screen listens and
-    /// lists what it hears (Listen). Tailscale carries no broadcasts: there the address is still typed. The same port and
-    /// message as the TypeScript app's, but for its `game` (the two can't play together: neither lists the other's) and
-    /// the version.
+    /// lists what it hears (Listen). Where no broadcast gets through (iOS, some networks), LanSweep asks each address
+    /// instead. The same port and message as the TypeScript app's, but for its `game` (the two can't play together:
+    /// neither lists the other's) and the version.
     /// </summary>
     public static class LanBeacon
     {
@@ -56,9 +55,10 @@ namespace Bastion.Net
         /// <summary>
         /// Announces the game on `port` every two seconds, of build `version`; `about` says who is in it and in which phase.
         /// Dispose stops it. `toPort`: where else to send it (the tests' own port); by default, every local network's
-        /// broadcast and this machine. `key`: the room's, for the house to join with (LanGame.Key).
+        /// broadcast and this machine. `sent`, after each round (on a network thread): null if it went out on some network
+        /// or there is none, else why every one refused it (on a Mac without «Red local», «no route to host»).
         /// </summary>
-        public static IDisposable Announce(int port, string computer, string version, Func<(IReadOnlyList<string> players, string phase)> about, int toPort = Port, string? key = null)
+        public static IDisposable Announce(int port, string computer, string version, Func<(IReadOnlyList<string> players, string phase)> about, int toPort = Port, Action<SocketException?>? sent = null)
         {
             var udp = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };
             var cancel = new CancellationTokenSource();
@@ -70,19 +70,24 @@ namespace Bastion.Net
                     while (!cancel.IsCancellationRequested)
                     {
                         var (players, phase) = about();
-                        var data = Beacon(port, computer, version, players, phase, key);
+                        var data = Beacon(port, computer, version, players, phase);
+                        bool went = false;
+                        SocketException? refused = null;
                         // This machine too: a second copy of the app on it hears the game (tests, two players on one computer).
                         foreach (var to in Broadcasts().Append(IPAddress.Loopback))
                         {
                             try
                             {
                                 await udp.SendAsync(data, data.Length, new IPEndPoint(to, toPort)).ConfigureAwait(false);
+                                if (!to.Equals(IPAddress.Loopback)) went = true;
                             }
-                            catch (SocketException)
+                            catch (SocketException e)
                             {
-                                /* the announcement is a help: it never stops the game */
+                                // The announcement is a help: it never stops the game. Said, for the room's screen.
+                                if (!to.Equals(IPAddress.Loopback)) refused ??= e;
                             }
                         }
+                        sent?.Invoke(went ? null : refused);
                         await Task.Delay(2000, cancel.Token).ConfigureAwait(false);
                     }
                 }
@@ -99,7 +104,7 @@ namespace Bastion.Net
         }
 
         /// <summary>One announcement, as Announce sends it and Read takes it.</summary>
-        public static byte[] Beacon(int port, string computer, string version, IReadOnlyList<string> players, string phase, string? key = null)
+        public static byte[] Beacon(int port, string computer, string version, IReadOnlyList<string> players, string phase)
         {
             var beacon = new JObject
             {
@@ -110,7 +115,6 @@ namespace Bastion.Net
                 ["phase"] = phase,
                 ["version"] = version,
             };
-            if (key != null) beacon["key"] = key;
             return Encoding.UTF8.GetBytes(beacon.ToString(Newtonsoft.Json.Formatting.None));
         }
 
@@ -137,8 +141,7 @@ namespace Bastion.Net
                     foreach (var key in games.Where((g) => (DateTime.UtcNow - g.Value.seen).TotalMilliseconds > GoneMs).Select((g) => g.Key).ToList()) games.Remove(key);
                     list = games.Values.Select((g) => g.game).OrderBy((g) => g.Name, StringComparer.Ordinal).ToList();
                 }
-                // The key too: hosted again on the same port, the card must have the new one (an old one is refused).
-                var now = string.Join("|", list.Select((g) => $"{g.Name}/{g.Address}/{string.Join(",", g.Players)}/{g.Phase}/{g.Version}/{g.Key}"));
+                var now = string.Join("|", list.Select((g) => $"{g.Name}/{g.Address}/{string.Join(",", g.Players)}/{g.Phase}/{g.Version}"));
                 if (now == last) return;
                 last = now;
                 changed(list);
@@ -234,9 +237,7 @@ namespace Bastion.Net
                 static string Text(JToken? v, int max) => v?.Type == JTokenType.String ? Cut((string)v!, max) : "";
                 var players = b["players"] is JArray list ? list.Take(2).Select((p) => Text(p, 32)).ToList() : new List<string>();
                 string name = Text(b["name"], 32);
-                // A key as one is typed (GameAddress.IsKey), or none: anything else in it is not one.
-                string? key = b["key"]?.Type == JTokenType.String && GameAddress.IsKey((string)b["key"]!) ? Room.NormalKey((string)b["key"]!) : null;
-                return new LanGame { Name = name.Length > 0 ? name : from.ToString(), Address = $"{from}:{port}", Players = players, Phase = Text(b["phase"], 16), Version = Text(b["version"], 16), Key = key };
+                return new LanGame { Name = name.Length > 0 ? name : from.ToString(), Address = $"{from}:{port}", Players = players, Phase = Text(b["phase"], 16), Version = Text(b["version"], 16) };
             }
             catch (Exception)
             {
@@ -266,7 +267,7 @@ namespace Bastion.Net
             return own;
         }
 
-        /// <summary>Broadcast addresses of this machine's networks (not loopback, nor point-to-point links such as Tailscale's).</summary>
+        /// <summary>Broadcast addresses of this machine's networks (not loopback, nor point-to-point links such as a VPN's).</summary>
         private static IEnumerable<IPAddress> Broadcasts()
         {
             var found = new HashSet<string>();

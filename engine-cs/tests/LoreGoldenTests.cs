@@ -506,9 +506,18 @@ namespace Bastion.Engine.Tests
             // Joining, the host not reached (cuadro 172): why, and what to touch.
             Assert.Equal("Este Mac no deja a Bastion usar la red local: en Ajustes del Sistema › Privacidad y seguridad › Red local, activa «Bastion 0.14.12». Si salen otras versiones de Bastion, bórralas.", Lore.JoinText.NoLocalNetworkMac("0.14.12"));
             Assert.Equal("Este iPad no deja a Bastion usar la red local: en Ajustes › Privacidad y seguridad › Red local, activa Bastion.", Lore.JoinText.NoLocalNetworkIos("iPad"));
-            Assert.Equal("No hay camino hasta 192.168.1.20:41391 desde aquí. Mirad que los dos estéis en la misma wifi; desde otra red, usad la dirección «Por internet, con la clave» o la de «Con Tailscale».", Lore.JoinText.NoRoute("192.168.1.20:41391"));
-            Assert.Equal("En 192.168.1.20:41391 no hay ninguna partida abierta. Que quien aloja pulse «Alojar», y copiad la dirección entera de su sala.", Lore.JoinText.Refused("192.168.1.20:41391"));
-            Assert.Equal("No responde nadie en 192.168.1.20:41391. Mirad que la dirección sea la de su sala, que quien aloja haya permitido a Bastion en su cortafuegos y que ninguno de los dos tenga una VPN puesta. Desde otra red, usad la dirección «Por internet, con la clave» o la de «Con Tailscale».", Lore.JoinText.NoAnswer("192.168.1.20:41391"));
+            // 0.14.17, «todo en local» (Arturo, 28/11): the card on the same network.
+            Assert.Equal("Buscando partidas en tu red…", Lore.JoinText.Searching);
+            Assert.Equal("¿No sale la partida? Los dos tenéis que estar en la misma red de casa (no en la wifi de invitados), con la misma versión y sin VPN.", Lore.JoinText.NoneHeard);
+            Assert.Equal("Este ordenador no está conectado a ninguna red. Conéctalo a la de casa para jugar a dos.", Lore.JoinText.NoNetwork("ordenador"));
+            Assert.Equal("Tienes una VPN o Tailscale encendida, y por ella no se llega a la red de casa. Apágala para jugar a dos.", Lore.JoinText.Vpn);
+            Assert.Equal("Ana tiene abierta una partida de la 0.14.15, y tú tienes la 0.14.16. Poned los dos la misma versión.", Lore.JoinText.OtherVersion("Ana", "0.14.15", "0.14.16"));
+            Assert.Equal("Hay una partida abierta de la 0.14.15, y tú tienes la 0.14.16. Poned los dos la misma versión.", Lore.JoinText.OtherVersion(null, "0.14.15", "0.14.16"));
+            Assert.Equal("Desde aquí no se llega a la partida de Ana. Mirad que los dos estéis en la misma red de casa y sin VPN.", Lore.JoinText.NoRouteTo("Ana"));
+            Assert.Equal("La partida de Ana ya no está abierta: que vuelva a pulsar «Alojar».", Lore.JoinText.GameClosed("Ana"));
+            Assert.Equal("La partida de Ana sale aquí, pero no deja entrar. En el ordenador de Ana, mirad que no haya una VPN encendida y que el cortafuegos deje entrar a Bastion (en el Mac: Ajustes del Sistema › Red › Cortafuegos › Opciones).", Lore.JoinText.NoAnswerFrom("Ana"));
+            Assert.Equal("La partida sale aquí, pero no deja entrar. En el ordenador que la aloja, mirad que no haya una VPN encendida y que el cortafuegos deje entrar a Bastion (en el Mac: Ajustes del Sistema › Red › Cortafuegos › Opciones).", Lore.JoinText.NoAnswerFrom(null));
+            Assert.Equal("El cortafuegos de este Mac no deja entrar a nadie en la partida: en Ajustes del Sistema › Red › Cortafuegos › Opciones, permite las conexiones entrantes de «Bastion 0.14.17».", Lore.JoinText.FirewallMac("0.14.17"));
             Assert.Equal("Cuando la vuelva a abrir, podrás entrar de nuevo.", Lore.HostClosed.Back);
             Assert.Equal("Volver a entrar", Lore.HostClosed.Retry);
             Assert.Equal("Aún no está abierta.", Lore.HostClosed.NotYet);

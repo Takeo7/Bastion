@@ -8,32 +8,19 @@ using Newtonsoft.Json;
 namespace Bastion.Net
 {
     /// <summary>
-    /// Where a player's app connects: an address as it is typed or pasted (desktop main.ts normalise). «192.168.1.20»,
-    /// «192.168.1.20:41392», «100.116.6.72» (Tailscale) or a name; with no port, the host's first one. From the internet,
-    /// with the room's key after it, as the host's menu gives it to copy: «83.45.12.7:41391 · KXRT5» (Room.Key).
+    /// Where a player's app connects, for the tests' drivers (BASTION_UNIRSE) and for going back in after a drop
+    /// (NetLink.LastAddress): nothing is typed since the 0.14.17 (Arturo, 28/11: «Todo en local»). «192.168.1.20»,
+    /// «192.168.1.20:41392» or a name; with no port, the host's first one. A key after it, as the 0.14.16's kept them
+    /// («83.45.12.7:41391 · KXRT5»), is left out.
     /// </summary>
     public static class GameAddress
     {
         public static bool TryParse(string? text, out string host, out int port)
         {
-            return TryParse(text, out host, out port, out _);
-        }
-
-        /// <summary>The address, and the key after it if there is one (Room.NormalKey'd; null without).</summary>
-        public static bool TryParse(string? text, out string host, out int port, out string? key)
-        {
             host = "";
             port = 0;
-            key = null;
-            var keyed = Regex.Match((text ?? "").Trim(), @"^(\S+?)\s*(?:[·•|,;]\s*|\s+)([A-Za-z0-9][A-Za-z0-9 -]{2,10})$");
-            if (keyed.Success)
-            {
-                text = keyed.Groups[1].Value;
-                key = Room.NormalKey(keyed.Groups[2].Value);
-                // Not a key's length («mac de arturo»): no address either.
-                if (key.Length < 4 || key.Length > 6) return false;
-            }
-            var bare = Regex.Replace(Regex.Replace((text ?? "").Trim(), @"^[a-z]+://", "", RegexOptions.IgnoreCase), "/.*$", "");
+            text = (text ?? "").Split('·')[0].Trim();
+            var bare = Regex.Replace(Regex.Replace(text, @"^[a-z]+://", "", RegexOptions.IgnoreCase), "/.*$", "");
             var m = Regex.Match(bare, @"^([\w.-]+)(?::(\d{1,5}))?$");
             if (!m.Success) return false;
             port = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : RoomHost.FirstPort;
@@ -41,33 +28,18 @@ namespace Bastion.Net
             host = m.Groups[1].Value;
             return true;
         }
-
-        /// <summary>
-        /// A key as typed in its own field («Unirse por dirección», 0.12.24): any case, with spaces or dashes; the length
-        /// one pasted after the address may have (TryParse).
-        /// </summary>
-        public static bool IsKey(string? text)
-        {
-            return Regex.IsMatch(Room.NormalKey(text), "^[A-Z0-9]{4,6}$");
-        }
     }
 
     /// <summary>
     /// What a player's app keeps between games, next to the save (conexion.json): the name last played with, the address
-    /// last joined, the seat's token at each host (the TypeScript app kept it in the page's storage, one per host), and
-    /// whether hosting opens the game's port on the router.
+    /// last joined, and the seat's token at each host (the TypeScript app kept it in the page's storage, one per host). The
+    /// 0.14.16's `router` is left in older files, unread.
     /// </summary>
     public sealed class NetSettings
     {
         public string? Name { get; set; }
         public string? Last { get; set; }
         public Dictionary<string, string> Tokens { get; set; } = new Dictionary<string, string>();
-
-        /// <summary>
-        /// Hosting asks the router for the game's port, to be joined from the internet (RouterPort): on unless the player
-        /// turns it off (Gameplay's review, 10/11, #10: it opened when playing alone too). Missing in older files: on.
-        /// </summary>
-        public bool Router { get; set; } = true;
 
         [JsonIgnore]
         public string Path { get; private set; } = "";

@@ -32,7 +32,11 @@ namespace Bastion.Engine.Tests
             Message += (m) => Heard.Enqueue(m);
         }
 
-        public static (MemoryEnd a, MemoryEnd b) Pair(string a = "cliente", string b = "anfitrión")
+        /// <summary>
+        /// Two ends joined. `b` is what the room sees as the peer of the end it is given: an address of the house by default,
+        /// as the room takes no one else since the 0.14.17 (Room.Connect).
+        /// </summary>
+        public static (MemoryEnd a, MemoryEnd b) Pair(string a = "127.0.0.1:41391", string b = "127.0.0.1:50000")
         {
             var x = new MemoryEnd(a);
             var y = new MemoryEnd(b);

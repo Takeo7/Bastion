@@ -13,10 +13,9 @@ namespace Bastion.UI.Start
     /// <summary>
     /// The start screen (Arturo's notes of 14/11, menu-inicial; 0.12.24), over Arte's scene. The main menu: BASTIÓN at the
     /// top left and under it Continuar partida (with a game saved), Nueva partida, Partida multijugador, Ajustes and Salir
-    /// de Bastión, on a dark band fading into the scene. «Partida multijugador»: two cards, Alojar partida and, on the
-    /// right, «Unirse a la partida de Ana» when a game is heard on the network, else «Unirse por dirección», which asks
-    /// for the address and its key. The name is asked before a new game (and before anything while there is none); a new
-    /// game over a saved one is asked first.
+    /// de Bastión, on a dark band fading into the scene. «Partida multijugador»: Alojar and, while a game is heard on the
+    /// network, «Unirse a la partida de Ana»; nothing to type (0.14.17, Arturo: «Todo en local», no addresses). The name is
+    /// asked before a new game (and before anything while there is none); a new game over a saved one is asked first.
     ///
     /// Red's NetLink does the rest (Continue, NewGame, Host, Join): each says at once what is wrong, else Joined or
     /// Failed come later; meanwhile the keys rest and a line at the foot says what goes on, and what went wrong.
@@ -48,11 +47,11 @@ namespace Bastion.UI.Start
         /// <summary>The main band's dark: solid to these shares of the width at the top and the foot, then clear over Band more.</summary>
         const float SolidTop = 0.3f, SolidFoot = 0.2f, Band = 0.2f;
 
-        enum Page { Menu, Name, Two, Address }
+        enum Page { Menu, Name, Two }
 
         VisualElement root;
-        VisualElement fade, side, menu, cards, form, nameBox, addressBox, keyBox;
-        TextField nameField, addressField, keyField;
+        VisualElement fade, side, menu, cards, form, nameBox;
+        TextField nameField;
         Button continueKey, goKey, backKey;
         /// <summary>
         /// The main menu's five entries (cuadro 149, Arturo's picture): words with no plates, the chosen one on an amber brush
@@ -61,9 +60,14 @@ namespace Bastion.UI.Start
         StartLook.Entries menuEntries, twoEntries, formEntries;
         /// <summary>«Partida multijugador»'s column (cuadro 151: as the main menu's): Alojar, Unirse, Volver.</summary>
         VisualElement twoMenu;
-        Button joinEntry;
-        /// <summary>«Unirse a Ana», over «Unirse por dirección», while a game of this version is heard on the network.</summary>
+        /// <summary>«Unirse a Ana», while a game of this version is heard on the network.</summary>
         Button heardEntry;
+        /// <summary>
+        /// Under «Multijugador»'s entries while no game of this version is heard (0.14.17, «Todo en local»; Lore's words):
+        /// «Buscando partidas en tu red…», and under it why it may not come when the app knows it (Red's SearchNotice: no
+        /// network, «Red local», a VPN, only another version's, nothing after a sweep).
+        /// </summary>
+        Label lanLine, lanWhy;
         Label title;
         Label status, joinLabel;
         GameMenu settings;
@@ -85,7 +89,7 @@ namespace Bastion.UI.Start
         public static string HostLevel = Bastion.Engine.LevelIds.Medium;
         bool busy;
         NetLink link;
-        /// <summary>The game the right card joins: the first of this version heard on the network; null, none (by address).</summary>
+        /// <summary>The game «Unirse a…» joins: the first of this version heard on the network; null, none.</summary>
         LanGame heard;
         IReadOnlyList<LanGame> heardList = new LanGame[0];
 
@@ -104,6 +108,8 @@ namespace Bastion.UI.Start
         string KnownName => previewing && previewName != null ? previewName : link.LastName;
         SavedCampaign previewSaved;
         LanGame previewHeard;
+        /// <summary>A capture's SearchNotice (Preview): another version's, nothing found, a VPN; null, none.</summary>
+        string previewNotice;
 
         void OnEnable()
         {
@@ -128,8 +134,8 @@ namespace Bastion.UI.Start
             link.Joined += OnJoined;
             link.Failed += OnFailed;
             link.LanGamesChanged += Heard;
-            // On iOS nothing is heard on the network (NetLink.LanBlind): the right card is always «Unirse por dirección».
-            if (!NetLink.LanBlind) link.StartLooking();
+            // (On iOS too: no beacon is heard there, the sweep finds the games; Red, 0.14.17.)
+            link.StartLooking();
             Heard(link.LanGames);
             Go(Page.Menu);
             ShowSaved();
@@ -144,7 +150,7 @@ namespace Bastion.UI.Start
             {
                 var asked = previewAsked.Split('|');
                 previewAsked = null;
-                Preview(asked[1] == "1", asked[2], asked[0], asked.Length > 3 ? asked[3] : null);
+                Preview(asked[1] == "1", asked[2], asked[0], asked.Length > 3 ? asked[3] : null, asked.Length > 4 && asked[4] == "1", asked.Length > 5 && asked[5] != "" ? asked[5] : null);
             }
         }
 
@@ -159,22 +165,27 @@ namespace Bastion.UI.Start
 
         /// <summary>
         /// For the labs' captures (HudShots.Entry, BASTION_INICIO): `saved`, a game saved (8 outings, level 3); `heardOf`, a
-        /// game on the network hosted by that name; then the page: menu, nombre, nueva, multijugador, direccion or ajustes.
+        /// game on the network hosted by that name (`otherVersion`, of the 0.14.15, another version's); then the page: menu,
+        /// nombre, nueva, multijugador or ajustes.
         /// </summary>
-        public void Preview(bool saved, string heardOf, string open, string name = null)
+        public void Preview(bool saved, string heardOf, string open, string name = null, bool otherVersion = false, string notice = null)
         {
             // (A name played with before, or none: «nombre=Ana».)
             previewName = name ?? "";
             if (root == null)
             {
-                previewAsked = $"{open}|{(saved ? 1 : 0)}|{heardOf}|{name}";
+                previewAsked = $"{open}|{(saved ? 1 : 0)}|{heardOf}|{name}|{(otherVersion ? 1 : 0)}|{notice}";
                 return;
             }
             Debug.Log($"[inicio] vista previa: {open}, guardada {saved}, en la red {heardOf ?? "nadie"}");
             previewing = true;
             nameField.value = previewName;
             previewSaved = saved ? new SavedCampaign { Chapter = 1, Row = 3, Soldiers = 4, Supplies = 245, NodesPlayed = 7, GameLevel = Bastion.Engine.LevelIds.Medium } : null;
-            previewHeard = string.IsNullOrEmpty(heardOf) ? null : new LanGame { Name = heardOf, Address = "192.168.1.20:41391", Version = link.Version };
+            previewHeard = string.IsNullOrEmpty(heardOf) || otherVersion ? null : new LanGame { Name = heardOf, Address = "192.168.1.20:41391", Version = link.Version };
+            // (A game of another version: SearchNotice says it, as Red's does; «multijugador-tarde», nothing after a sweep.)
+            previewNotice = !string.IsNullOrEmpty(heardOf) && otherVersion ? Bastion.Engine.Lore.JoinText.OtherVersion(heardOf, "0.14.15", link.Version)
+                : notice == "vpn" ? Bastion.Engine.Lore.JoinText.Vpn : notice == "sinred" ? Bastion.Engine.Lore.JoinText.NoNetwork("ordenador")
+                : open == "multijugador-tarde" ? Bastion.Engine.Lore.JoinText.NoneHeard : null;
             Heard(heardList);
             ShowSaved();
             switch (open)
@@ -184,10 +195,8 @@ namespace Bastion.UI.Start
                 // «nueva-supervivencia»: the form with Supervivencia picked (the proposal's photo).
                 case "nueva-supervivencia": NewGame(); PickLevel(Bastion.Engine.LevelIds.Survival); break;
                 case "multijugador": Go(Page.Two); break;
-                case "direccion":
-                    Go(Page.Two);
-                    Go(Page.Address);
-                    break;
+                // (Nothing found after a sweep: the line of what to check.)
+                case "multijugador-tarde": Go(Page.Two); break;
                 case "ajustes": OpenSettings(); break;
             }
         }
@@ -203,8 +212,6 @@ namespace Bastion.UI.Start
             cards = root.Q("cards");
             form = root.Q("form");
             nameBox = root.Q("name-box");
-            addressBox = root.Q("address-box");
-            keyBox = root.Q("key-box");
             // The title in the middle at the top (cuadro 149), out of the keys' column; Arte's worn picture of it when it is there.
             title = root.Q<Label>("title");
             title.text = StartText.Title;
@@ -252,14 +259,17 @@ namespace Bastion.UI.Start
             twoMenu.pickingMode = PickingMode.Ignore;
             Button NewEntry() { var b = new Button(); twoMenu.Add(b); return b; }
             buttons.Add(twoEntries.Make(NewEntry(), StartText.Host, Host));
-            // A game heard on the network: «Unirse a Ana»; and «Unirse por dirección» always, under it (Arturo, 26/11: with a
-            // game heard whose joining fails, there was nowhere to write an address).
-            heardEntry = twoEntries.Make(NewEntry(), StartText.ByAddress, JoinCard);
+            // A game heard on the network: «Unirse a Ana»; none, no entry (0.14.17: no address to write).
+            heardEntry = twoEntries.Make(NewEntry(), StartText.Join, JoinCard);
             buttons.Add(heardEntry);
             Ui.Show(heardEntry, false);
-            joinEntry = twoEntries.Make(NewEntry(), StartText.ByAddress, () => Go(Page.Address));
-            buttons.Add(joinEntry);
             buttons.Add(twoEntries.Make(NewEntry(), StartText.Back, () => Go(Page.Menu)));
+            lanLine = new Label { pickingMode = PickingMode.Ignore };
+            Ui.AddClasses(lanLine, "start__lan");
+            twoMenu.Add(lanLine);
+            lanWhy = new Label { pickingMode = PickingMode.Ignore };
+            Ui.AddClasses(lanWhy, "start__lan start__lan--why");
+            twoMenu.Add(lanWhy);
 
             var host = root.Q<Button>("host");
             host.clicked += Host;
@@ -275,26 +285,18 @@ namespace Bastion.UI.Start
             root.Q<Label>("name-label").text = StartText.NameLabel;
             nameField = root.Q<TextField>("name");
             nameField.value = link.LastName ?? "";
-            root.Q<Label>("address-label").text = StartText.AddressLabel;
-            addressField = root.Q<TextField>("address");
-            addressField.value = link.LastAddress ?? "";
-            addressField.textEdition.placeholder = StartText.JoinPlaceholder;
-            root.Q<Label>("key-label").text = StartText.KeyLabel;
-            keyField = root.Q<TextField>("key");
-            keyField.textEdition.placeholder = StartText.KeyPlaceholder;
             Levels();
             // (The form's keys as entries too, their strokes round their words; the fields as they were, cuadro 151.)
             goKey = formEntries.Make(root.Q<Button>("go"), StartText.Start, FormGo, false);
             buttons.Add(goKey);
             buttons.Add(formEntries.Make(root.Q<Button>("form-back"), StartText.Back, FormBack, false));
-            // Intro in a field, as its key.
-            foreach (var field in new[] { nameField, addressField, keyField })
-                field.RegisterCallback<KeyDownEvent>(e =>
-                {
-                    // (Not the Intro that opened the form, come to the field as it took the focus: the review.)
-                    if (Time.frameCount <= formOpened + 2) return;
-                    if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) FormGo();
-                });
+            // Intro in the field, as its key.
+            nameField.RegisterCallback<KeyDownEvent>(e =>
+            {
+                // (Not the Intro that opened the form, come to the field as it took the focus: the review.)
+                if (Time.frameCount <= formOpened + 2) return;
+                if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) FormGo();
+            });
 
             status = root.Q<Label>("status");
             root.Q<Label>("version").text = StartText.Version(link.Version);
@@ -372,14 +374,14 @@ namespace Bastion.UI.Start
             if (title.resolvedStyle.visibility != under) title.style.visibility = under;
             // One chosen always (the first to start with); the arrows and Intro, on a page of entries.
             var entries = page == Page.Menu ? menuEntries : page == Page.Two ? twoEntries : formEntries;
+            if (page == Page.Two) ShowLan();
             entries.ChooseFirst();
             // (Not under Ajustes nor its question, «¿Empezar de cero?», nor under a loading sheet: the review, 1 and 2.)
             if (!busy && !settings.Open && !settings.Asking && !App.AppFlow.Veiled && (page == Page.Menu || page == Page.Two)) entries.Keys();
             // Esc: Ajustes or its question first, then a step back (the form, Partida multijugador).
             if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             if (settings.Back() || busy) return;
-            if (page == Page.Address) Go(Page.Two);
-            else if (page == Page.Name) Go(nameFrom);
+            if (page == Page.Name) Go(nameFrom);
             else if (page == Page.Two) Go(Page.Menu);
         }
 
@@ -390,9 +392,9 @@ namespace Bastion.UI.Start
         void Go(Page to)
         {
             if (DryRun) Debug.Log($"[inicio] página {to}");
-            if ((to == Page.Name || to == Page.Address) && page != to) formOpened = Time.frameCount;
+            if (to == Page.Name && page != to) formOpened = Time.frameCount;
             page = to;
-            var two = to == Page.Two || to == Page.Address || (to == Page.Name && nameFrom == Page.Two);
+            var two = to == Page.Two || (to == Page.Name && nameFrom == Page.Two);
             // The veil, never the dark band (cuadro 151); the title on every page; «Partida multijugador» a column as the menu.
             Ui.Show(fade, false);
             Ui.Show(side, true);
@@ -401,20 +403,16 @@ namespace Bastion.UI.Start
             Ui.Show(twoMenu, to == Page.Two);
             Ui.Show(cards, false);
             Ui.Show(backKey, false);
-            var asking = to == Page.Name || to == Page.Address;
+            var asking = to == Page.Name;
             Ui.Show(form, asking);
-            Ui.Show(nameBox, to == Page.Name || (to == Page.Address && NoName));
+            Ui.Show(nameBox, asking);
             Ui.Show(levelsBox, to == Page.Name && askingLevel);
             form.EnableInClassList("start__form--levels", to == Page.Name && askingLevel);
             form.EnableInClassList("start__form--cards", to == Page.Name && askingLevel);
-            Ui.Show(addressBox, to == Page.Address);
-            Ui.Show(keyBox, to == Page.Address);
             if (asking) (two || (to == Page.Name && askingLevel) ? root.Q("center") : side).Add(form);
-            if (to == Page.Address) StartLook.Entries.SetText(goKey, StartText.Join);
             Say("", false);
             ShowScene(two ? "multijugador" : "menu");
             if (to == Page.Name) nameField.Focus();
-            else if (to == Page.Address) (NoName ? nameField : addressField).Focus();
         }
 
         void ShowScene(string scene)
@@ -503,14 +501,10 @@ namespace Bastion.UI.Start
         /// </summary>
         void Host() => WithName(Page.Two, name => link.Host(name), StartText.Opening, StartText.HostGo);
 
-        /// <summary>The right card: into the game heard on the network; with none, the address and its key asked.</summary>
+        /// <summary>«Unirse a Ana»: into the game heard on the network (none, nothing: 0.14.17, no addresses).</summary>
         void JoinCard()
         {
-            if (heard == null)
-            {
-                Go(Page.Address);
-                return;
-            }
+            if (heard == null) return;
             var game = heard;
             WithName(Page.Two, name => link.Join(game, name), StartText.Entering(game.Name), StartText.Join);
         }
@@ -532,25 +526,18 @@ namespace Bastion.UI.Start
             StartLook.Entries.SetText(goKey, go);
         }
 
-        /// <summary>The form's key (or Intro in it): on with the name given, or into the game at the address.</summary>
+        /// <summary>The form's key (or Intro in it): on with the name given.</summary>
         void FormGo()
         {
-            if (busy || (page != Page.Name && page != Page.Address)) return;
+            if (busy || page != Page.Name) return;
             var name = nameField.value.Trim();
-            if ((page == Page.Name || NoName) && name.Length == 0)
+            if (name.Length == 0)
             {
                 Say(StartText.NameMissing, true);
                 nameField.Focus();
                 return;
             }
-            if (page == Page.Name)
-            {
-                Attempt(name, afterName, afterNameWaiting);
-                return;
-            }
-            var address = addressField.value;
-            var key = keyField.value;
-            Attempt(NoName ? name : KnownName.Trim(), who => link.Join(address, who, key), StartText.Looking);
+            Attempt(name, afterName, afterNameWaiting);
         }
 
         void FormBack() => Go(page == Page.Name ? nameFrom : Page.Two);
@@ -604,12 +591,26 @@ namespace Bastion.UI.Start
         {
             heardList = list ?? new LanGame[0];
             heard = previewing ? previewHeard : heardList.FirstOrDefault(g => g.Version == link.Version);
-            joinLabel.text = (heard != null ? StartText.JoinOf(heard.Name) : StartText.ByAddress).ToUpperInvariant();
+            joinLabel.text = (heard != null ? StartText.JoinOf(heard.Name) : StartText.Join).ToUpperInvariant();
             if (heardEntry != null)
             {
                 Ui.Show(heardEntry, heard != null);
                 if (heard != null) StartLook.Entries.SetText(heardEntry, StartText.JoinOf(heard.Name));
             }
+        }
+
+        /// <summary>The lines under «Multijugador»'s entries (lanLine, lanWhy): none with a game of this version heard.</summary>
+        void ShowLan()
+        {
+            var why = heard == null ? previewing ? previewNotice : link.SearchNotice : null;
+            Line(lanLine, heard == null ? Bastion.Engine.Lore.JoinText.Searching : null);
+            Line(lanWhy, why);
+        }
+
+        static void Line(Label label, string text)
+        {
+            if (label.text != (text ?? "")) label.text = text ?? "";
+            Ui.Show(label, !string.IsNullOrEmpty(text));
         }
 
         /// <summary>

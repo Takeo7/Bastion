@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Bastion.Net;
 using Xunit;
@@ -60,28 +61,23 @@ namespace Bastion.Engine.Tests
         }
 
         [Fact]
-        public void AnAnnouncementBringsTheRoomsKey()
+        public void AnAnnouncementSaysNoKey()
         {
-            // Cuadro 186 (Arturo, 27/11): the card joins with it. From a build without it, or anything else in its place: none.
-            var from = IPAddress.Parse("192.168.1.20");
-            Assert.Equal("KXRT5", LanBeacon.Read(LanBeacon.Beacon(3999, "mac-de-arturo", "1.0.0", new[] { "Arturo" }, "lobby", "KXRT5"), from)!.Key);
-            Assert.Null(LanBeacon.Read(LanBeacon.Beacon(3999, "mac-de-arturo", "1.0.0", new[] { "Arturo" }, "lobby"), from)!.Key);
-            foreach (var key in new[] { "\"\"", "\"KX\"", "\"KXRT5KXRT5\"", "\"KX;T5\"", "12345", "{}" })
-                Assert.Null(LanBeacon.Read(Encoding.UTF8.GetBytes("{\"game\":\"bastion-tcp\",\"port\":3999,\"name\":\"a\",\"players\":[],\"phase\":\"lobby\",\"key\":" + key + "}"), from)!.Key);
+            // Since the 0.14.17 (Arturo, 28/11: «Todo en local») the room asks none.
+            var beacon = Encoding.UTF8.GetString(LanBeacon.Beacon(3999, "mac-de-arturo", "1.0.0", new[] { "Arturo" }, "lobby"));
+            Assert.DoesNotContain("key", beacon);
+            Assert.Equal("192.168.1.20:3999", LanBeacon.Read(Encoding.UTF8.GetBytes(beacon), IPAddress.Parse("192.168.1.20"))!.Address);
         }
 
         [Fact]
-        public async Task HostedAgainTheListHasTheNewKey()
+        public async Task AnnouncingSaysAfterEachRoundWhetherItWentOut()
         {
-            // The same game on the same port with another key, as when it is hosted again: the card must not keep the old
-            // one, which the room refuses.
+            // For the room's notice (NetLink.HostNotice): a Mac without «Red local» sends it nowhere. Here, whatever this
+            // machine's networks let through: each round says.
             int udp = FreeUdpPort();
-            var keys = new List<string?>();
-            using var listen = LanBeacon.Listen((games) => { lock (keys) keys.AddRange(games.Select((g) => g.Key)); }, null, udp);
-            using (LanBeacon.Announce(3999, "mac-de-arturo", "1.0.0", () => (new[] { "Arturo" }, "lobby"), udp, "AAAA2"))
-                await Wait.Until(() => { lock (keys) return keys.Contains("AAAA2"); }, ms: 5000);
-            using var again = LanBeacon.Announce(3999, "mac-de-arturo", "1.0.0", () => (new[] { "Arturo" }, "lobby"), udp, "BBBB3");
-            await Wait.Until(() => { lock (keys) return keys.Contains("BBBB3"); }, ms: 5000);
+            int rounds = 0;
+            using (LanBeacon.Announce(3999, "mac-de-arturo", "1.0.0", () => (new[] { "Arturo" }, "lobby"), udp, (_) => Interlocked.Increment(ref rounds)))
+                await Wait.Until(() => Volatile.Read(ref rounds) >= 2, ms: 6000);
         }
 
         [Fact]
@@ -142,12 +138,94 @@ namespace Bastion.Engine.Tests
             Assert.Equal(16, game.Phase.Length);
         }
 
-        [Fact]
-        public void TailscaleIsItsOwnKind()
+        [Theory]
+        [InlineData("192.168.1.20", true)]
+        [InlineData("10.4.0.9", true)]
+        [InlineData("172.31.255.1", true)]
+        [InlineData("169.254.3.4", true)]
+        [InlineData("127.0.0.1", true)]
+        [InlineData("::1", true)]
+        [InlineData("fe80::1", true)]
+        [InlineData("172.32.0.1", false)]
+        [InlineData("100.116.6.72", false)]
+        [InlineData("83.45.12.7", false)]
+        [InlineData("fd7a:115c:a1e0::1", false)]
+        [InlineData("::ffff:83.45.12.7", false)]
+        [InlineData("::ffff:192.168.1.20", true)]
+        public void TheHouseIsThePrivateNetworks(string address, bool home)
         {
-            Assert.True(HostAddresses.IsTailscale(IPAddress.Parse("100.116.6.72")));
-            Assert.False(HostAddresses.IsTailscale(IPAddress.Parse("100.20.0.1")));
-            Assert.False(HostAddresses.IsTailscale(IPAddress.Parse("192.168.1.128")));
+            Assert.Equal(home, HostAddresses.IsHome(IPAddress.Parse(address)));
+        }
+
+        [Fact]
+        public void TailscalesRangeIsATunnelWhateverItsName()
+        {
+            Assert.True(HostAddresses.IsShared(IPAddress.Parse("100.116.6.72")));
+            Assert.False(HostAddresses.IsShared(IPAddress.Parse("100.20.0.1")));
+            Assert.False(Net("en5", "100.116.6.72", "255.255.255.255").Home);
+        }
+
+        private static LocalNetwork Net(string name, string address, string mask, bool tunnel = false)
+        {
+            return new LocalNetwork { Interface = name, Address = IPAddress.Parse(address), Mask = IPAddress.Parse(mask), Tunnel = tunnel || HostAddresses.IsShared(IPAddress.Parse(address)) };
+        }
+
+        [Fact]
+        public void ATunnelOnTheWayIsSeenByTheRoute()
+        {
+            // Contract 0.14.17 §3, cause 1: a VPN or Tailscale that takes the house's traffic.
+            var home = Net("en0", "192.168.1.30", "255.255.255.0");
+            var networks = new[] { home, Net("utun4", "100.101.1.2", "255.255.255.255") };
+            var target = IPAddress.Parse("192.168.1.20");
+            Assert.False(HostAddresses.TunnelOnTheWay(target, IPAddress.Parse("192.168.1.30"), networks));
+            Assert.True(HostAddresses.TunnelOnTheWay(target, IPAddress.Parse("100.101.1.2"), networks));
+            // From an address that is no network of this machine's (a VPN's not listed): not the way to the house.
+            Assert.True(HostAddresses.TunnelOnTheWay(target, IPAddress.Parse("10.8.0.2"), networks));
+            Assert.False(HostAddresses.TunnelOnTheWay(target, null, networks));
+            // Not on any network of this machine's: the route can't say.
+            Assert.False(HostAddresses.TunnelOnTheWay(IPAddress.Parse("192.168.0.5"), IPAddress.Parse("192.168.1.30"), networks));
+            // Cable and wifi on the same network: either is the house.
+            var both = new[] { home, Net("en7", "192.168.1.31", "255.255.255.0") };
+            Assert.False(HostAddresses.TunnelOnTheWay(target, IPAddress.Parse("192.168.1.31"), both));
+            Assert.True(HostAddresses.TunnelUp(networks));
+            Assert.False(HostAddresses.TunnelUp(both));
+        }
+
+        [Fact]
+        public void TheHostSeesATunnelOverItsOwnNetwork()
+        {
+            var networks = new[] { Net("en0", "192.168.1.30", "255.255.255.0"), Net("utun4", "100.101.1.2", "255.255.255.255") };
+            Assert.True(HostAddresses.TunnelOverHome(networks, (_) => IPAddress.Parse("100.101.1.2")));
+            Assert.False(HostAddresses.TunnelOverHome(networks, (_) => IPAddress.Parse("192.168.1.30")));
+        }
+
+        [Fact]
+        public void WithOnlyATunnelThereIsNoHome()
+        {
+            Assert.True(HostAddresses.NoHome(new[] { Net("utun4", "100.101.1.2", "255.255.255.255") }));
+            Assert.True(HostAddresses.NoHome(new LocalNetwork[0]));
+            Assert.False(HostAddresses.NoHome(new[] { Net("en0", "192.168.1.30", "255.255.255.0") }));
+        }
+
+        [Fact]
+        public void TheSweepAsksTheSlash24AroundAtMost()
+        {
+            var house = HostAddresses.SweepTargets(new[] { Net("en0", "192.168.1.30", "255.255.255.0") });
+            Assert.Equal(253, house.Count);
+            Assert.DoesNotContain(IPAddress.Parse("192.168.1.30"), house);
+            Assert.DoesNotContain(IPAddress.Parse("192.168.1.0"), house);
+            Assert.DoesNotContain(IPAddress.Parse("192.168.1.255"), house);
+            Assert.Equal(IPAddress.Parse("192.168.1.1"), house[0]);
+            // A big network: the /24 around this machine alone.
+            var big = HostAddresses.SweepTargets(new[] { Net("en0", "10.1.2.3", "255.0.0.0") });
+            Assert.Equal(253, big.Count);
+            Assert.All(big, (a) => Assert.StartsWith("10.1.2.", a.ToString()));
+            Assert.Equal(253, HostAddresses.SweepTargets(new[] { Net("en0", "169.254.7.9", "255.255.0.0") }).Count);
+            // Cable and wifi on one network, once; a tunnel, a /30's other end, and a /32, as they are.
+            Assert.Equal(252, HostAddresses.SweepTargets(new[] { Net("en0", "192.168.1.30", "255.255.255.0"), Net("en7", "192.168.1.31", "255.255.255.0") }).Count);
+            Assert.Empty(HostAddresses.SweepTargets(new[] { Net("utun4", "100.101.1.2", "255.255.255.255"), Net("utun5", "10.8.0.2", "255.255.255.0", tunnel: true) }));
+            Assert.Equal(new[] { IPAddress.Parse("192.168.5.2") }, HostAddresses.SweepTargets(new[] { Net("en0", "192.168.5.1", "255.255.255.252") }));
+            Assert.Empty(HostAddresses.SweepTargets(new[] { Net("en0", "192.168.5.1", "255.255.255.255") }));
         }
 
         [Fact]

@@ -55,9 +55,15 @@ namespace Bastion.Net
         public string Name { get; set; } = "";
         public string? Token { get; set; }
         public string? Version { get; set; }
+    }
 
-        /// <summary>The room's key (Room.Key): only from the internet, and only without a seat's token.</summary>
-        public string? Key { get; set; }
+    /// <summary>
+    /// Is there a game here? (LanSweep; cuadro 199, Arturo 28/11: «Sí, buscar en la red»): the room answers `here`, what its
+    /// beacon says, and closes. Without a seat, and from the house only, as everything.
+    /// </summary>
+    public sealed class WhoMessage : ClientMessage
+    {
+        public override string T => "who";
     }
 
     /// <summary>A skirmish (the only game of the first milestone).</summary>
@@ -234,6 +240,16 @@ namespace Bastion.Net
     public abstract class ServerMessage
     {
         public abstract string T { get; }
+    }
+
+    /// <summary>The answer to `who` (LanSweep): what the room's beacon says (LanBeacon.Beacon), for the start screen's card.</summary>
+    public sealed class HereMessage : ServerMessage
+    {
+        public override string T => "here";
+        public string Name { get; set; } = "";
+        public List<string> Players { get; set; } = new List<string>();
+        public string Phase { get; set; } = "";
+        public string Version { get; set; } = "";
     }
 
     /// <summary>The seat given: its token (kept by the app), its slot, where the partner can connect, and the host's version.</summary>

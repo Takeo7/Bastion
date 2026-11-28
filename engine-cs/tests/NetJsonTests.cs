@@ -171,7 +171,7 @@ namespace Bastion.Engine.Tests
             var events = ((JArray)Recorded["events"]!).Take(5).Select((e) => e.ToObject<GameEvent>(Json.Serializer)!).ToList();
             var sent = new ServerMessage[]
             {
-                new WelcomeMessage { Token = "ficha", Slot = 1, Version = "1.0.0", Hosts = new List<HostAddress> { new HostAddress { Address = "192.168.1.20", Kind = "lan" } } },
+                new WelcomeMessage { Token = "ficha", Slot = 1, Version = "1.0.0", Hosts = new List<HostAddress> { new HostAddress { Address = "192.168.1.20" } } },
                 new RoomMessage { Players = new List<PlayerInfo> { new PlayerInfo { Slot = 0, Name = "Arturo", Color = "#a678ff", Connected = true } }, Phase = "mission" },
                 new SnapshotMessage { State = state },
                 new EventsMessage { Events = events, Seq = 9, By = null },
@@ -179,6 +179,7 @@ namespace Bastion.Engine.Tests
                 new DeadlineMessage { Kind = "evac", Ms = null },
                 new ClosingMessage(),
                 new ReplacedMessage(),
+                new HereMessage { Name = "Ana", Players = new List<string> { "Ana" }, Phase = "lobby", Version = "1.0.0" },
             };
             foreach (var m in sent)
             {
@@ -188,7 +189,7 @@ namespace Bastion.Engine.Tests
                 Assert.Equal(json, Json.Write(back));
             }
             Assert.DoesNotContain("\"by\"", Json.Write(sent[3]));
-            Assert.Contains("\"hosts\":[{\"address\":\"192.168.1.20\",\"kind\":\"lan\"}]", Json.Write(sent[0]));
+            Assert.Contains("\"hosts\":[{\"address\":\"192.168.1.20\"}]", Json.Write(sent[0]));
         }
 
         [Fact]

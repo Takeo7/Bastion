@@ -45,30 +45,41 @@ namespace Bastion.Client.Net
 
         private const string NameProblem = "Escribe tu nombre: de 1 a 20 letras.";
 
-        private static string AddressProblem => $"Escribe la dirección que sale en la pantalla de quien aloja la partida, o en su «Menú»; por ejemplo, 192.168.1.20:{RoomHost.FirstPort}.";
+        /// <summary>A saved address that isn't one (conexion.json by hand): nothing typed reaches here since the 0.14.17.</summary>
+        private const string AddressProblem = "No se puede volver a esa partida. Búscala otra vez en «Multijugador».";
 
         /// <summary>
-        /// Joining, the host never reached (Arturo, cuadro 172: the cause and what to do, not only «No responde nadie»):
-        /// `where`, the address and port tried. Lore's texts (Lore.JoinText).
+        /// Joining, the host never reached (Arturo, cuadro 172: the cause and what to do; 0.14.17, the card alone, contract
+        /// §3): `where`, the address and port tried; `name`, whose game the card said. With it, the reason for red.log.
+        /// Lore's texts (Lore.JoinText).
         /// </summary>
-        private string NotReached(Unreach? why, string where)
+        private (string text, string reason) NotReached(Unreach? why, string where, string? name)
         {
+            var at = where.LastIndexOf(':');
+            System.Net.IPAddress.TryParse(at > 0 ? where.Substring(0, at) : where, out var ip);
+            var networks = HostAddresses.Networks();
+            // A VPN on the way (cause 1): by the route, or, with no answer at all, any tunnel up (one that takes everything
+            // whatever the routes say).
+            var vpn = ip != null && (HostAddresses.TunnelOnTheWay(ip, HostAddresses.RouteFrom(ip), networks) || why != Unreach.Refused && why != Unreach.NoRoute && HostAddresses.TunnelUp(networks));
+            if (vpn) return (Lore.JoinText.Vpn, "una VPN o Tailscale en el camino");
             switch (why)
             {
                 case Unreach.NoRoute:
-                    if (Application.platform == RuntimePlatform.IPhonePlayer)
-                        return Lore.JoinText.NoLocalNetworkIos(SystemInfo.deviceModel.StartsWith("iPad", StringComparison.Ordinal) ? "iPad" : "iPhone");
-                    if (Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor)
-                        return Lore.JoinText.NoLocalNetworkMac(Version);
-                    return Lore.JoinText.NoRoute(where);
+                    if (Application.platform == RuntimePlatform.IPhonePlayer) return (Lore.JoinText.NoLocalNetworkIos(Device), "sin el permiso de «Red local»");
+                    if (Mac) return (Lore.JoinText.NoLocalNetworkMac(Version), "sin el permiso de «Red local»");
+                    return (Lore.JoinText.NoRouteTo(name), "sin camino");
                 case Unreach.Refused:
-                    return Lore.JoinText.Refused(where);
+                    return (Lore.JoinText.GameClosed(name), "la partida ya no está abierta");
                 default:
-                    return Lore.JoinText.NoAnswer(where);
+                    return (Lore.JoinText.NoAnswerFrom(name), "se oye pero no deja entrar: el cortafuegos o una VPN de quien aloja");
             }
         }
 
-        private const string KeyProblem = "Escribe la clave que sale junto a la dirección, en la pantalla de quien aloja la partida o en su «Menú»; por ejemplo, KXRT5.";
+        /// <summary>A Mac's app or the editor on one: «Red local» and the firewall are macOS's.</summary>
+        private static bool Mac => Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor;
+
+        /// <summary>What Lore's texts call this device: «iPhone», «iPad» or «ordenador».</summary>
+        private static string Device => Application.platform != RuntimePlatform.IPhonePlayer ? "ordenador" : SystemInfo.deviceModel.StartsWith("iPad", StringComparison.Ordinal) ? "iPad" : "iPhone";
 
         private static NetLink? instance;
 
@@ -103,14 +114,33 @@ namespace Bastion.Client.Net
         private Room? room;
         private volatile RoomHost? host;
         private IDisposable? announce;
-        /// <summary>Hosting, the game's port asked of the router (not in a test app).</summary>
-        private RouterPort? router;
-        /// <summary>The router's answer changed, for RouterChanged in Update.</summary>
-        private volatile bool routerNews;
+        /// <summary>Hosting, why the beacon's last round went out on no network (LanBeacon.Announce's `sent`); null, it went.</summary>
+        private volatile System.Net.Sockets.SocketException? beaconRefused;
+        /// <summary>Hosting, the Mac's firewall: 0 not known, 1 lets the game in, 2 shuts it (MacFirewallShut).</summary>
+        private volatile int firewall;
         private IDisposable? listen;
+        /// <summary>Looking, the sweep's loop (LanSweep): stopped with the looking.</summary>
+        private CancellationTokenSource? sweeping;
+        /// <summary>The beacon heard a game of this version: no sweep needed (read on the sweep's thread).</summary>
+        private volatile bool heardOurs;
+        /// <summary>The games the beacon hears, and the ones the sweep found (by address), merged into LanGames.</summary>
+        private IReadOnlyList<LanGame> beaconGames = new LanGame[0];
+        private readonly Dictionary<string, LanGame> sweptGames = new Dictionary<string, LanGame>();
+        private readonly ConcurrentQueue<LanGame> sweptOne = new ConcurrentQueue<LanGame>();
+        private readonly ConcurrentQueue<SweepResult> sweptAll = new ConcurrentQueue<SweepResult>();
+        /// <summary>The last sweep done since looking started; null before the first.</summary>
+        private SweepResult? lastSweep;
+        /// <summary>red.log's last line about the sweeps: one is written when it says something else.</summary>
+        private string sweepSaid = "";
+        /// <summary>When the notices were last worked out (Time.realtimeSinceStartup), and the firewall last asked.</summary>
+        private float noticesAt = -100;
+        private float firewallAt = -100;
         private ClientSession? session;
         /// <summary>Where the session connects, address:port.</summary>
         private string target = "";
+        /// <summary>Joining, whose game the card said (null by address), and when the try began (for red.log).</summary>
+        private string? targetName;
+        private DateTime targetSince;
         /// <summary>Asked for a seat, no welcome yet.</summary>
         private bool joining;
         /// <summary>The hello was refused (a name taken, a full game, another version): a close then is no «nobody there».</summary>
@@ -202,8 +232,8 @@ namespace Bastion.Client.Net
         /// <summary>The games heard on the network changed (StartLooking).</summary>
         public event Action<IReadOnlyList<LanGame>>? LanGamesChanged;
 
-        /// <summary>Router or Internet changed.</summary>
-        public event Action? RouterChanged;
+        /// <summary>SearchNotice or HostNotice changed.</summary>
+        public event Action? NoticesChanged;
 
         /// <summary>
         /// A test app of ours, never a player's: BASTION_SOLO_LOCAL=1, or any of the tests' drivers (BASTION_MEDIR,
@@ -216,15 +246,11 @@ namespace Bastion.Client.Net
 
         /// <summary>
         /// iOS (Arturo, 7/11: Apple's free account): neither multicast nor broadcast without Apple's entitlement, which only
-        /// a paid account gets. So no beacon, no listening for the network's games and no UPnP; the partner joins by
-        /// address («Unirse por dirección»), the room's TCP is the same, and NAT-PMP, straight to the router, still opens
-        /// the port. The start screen says so where the network's games would be. BASTION_RED_CIEGA=1 makes a desktop
+        /// a paid account gets. So no beacon and no listening for it: the start screen finds games by asking each address
+        /// around (LanSweep, cuadro 199), and the others find this one's the same way. BASTION_RED_CIEGA=1 makes a desktop
         /// app or the editor blind too, to test those screens (UI, 7/11).
         /// </summary>
         public static bool LanBlind => Application.platform == RuntimePlatform.IPhonePlayer || Environment.GetEnvironmentVariable("BASTION_RED_CIEGA") == "1";
-
-        /// <summary>LanBlind said once in red.log.</summary>
-        private bool lanBlindSaid;
 
         /// <summary>This app hosts the game.</summary>
         public bool Hosting => host != null;
@@ -307,7 +333,7 @@ namespace Bastion.Client.Net
         /// <summary>The name last played with, for the start screen.</summary>
         public string? LastName => settings.Name;
 
-        /// <summary>The address last joined (address:port, and the room's key after it if one was given), for the start screen.</summary>
+        /// <summary>The address last joined (address:port), to go back in after the host closed or the connection went (AppFlow).</summary>
         public string? LastAddress => settings.Last;
 
         /// <summary>Who is in the game and which screen it is on: the last `room` heard.</summary>
@@ -322,72 +348,18 @@ namespace Bastion.Client.Net
         /// <summary>The games heard on the network, last told by LanGamesChanged.</summary>
         public IReadOnlyList<LanGame> LanGames { get; private set; } = new LanGame[0];
 
-        /// <summary>Hosting, where the partner can join, address:port, the network the default route takes first; none otherwise.</summary>
-        public IReadOnlyList<HostAddress> Addresses
-        {
-            get
-            {
-                var h = host;
-                if (h == null) return new HostAddress[0];
-                if (LocalOnly) return new[] { new HostAddress { Address = $"127.0.0.1:{h.Port}", Kind = "lan" } };
-                return HostAddresses.List().Select((a) => new HostAddress { Address = $"{a.Address}:{h.Port}", Kind = a.Kind }).ToList();
-            }
-        }
+        /// <summary>
+        /// Looking for games (StartLooking), why this app may not find the partner's, as far as it can tell (contract
+        /// 0.14.17 §3), in Lore's words: no network, «Red local» refused (Mac, iOS), a VPN on the way, only games of
+        /// another version, or nothing found after a sweep. Null otherwise. NoticesChanged says when it changes.
+        /// </summary>
+        public string? SearchNotice { get; private set; }
 
         /// <summary>
-        /// Hosting, how opening the game's port on the router goes (RouterPort; Arturo, 1/11: playing over the internet
-        /// without Tailscale where the router lets it): Trying; Open, with Internet; or why not (NoRouter, Shared, Refused),
-        /// for which there is Tailscale. Null when not hosting, and in a test app, which never asks.
+        /// Hosting while the partner isn't in, why they may not find or reach this game, in Lore's words: no network,
+        /// «Red local» refused (Mac), a VPN on the way, the Mac's firewall shut. Null otherwise. NoticesChanged says when.
         /// </summary>
-        public RouterState? Router => router?.State;
-
-        /// <summary>Hosting, the port open on the router: where the partner joins from the internet (address:port); null otherwise.</summary>
-        public string? Internet => router?.Public;
-
-        /// <summary>
-        /// Ajustes (Gameplay's review, 10/11, #10): whether hosting asks the router for the game's port, to be joined from
-        /// the internet (NetSettings.Router: on unless the player turns it off). Turned while hosting, the port is asked for
-        /// or taken back at once; RouterChanged says so.
-        /// </summary>
-        public bool RouterWanted
-        {
-            get => settings.Router;
-            set
-            {
-                if (settings.Router == value) return;
-                settings.Router = value;
-                settings.Save();
-                if (host == null || LocalOnly) return;
-                if (value)
-                {
-                    if (router == null) OpenRouter();
-                    return;
-                }
-                var opened = router;
-                router = null;
-                if (opened == null) return;
-                log.Write("[router] el jugador lo apaga en Ajustes: se cierra el puerto");
-                _ = Task.Run(opened.Dispose);
-                routerNews = true;
-            }
-        }
-
-        /// <summary>Hosting, the game's port asked of the router (RouterPort; on iOS by NAT-PMP alone, LanBlind); its answers come by RouterChanged.</summary>
-        private void OpenRouter()
-        {
-            router = RouterPort.Open(host!.Port, log.Write, LanBlind ? RouterPlaces.OfThisMachine(upnp: false) : null);
-            router.Changed += () => routerNews = true;
-            routerNews = true;
-        }
-
-        /// <summary>Hosting, the room's key: what joining from the internet asks besides the address (Room.Key; Arturo, 1/11).</summary>
-        public string? Key => room?.Key;
-
-        /// <summary>
-        /// Hosting, the port open on the router: the address and the key as one, «83.45.12.7:41391 · KXRT5», for the partner
-        /// to copy into «Unirse por dirección» (GameAddress reads them both); null otherwise.
-        /// </summary>
-        public string? Invite => Internet is string at && Key is string key ? $"{at} · {key}" : null;
+        public string? HostNotice { get; private set; }
 
         private void Awake()
         {
@@ -400,18 +372,20 @@ namespace Bastion.Client.Net
             DontDestroyOnLoad(gameObject);
             // A game out of sight goes on: the partner plays, and the host's room answers (TypeScript's app ran in the background too).
             Application.runInBackground = true;
-            var dir = Environment.GetEnvironmentVariable("BASTION_DATOS");
-            DataDir = string.IsNullOrEmpty(dir) ? Application.persistentDataPath : dir!;
-            log = new NetLog(Path.Combine(DataDir, "red.log"));
-            // Each stage's load, where it went (Arte's StageLoad, M2, 23/11): this app's red.log.
-            Bastion.Client.StageLoad.Said += (line) => log.Write(line);
             // A test driver (it names the player itself) keeps the name and the seats' tokens in a file of its own: run on
             // a player's data (8/11, BASTION_MEDIR on Arturo's iPhone), it left «Medida» in their conexion.json, and their
             // own campaign then took them in as another player.
             var driven = new[] { "BASTION_MEDIR", "BASTION_CAMPANA", "BASTION_ANFITRION", "BASTION_UNIRSE", "BASTION_PASOS_COMBATE", "BASTION_SONIDO_GUION" }.Any((v) => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v)))
                 || Environment.GetCommandLineArgs().Contains("-shotOut");
-            settings = NetSettings.Load(Path.Combine(DataDir, driven ? "conexion.prueba.json" : "conexion.json"));
             LocalOnly = Environment.GetEnvironmentVariable("BASTION_SOLO_LOCAL") == "1" || driven;
+            // A test app without BASTION_DATOS: never the player's folder nor inside it (Producto, 0.14.17: its «[prueba]»
+            // lines were in Arturo's red.log), but one beside it, «Bastion-pruebas» (TestDataDir).
+            var dir = Environment.GetEnvironmentVariable("BASTION_DATOS");
+            DataDir = !string.IsNullOrEmpty(dir) ? dir! : LocalOnly ? TestDataDir() : Application.persistentDataPath;
+            log = new NetLog(Path.Combine(DataDir, "red.log"));
+            // Each stage's load, where it went (Arte's StageLoad, M2, 23/11): this app's red.log.
+            Bastion.Client.StageLoad.Said += (line) => log.Write(line);
+            settings = NetSettings.Load(Path.Combine(DataDir, driven ? "conexion.prueba.json" : "conexion.json"));
             if (LocalOnly) log.Write("[prueba] app de prueba: la sala solo en 127.0.0.1, sin anunciarse ni escuchar la red");
             // An expedition the 0.12 line set aside (27/11), back as the save before the start screen looks; a driver's save is its own.
             if (!driven) RecoverSetAside();
@@ -423,6 +397,18 @@ namespace Bastion.Client.Net
                 Report(why);
                 Send(new SyncMessage());
             };
+        }
+
+        /// <summary>
+        /// Where a test app keeps its data without BASTION_DATOS: beside the player's folder, not in it (on the Mac
+        /// «…/Bastion-Unity/Bastion-pruebas»); on iOS, whose app may only write in its own container, in its caches.
+        /// </summary>
+        private static string TestDataDir()
+        {
+            if (Application.platform == RuntimePlatform.IPhonePlayer) return Path.Combine(Application.temporaryCachePath, "Bastion-pruebas");
+            var players = Application.persistentDataPath.TrimEnd('/', '\\');
+            var parent = Path.GetDirectoryName(players);
+            return string.IsNullOrEmpty(parent) ? Path.Combine(Path.GetTempPath(), "Bastion-pruebas") : Path.Combine(parent!, Path.GetFileName(players) + "-pruebas");
         }
 
         private void Start()
@@ -442,9 +428,9 @@ namespace Bastion.Client.Net
         // ---------------------------------------------------------- start screen
 
         /// <summary>
-        /// Opens a game on this computer and joins it as `name`: the room (from its save, if there is one), its port, its
-        /// announcement on the network, and the same port asked of the router for the internet (Router, Internet). The
-        /// problem, said for the player, or null; how joining goes, by the events.
+        /// Opens a game on this computer and joins it as `name`: the room (from its save, if there is one), its port and its
+        /// announcement on the network (Arturo, 28/11: «Todo en local»). The problem, said for the player, or null; how
+        /// joining goes, by the events.
         /// </summary>
         public string? Host(string name)
         {
@@ -521,81 +507,68 @@ namespace Bastion.Client.Net
                     if (e is IOException || e is UnauthorizedAccessException) return "No se pudo abrir la partida: no se puede escribir en la carpeta de datos del juego.";
                     return "No se pudo abrir la partida. El motivo queda en red.log.";
                 }
-                log.Write($"anfitrión arrancado: tcp {host.Port} · {(LocalOnly ? "solo 127.0.0.1 (prueba)" : string.Join(", ", HostAddresses.List().Select((a) => a.Address)))} · versión {Version}");
-                if (!LocalOnly)
+                log.Write($"anfitrión arrancado: tcp {host.Port} · {(LocalOnly ? "solo 127.0.0.1 (prueba)" : $"redes: {Networks()}")} · versión {Version}");
+                // iOS: no beacon (LanBlind); the others find it by LanSweep.
+                beaconRefused = null;
+                firewall = 0;
+                firewallAt = -100;
+                if (!LocalOnly && !LanBlind) announce = LanBeacon.Announce(host.Port, SystemInfo.deviceName, Version, room.Summary, sent: (e) =>
                 {
-                    // iOS: no beacon, and the router by NAT-PMP alone (LanBlind). With the room's key: a game heard in the
-                    // house goes in by its entry with the router's port open (cuadro 186).
-                    if (!LanBlind) announce = LanBeacon.Announce(host.Port, SystemInfo.deviceName, Version, room.Summary, key: room.Key);
-                    if (settings.Router) OpenRouter();
-                    else log.Write("[router] sin abrir: el jugador lo tiene apagado en Ajustes");
-                }
+                    var before = beaconRefused;
+                    beaconRefused = e;
+                    if ((before == null) != (e == null)) log.Write(e == null ? "[lan] la baliza vuelve a salir" : $"[lan] la baliza no sale por ninguna red: {e.SocketErrorCode}: {e.Message}");
+                });
             }
             return Open("127.0.0.1", host.Port, name, false);
         }
 
-        /// <summary>Joins the game at `address` (as typed, or a LanGame's) as `name`. The problem, said for the player, or null.</summary>
+        /// <summary>
+        /// Joins the game at `address` as `name`: the tests' drivers (BASTION_UNIRSE) and going back in to the last one
+        /// (AppFlow, LastAddress); nothing is typed since the 0.14.17. The problem, said for the player, or null.
+        /// </summary>
         public string? Join(string address, string name)
         {
             name = name.Trim();
             if (name.Length < 1 || name.Length > 20) return NameProblem;
-            if (!GameAddress.TryParse(address, out var h, out var p, out var roomKey)) return AddressProblem;
-            return Open(h, p, name, true, roomKey);
-        }
-
-        /// <summary>
-        /// «Unirse por dirección» with the key in a field of its own (the start screen's menu, 0.12.24): empty, as Join
-        /// (one pasted after the address still counts); typed, it goes with the address, over one pasted there.
-        /// </summary>
-        public string? Join(string address, string name, string? key)
-        {
-            if (string.IsNullOrWhiteSpace(key)) return Join(address, name);
-            name = name.Trim();
-            if (name.Length < 1 || name.Length > 20) return NameProblem;
             if (!GameAddress.TryParse(address, out var h, out var p)) return AddressProblem;
-            if (!GameAddress.IsKey(key)) return KeyProblem;
-            return Open(h, p, name, true, Room.NormalKey(key));
+            return Open(h, p, name, true, null, address == settings.Last ? "la dirección guardada" : "por dirección");
         }
 
-        /// <summary>
-        /// A game heard on the network (LanBeacon), with the key its announcement brought, so the house goes in with the
-        /// router's port open and nothing typed (cuadro 186, Arturo 27/11). The address is remembered without it: the key
-        /// changes each time the game is hosted, and a typed one is asked as before.
-        /// </summary>
+        /// <summary>A game on the network, heard by its beacon or found by the sweep (LanGame.Swept): the start screen's card.</summary>
         public string? Join(LanGame game, string name)
         {
             name = name.Trim();
             if (name.Length < 1 || name.Length > 20) return NameProblem;
             if (!GameAddress.TryParse(game.Address, out var h, out var p)) return AddressProblem;
-            return Open(h, p, name, true, game.Key, rememberKey: false);
+            return Open(h, p, name, true, game.Name, game.Swept ? "hallada buscando" : "oída por la baliza");
         }
 
-        /// <summary>
-        /// `roomKey`: the room's, to join from the internet (with the address, as Invite gives them); `rememberKey`, kept
-        /// with the address for the next time (not an announcement's).
-        /// </summary>
-        private string? Open(string address, int port, string name, bool remember, string? roomKey = null, bool rememberKey = true)
+        /// <summary>`who`: whose game (the card's name), for the notices; `how`: how it was found, for red.log.</summary>
+        private string? Open(string address, int port, string name, bool remember, string? who = null, string how = "en este ordenador")
         {
             var key = $"{address}:{port}";
             settings.Name = name;
-            if (remember) settings.Last = roomKey != null && rememberKey ? $"{key} · {roomKey}" : key;
+            if (remember) settings.Last = key;
             settings.Save();
             // The same host and not in yet (a name taken): the same connection, another name.
             if (session != null && joining && target == key)
             {
                 refused = false;
-                session.Key = roomKey;
                 session.Connect(name);
                 return null;
             }
             Drop();
             target = key;
+            targetName = who;
+            targetSince = DateTime.UtcNow;
             joining = true;
             refused = false;
             unreachedKind = null;
             unreached = null;
             feed.Reset();
-            var s = new ClientSession((cancel) => Dial(address, port, cancel), settings.TokensFor(key), Version) { Key = roomKey };
+            // Each try with where it goes and this machine's networks (Producto, 0.14.17: both red.logs side by side say why).
+            if (remember && !LocalOnly && System.Net.IPAddress.TryParse(address, out var ip)) log.Write($"[red] intento: {who ?? "?"} en {key} ({how}) · aquí: {Networks()} · sale por {HostAddresses.RouteFrom(ip)?.ToString() ?? "ningún sitio"}");
+            var s = new ClientSession((cancel) => Dial(address, port, cancel), settings.TokensFor(key), Version);
             session = s;
             s.Message += (msg) => { if (s == session) Heard(msg); };
             s.Unreadable += (why) => { if (s == session) Report($"[red] mensaje del anfitrión que no se entiende: {why}"); };
@@ -631,6 +604,13 @@ namespace Bastion.Client.Net
             return null;
         }
 
+        /// <summary>This machine's networks for red.log: «en0 192.168.1.30/24, utun4 100.101.1.2/32 (túnel)».</summary>
+        private static string Networks()
+        {
+            var networks = HostAddresses.Networks();
+            return networks.Count == 0 ? "ninguna" : string.Join(", ", networks);
+        }
+
         private static async Task<IConnection> Dial(string address, int port, CancellationToken cancel)
         {
             return await TcpConnection.ConnectAsync(address, port, ConnectTimeoutMs, cancel).ConfigureAwait(false);
@@ -643,10 +623,14 @@ namespace Bastion.Client.Net
             // Never in: nobody there (or the host closed it on a refusal, already said). Another try is another Join.
             var nobody = !refused;
             var where = target;
+            var who = targetName;
+            var ms = (int)(DateTime.UtcNow - targetSince).TotalMilliseconds;
             Drop();
             if (!nobody) return;
-            log.Write($"[red] {where}: no responde nadie ({unreached ?? "?"})");
-            Failed?.Invoke(NotReached(unreachedKind, where));
+            var (text, reason) = NotReached(unreachedKind, where, who);
+            var kind = unreachedKind == Unreach.Refused ? "cerrada" : unreachedKind == Unreach.NoRoute ? "sin camino" : "sin respuesta";
+            log.Write($"[red] {where}: no entra a los {ms} ms: {kind} ({unreached ?? "?"}) → {reason}");
+            Failed?.Invoke(text);
         }
 
         /// <summary>A message from the host, already read on the network thread (ClientSession): a whole mission never costs a frame.</summary>
@@ -655,7 +639,7 @@ namespace Bastion.Client.Net
             if (msg is WelcomeMessage welcome && joining)
             {
                 joining = false;
-                log.Write($"[red] {target}: dentro, en el puesto {welcome.Slot + 1} (anfitrión {welcome.Version})");
+                log.Write($"[red] {target}: dentro, en el puesto {welcome.Slot + 1} (anfitrión {welcome.Version}) a los {(int)(DateTime.UtcNow - targetSince).TotalMilliseconds} ms");
                 Joined?.Invoke(welcome.Slot);
             }
             if (startWhenBoth && Hosting && msg is RoomMessage inRoom && inRoom.Phase == RoomPhases.Lobby && inRoom.Players.Count((p) => p.Connected) == 2)
@@ -685,24 +669,69 @@ namespace Bastion.Client.Net
             }
         }
 
-        /// <summary>Listens for games on the network while the start screen shows; LanGamesChanged says what it hears.</summary>
+        /// <summary>
+        /// Looks for games on the network while the start screen shows: the beacon (not on iOS), and, while it brings none
+        /// of this version, a sweep of the addresses around (LanSweep; cuadro 199, Arturo 28/11), every SweepEverySeconds.
+        /// LanGamesChanged says what is found; SearchNotice, why nothing may be.
+        /// </summary>
         public void StartLooking()
         {
             // A test app hears no network: listening on UDP is one more of macOS's questions.
-            if (listen != null || LocalOnly) return;
-            if (LanBlind)
+            if (LocalOnly || sweeping != null) return;
+            if (!LanBlind && listen == null)
             {
-                if (!lanBlindSaid) log.Write("[lan] iOS: sin el permiso de multidifusión de Apple no se oyen las partidas de la red; se entra con «Unirse por dirección»");
-                lanBlindSaid = true;
-                return;
+                try
+                {
+                    listen = LanBeacon.Listen((games) => lanHeard.Enqueue(games), (port) => host?.Port == port);
+                }
+                catch (Exception e)
+                {
+                    log.Write($"[lan] no se oyen las partidas de la red: {e.Message}");
+                }
             }
+            lastSweep = null;
+            noticesAt = -100;
+            var stop = sweeping = new CancellationTokenSource();
+            var blind = LanBlind;
+            _ = Task.Run(() => Sweep(blind, stop.Token));
+        }
+
+        /// <summary>The first sweep this long after looking starts, if the beacon brought nothing of this version (on iOS, at once).</summary>
+        public const float SweepAfterSeconds = 4;
+
+        /// <summary>Another sweep this long after the last, while looking and nothing of this version is heard.</summary>
+        public const float SweepEverySeconds = 15;
+
+        /// <summary>The sweeps' loop, on a thread of its own: what each finds goes to Update by sweptOne and sweptAll.</summary>
+        private async Task Sweep(bool blind, CancellationToken stop)
+        {
             try
             {
-                listen = LanBeacon.Listen((games) => lanHeard.Enqueue(games), (port) => host?.Port == port);
+                await Task.Delay(blind ? 300 : (int)(SweepAfterSeconds * 1000), stop).ConfigureAwait(false);
+                while (!stop.IsCancellationRequested)
+                {
+                    if (blind || !heardOurs)
+                    {
+                        try
+                        {
+                            var port = RoomHost.FirstPort;
+                            var targets = HostAddresses.SweepTargets(HostAddresses.Networks()).Select((a) => new System.Net.IPEndPoint(a, port)).ToList();
+                            var result = await LanSweep.Run(targets, stop, (game) => sweptOne.Enqueue(game)).ConfigureAwait(false);
+                            if (stop.IsCancellationRequested) return;
+                            sweptAll.Enqueue(result);
+                        }
+                        catch (Exception e) when (!(e is OperationCanceledException))
+                        {
+                            // That round's: the next one tries again.
+                            log.Write($"[lan] la búsqueda falla: {e.GetType().Name}: {e.Message}");
+                        }
+                    }
+                    await Task.Delay((int)(SweepEverySeconds * 1000), stop).ConfigureAwait(false);
+                }
             }
-            catch (Exception e)
+            catch (OperationCanceledException)
             {
-                log.Write($"[lan] no se oyen las partidas de la red: {e.Message}");
+                /* stopped */
             }
         }
 
@@ -710,6 +739,161 @@ namespace Bastion.Client.Net
         {
             listen?.Dispose();
             listen = null;
+            sweeping?.Cancel();
+            sweeping = null;
+            heardOurs = false;
+            beaconGames = new LanGame[0];
+            sweptGames.Clear();
+            lastSweep = null;
+            if (SearchNotice != null)
+            {
+                SearchNotice = null;
+                NoticesChanged?.Invoke();
+            }
+        }
+
+        /// <summary>The beacon's games and the sweep's, one per address (the beacon's first), into LanGames when they change.</summary>
+        private void MergeGames()
+        {
+            var merged = beaconGames.ToList();
+            foreach (var g in sweptGames.Values)
+                if (!merged.Any((m) => m.Address == g.Address)) merged.Add(g);
+            merged.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
+            heardOurs = beaconGames.Any((g) => g.Version == Version);
+            string Sign(IEnumerable<LanGame> list) => string.Join("|", list.Select((g) => $"{g.Name}/{g.Address}/{string.Join(",", g.Players)}/{g.Phase}/{g.Version}"));
+            if (Sign(merged) == Sign(LanGames)) return;
+            LanGames = merged;
+            LanGamesChanged?.Invoke(merged);
+        }
+
+        /// <summary>What this machine's networks said when last read (Facts), for the notices: read off the main thread.</summary>
+        private sealed class NetFacts
+        {
+            public bool NoHome;
+            /// <summary>The way to this machine's own home network goes through a tunnel (HostAddresses.TunnelOverHome).</summary>
+            public bool TunnelOverHome;
+            /// <summary>The games' addresses (LanGame.Address) the way to which goes through a tunnel.</summary>
+            public HashSet<string> TunnelTo = new HashSet<string>();
+        }
+
+        private volatile NetFacts? facts;
+        private volatile bool factsReading;
+
+        /// <summary>
+        /// SearchNotice and HostNotice worked out again, every NoticeSeconds while looking, or hosting in the lobby with the
+        /// partner not in (never in a mission: nothing of this costs a frame there). The networks are read on a thread of
+        /// their own (Facts), and the Mac's firewall every FirewallSeconds; the texts use the last ones read.
+        /// </summary>
+        private void Notices(float now)
+        {
+            if (now - noticesAt < NoticeSeconds) return;
+            noticesAt = now;
+            bool looking = sweeping != null && !Hosting;
+            bool waiting = Hosting && !LocalOnly && !PartnerConnected && LastRoom?.Phase == RoomPhases.Lobby;
+            if (!looking && !waiting) facts = null;
+            else if (!factsReading)
+            {
+                factsReading = true;
+                var addresses = looking ? LanGames.Select((g) => g.Address).ToList() : new List<string>();
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        facts = Facts(addresses);
+                    }
+                    catch (Exception e)
+                    {
+                        log.Write($"[lan] no se pueden leer las redes de este equipo: {e.GetType().Name}: {e.Message}");
+                    }
+                    finally
+                    {
+                        factsReading = false;
+                    }
+                });
+            }
+            if (waiting && Mac && now - firewallAt >= FirewallSeconds)
+            {
+                firewallAt = now;
+                _ = Task.Run(() => firewall = MacFirewallShut() is bool shut ? (shut ? 2 : 1) : 0);
+            }
+            string? search = null, hosting = null, searchWhy = null, hostWhy = null;
+            var known = facts;
+            if (looking)
+            {
+                var ours = LanGames.Where((g) => g.Version == Version).ToList();
+                bool tunnel = known != null && (known.TunnelOverHome || LanGames.Any((g) => known.TunnelTo.Contains(g.Address)));
+                if (known != null && known.NoHome) (search, searchWhy) = (Lore.JoinText.NoNetwork(Device), "sin red");
+                else if ((Mac || LanBlind) && lastSweep != null && lastSweep.Blocked) (search, searchWhy) = (Application.platform == RuntimePlatform.IPhonePlayer ? Lore.JoinText.NoLocalNetworkIos(Device) : Lore.JoinText.NoLocalNetworkMac(Version), "sin el permiso de «Red local»");
+                else if (tunnel) (search, searchWhy) = (Lore.JoinText.Vpn, "una VPN o Tailscale en el camino");
+                else if (ours.Count == 0 && LanGames.Count > 0) (search, searchWhy) = (Lore.JoinText.OtherVersion(LanGames[0].Name, LanGames[0].Version, Version), $"solo partidas de otra versión ({LanGames[0].Name} {LanGames[0].Version})");
+                else if (LanGames.Count == 0 && lastSweep != null) (search, searchWhy) = (Lore.JoinText.NoneHeard, "ninguna partida");
+            }
+            if (waiting)
+            {
+                var refusedBy = beaconRefused;
+                if (known != null && known.NoHome) (hosting, hostWhy) = (Lore.JoinText.NoNetwork(Device), "sin red");
+                else if (Mac && refusedBy != null && ClientSession.Why(refusedBy) == Unreach.NoRoute) (hosting, hostWhy) = (Lore.JoinText.NoLocalNetworkMac(Version), "sin el permiso de «Red local»");
+                else if (known != null && known.TunnelOverHome) (hosting, hostWhy) = (Lore.JoinText.Vpn, "una VPN o Tailscale en el camino");
+                else if (firewall == 2) (hosting, hostWhy) = (Lore.JoinText.FirewallMac(Version), "el cortafuegos del Mac no deja entrar");
+            }
+            if (search == SearchNotice && hosting == HostNotice) return;
+            if (search != SearchNotice) log.Write($"[lan] aviso al buscar: {searchWhy ?? "ninguno"}");
+            if (hosting != HostNotice) log.Write($"[lan] aviso en la sala: {hostWhy ?? "ninguno"}");
+            SearchNotice = search;
+            HostNotice = hosting;
+            NoticesChanged?.Invoke();
+        }
+
+        /// <summary>This machine's networks, and the way to each of `games` (address:port), read now: for Notices.</summary>
+        private static NetFacts Facts(IReadOnlyList<string> games)
+        {
+            var networks = HostAddresses.Networks();
+            var read = new NetFacts { NoHome = HostAddresses.NoHome(networks) };
+            if (read.NoHome) return read;
+            read.TunnelOverHome = HostAddresses.TunnelOverHome(networks, HostAddresses.RouteFrom);
+            foreach (var game in games)
+            {
+                var at = game.LastIndexOf(':');
+                if (at > 0 && System.Net.IPAddress.TryParse(game.Substring(0, at), out var ip) && HostAddresses.TunnelOnTheWay(ip, HostAddresses.RouteFrom(ip), networks)) read.TunnelTo.Add(game);
+            }
+            return read;
+        }
+
+        /// <summary>How often the notices are worked out, and the Mac's firewall asked.</summary>
+        private const float NoticeSeconds = 2;
+        private const float FirewallSeconds = 30;
+
+        /// <summary>
+        /// Whether the Mac's firewall keeps everyone out of this app (cause 5 as the host sees it): on, and blocking all or
+        /// this app. Read with socketfilterfw, which answers without being an administrator. Null when it can't be told.
+        /// </summary>
+        private static bool? MacFirewallShut()
+        {
+            const string tool = "/usr/libexec/ApplicationFirewall/socketfilterfw";
+            if (Application.platform != RuntimePlatform.OSXPlayer || !File.Exists(tool)) return null;
+            string? Ask(string arguments)
+            {
+                try
+                {
+                    var start = new System.Diagnostics.ProcessStartInfo(tool, arguments) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+                    using var process = System.Diagnostics.Process.Start(start);
+                    if (process == null) return null;
+                    var said = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit(3000);
+                    return said;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+            var state = Ask("--getglobalstate");
+            if (state == null) return null;
+            if (!state.Contains("enabled")) return false;
+            if (Ask("--getblockall")?.Contains("set to enabled") == true) return true;
+            // Application.dataPath is the bundle's Contents.
+            var app = Directory.GetParent(Application.dataPath)?.FullName;
+            return app != null && Ask($"--getappblocked \"{app}\"")?.Contains("is blocked") == true;
         }
 
         /// <summary>
@@ -752,23 +936,21 @@ namespace Bastion.Client.Net
             old?.Stop();
         }
 
-        /// <summary>The game closed: the port on the router taken back too, waited for when `quitting` (after, nobody would).</summary>
+        /// <summary>The game closed. `quitting`: the app is going (Shut).</summary>
         private void CloseHost(bool quitting = false)
         {
             if (host != null) log.Write("anfitrión cerrado: se avisa a los jugadores");
             announce?.Dispose();
             announce = null;
-            var opened = router;
-            router = null;
-            if (opened != null)
-            {
-                if (quitting) opened.Dispose();
-                else _ = Task.Run(opened.Dispose);
-                routerNews = true;
-            }
+            beaconRefused = null;
             host?.Stop();
             host = null;
             room = null;
+            if (HostNotice != null && !quitting)
+            {
+                HostNotice = null;
+                NoticesChanged?.Invoke();
+            }
         }
 
         // ------------------------------------------------------------- the game
@@ -812,18 +994,33 @@ namespace Bastion.Client.Net
             // Back from sleep: the session makes sure its connection is alive, or opens another to the same seat.
             if (lastFrame != default && (now - lastFrame).TotalSeconds > SleptSeconds) session?.Awake();
             lastFrame = now;
+            bool changed = false;
             while (lanHeard.TryDequeue(out var games))
             {
-                LanGames = games;
-                LanGamesChanged?.Invoke(games);
+                beaconGames = games;
+                changed = true;
             }
-            if (routerNews)
+            while (sweptOne.TryDequeue(out var game))
             {
-                routerNews = false;
-                // While the port is open, the room asks the key of whoever isn't on this machine (Gameplay's review, 10/11, #9).
-                room?.Exposed(router?.State == RouterState.Open);
-                RouterChanged?.Invoke();
+                if (sweeping == null) continue;
+                sweptGames[game.Address] = game;
+                changed = true;
             }
+            while (sweptAll.TryDequeue(out var result))
+            {
+                if (sweeping == null) continue;
+                // The sweep's whole answer: games gone since the last one go.
+                sweptGames.Clear();
+                foreach (var game in result.Games) sweptGames[game.Address] = game;
+                lastSweep = result;
+                changed = true;
+                noticesAt = -100;
+                var said = $"{string.Join(",", result.Games.Select((g) => g.Address))}|{result.Blocked}|{result.Refused > 0}";
+                if (said != sweepSaid) log.Write($"[lan] búsqueda: {result}");
+                sweepSaid = said;
+            }
+            if (changed) MergeGames();
+            Notices(Time.realtimeSinceStartup);
             if (now - errorMinute > TimeSpan.FromMinutes(1))
             {
                 errorMinute = now;

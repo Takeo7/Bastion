@@ -514,7 +514,6 @@ namespace Bastion.UI.App
         public const string CinemaId = "cinematic";
         public const string InterfaceId = "uiScale";
         public const string AutoId = "autoQuality";
-        public const string RouterId = "routerPort";
 
         public const string SoundId = "sound";
         const string VolumePrefix = "volume.";
@@ -532,26 +531,9 @@ namespace Bastion.UI.App
             if (battle != null) rows.AddRange(battle);
             rows.AddRange(Looks());
             rows.Add(Auto());
-            rows.Add(Router());
+            // (No «Abrir el puerto del router» since the 0.14.17: Arturo, «Todo en local».)
             return rows;
         }
-
-        /// <summary>
-        /// Whether hosting opens the game's port on the router, to be joined from the internet (Gameplay's review, 10/11,
-        /// #10: Red's NetLink.RouterWanted, kept in conexion.json; on unless turned off, as before). Turned while hosting, the
-        /// port opens or closes at once. Without NetLink (the labs), as it starts: on.
-        /// </summary>
-        static Hud.SettingView Router() => new Hud.SettingView
-        {
-            Id = RouterId,
-            Label = RouterText.Label,
-            Hint = RouterText.Hint,
-            About = RouterText.About,
-            Choices = new System.Collections.Generic.List<string> { "Sí", "No" },
-            ChoiceTips = new System.Collections.Generic.List<string> { RouterText.YesTip, RouterText.NoTip },
-            On = Bastion.Client.Net.NetLink.Instance == null || Bastion.Client.Net.NetLink.Instance.RouterWanted ? 0 : 1,
-            Tail = true,
-        };
 
         /// <summary>
         /// What a row does in a line, under its name, where the name alone didn't say it (Producto's review, 23/11, B7);
@@ -564,17 +546,6 @@ namespace Bastion.UI.App
             public const string Cinema = "Más contraste y más bruma a lo lejos.";
             public const string Sync = "Que la imagen no se parta al mover la cámara.";
             public const string CapSynced = "Con la sincronía, el límite se redondea hacia arriba según la pantalla: con 60 en una de 144 Hz, va a 72.";
-        }
-
-        /// <summary>The router's row's words (Lore, .dev-snapshots/lore/0.12.17/TEXTOS.md §5; the key's sentence, 27/11).</summary>
-        public static class RouterText
-        {
-            public const string Label = "Abrir el puerto del router";
-            public const string About = "Al alojar una partida, el juego abre su puerto en el router. Así, quien juegue contigo puede entrar por internet con la dirección y la clave. Con el puerto abierto, desde tu red se entra sin clave con «Unirse a…»; quien entra por primera vez por dirección sí la necesita. Con «No», el juego no toca el router: se entra desde tu red o con Tailscale.";
-            /// <summary>Under its name (B7; provisional, Lore reviews the five).</summary>
-            public const string Hint = "Para jugar por internet sin Tailscale.";
-            public const string YesTip = "Se puede entrar por internet";
-            public const string NoTip = "Desde tu red o con Tailscale";
         }
 
         /// <summary>The volumes' names and help (settingsPanel.ts soundSettings), by Red's keys (Bastion.Client.Audio.Volumes).</summary>
@@ -771,11 +742,6 @@ namespace Bastion.UI.App
             else if (id == CinemaId) Cinematic = value == 0;
             else if (id == AutoId) AutoQuality = value == 0;
             else if (id == InterfaceId) InterfaceSize = InterfaceSizes[Mathf.Clamp((int)value, 0, InterfaceSizes.Length - 1)];
-            else if (id == RouterId)
-            {
-                var link = Bastion.Client.Net.NetLink.Instance;
-                if (link != null) link.RouterWanted = value == 0;
-            }
             else if (id == SoundId)
             {
                 if ((value == 1) != Bastion.Client.Audio.Volumes.Muted) Bastion.Client.Audio.Volumes.ToggleMute();

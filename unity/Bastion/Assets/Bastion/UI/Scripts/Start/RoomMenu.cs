@@ -17,7 +17,7 @@ namespace Bastion.UI.Start
     /// half played), «Nueva partida» (its level, on the four cards, and what it replaces or that the partner isn't in),
     /// «Escaramuza» (its sheet: the mission, the map, day or night, start: the `start` message) and «Ir al inicio» (a host
     /// with the partner in is warned first). The two players big in the middle, each in its colour; under them how the
-    /// partner joins, the addresses (the host's, the router's open, the room's key) folded behind «¿No le sale tu partida?».
+    /// partner joins (a line: 0.14.17, all on the house's network).
     /// It reads NetLink.LastRoom and never listens to NetLink.Message: what the host sends waits there for the game, its
     /// snapshot first (AppFlow loads the battle when the room's phase is mission).
     /// </summary>
@@ -33,20 +33,16 @@ namespace Bastion.UI.Start
         string mission;
         bool night;
         bool warned;
-        /// <summary>The addresses unfolded («¿No le sale tu partida?»).</summary>
-        bool addresses;
         /// <summary>main, new (a new game's level and question) or skirmish.</summary>
         string page = "main";
         LevelPicker levels;
         /// <summary>The band's entries and the sheet's keys (StartLook, cuadro 151).</summary>
         StartLook.Entries roomEntries, sheetEntries;
-        /// <summary>Made-up room and addresses for a capture (Preview); null, NetLink's.</summary>
+        /// <summary>A made-up room for a capture (Preview); null, NetLink's.</summary>
         RoomMessage previewRoom;
-        IReadOnlyList<HostAddress> previewAddresses;
         bool previewHosting;
-        RouterState? previewRouter;
-        string previewInternet;
         int previewSlot;
+        string previewNotice;
 
         void OnEnable()
         {
@@ -74,7 +70,6 @@ namespace Bastion.UI.Start
             if (!RoomText.Missions.Any(m => m.Id == mission)) mission = "elimination";
             night = PlayerPrefs.GetInt(NightKey, 0) == 1;
             warned = false;
-            addresses = false;
             page = "main";
             key = null;
             root.Q<Label>("title").text = RoomText.Title.ToUpperInvariant();
@@ -90,35 +85,24 @@ namespace Bastion.UI.Start
         }
 
         /// <summary>
-        /// A room to show without a connection (HudShots.Room): its players, the host's addresses, hosting or not, the page
-        /// (main, new, skirmish; «direcciones», main with the addresses unfolded); the router's state and, open, its address on
-        /// the internet; this app's seat.
+        /// A room to show without a connection (HudShots.Room): its players, hosting or not, the page (main, new, skirmish),
+        /// this app's seat; why the partner may not find the game (as Red's HostNotice).
         /// </summary>
-        public void Preview(RoomMessage room, IReadOnlyList<HostAddress> addresses, bool hosting, string page = "main", RouterState? router = null, string internet = null, int slot = 0)
+        public void Preview(RoomMessage room, bool hosting, string page = "main", int slot = 0, string notice = null)
         {
             previewRoom = room;
-            previewAddresses = addresses;
             previewHosting = hosting;
-            previewRouter = router;
-            previewInternet = internet;
             previewSlot = slot;
-            this.addresses = page == "direcciones";
-            this.page = page == "direcciones" ? "main" : page;
+            previewNotice = notice;
+            this.page = page;
             key = null;
         }
 
         RoomMessage Room => previewRoom ?? link.LastRoom;
-        IReadOnlyList<HostAddress> Addresses => previewAddresses ?? link.Addresses;
         bool Hosting => previewRoom != null ? previewHosting : link.Hosting;
-        /// <summary>Opening the game's port on the router, hosting (Red's RouterPort; Arturo, 01/11): null, not asked (a test app).</summary>
-        RouterState? Router => previewRoom != null ? previewRouter : link.Router;
-        /// <summary>
-        /// Where the partner joins from the internet, with the room's key (Arturo, 01/11: the protocol is public): «83.45.12.7:41391
-        /// · KXRT5», shown and copied whole, to paste as it is in «Unirse por dirección».
-        /// </summary>
-        string Internet => previewRoom != null ? previewInternet : link.Invite ?? link.Internet;
         int Slot => previewRoom != null ? previewSlot : link.Slot;
-        string RoomKey => previewRoom != null ? (previewRouter == RouterState.Open ? "KXRT5" : null) : link.Key;
+        /// <summary>Hosting, why the partner may not find or reach this game, in Lore's words (Red's HostNotice, 0.14.17); null, none.</summary>
+        string HostNotice => previewRoom != null ? previewNotice : link.HostNotice;
 
         void Update()
         {
@@ -127,7 +111,7 @@ namespace Bastion.UI.Start
             // Drawn again only when who is in, their state, or the choices change.
             var k = room == null ? "" : string.Join("|", room.Players.Select(p => $"{p.Slot}:{p.Name}:{p.Connected}:{p.Away}:{p.Color}"));
             var saved = room?.SavedCampaign;
-            k += $"#{Hosting}#{mission}#{night}#{warned}#{addresses}#{page}#{(saved != null ? RoomText.Saved(saved) + saved.GameLevel : "")}#{room?.SetAside}#{room?.Restored}#{Router}#{Internet}#{RoomKey}";
+            k += $"#{Hosting}#{mission}#{night}#{warned}#{page}#{(saved != null ? RoomText.Saved(saved) + saved.GameLevel : "")}#{room?.SetAside}#{room?.Restored}#{HostNotice}";
             // One chosen always; the arrows and Intro on the band's column.
             if (page == "main")
             {
@@ -306,70 +290,17 @@ namespace Bastion.UI.Start
         }
 
         /// <summary>
-        /// How the partner joins, hosting while they aren't in (lobby.ts invite; cuadro 124: the address hidden): the line of
-        /// where they will see this game, and «¿No le sale tu partida?», which unfolds the addresses: the host's, the default
-        /// route's first; the router's (Arturo, 01/11: over the internet without Tailscale), its address once the port is open,
-        /// a line while it opens or why it won't; the room's key; the rest folded. On iOS nothing is announced (NetLink.LanBlind):
-        /// the addresses at once, the only way in.
+        /// How the partner joins, hosting while they aren't in (lobby.ts invite): the line of where they will see this game
+        /// (0.14.17, Arturo: «Todo en local», no addresses, router nor key), and under it why they may not, when the app knows.
         /// </summary>
         void DrawInvite(List<PlayerInfo> players)
         {
             var invite = root.Q("invite");
             invite.Clear();
             if (!Hosting || players.Count(p => p.Connected) >= 2) return;
-            var list = Addresses ?? new List<HostAddress>();
-            var router = Router;
-            var internet = router == RouterState.Open ? Internet : null;
-            if (list.Count == 0 && internet == null) return;
-            var blind = NetLink.LanBlind;
             var plate = Ui.El("room__invite-plate", invite);
-            if (blind) Ui.Text(RoomText.InviteBlind, "room__invite-line", plate);
-            else
-            {
-                Ui.Text(RoomText.InviteSeen(players.FirstOrDefault(p => p.Slot == Slot)?.Name), "room__invite-line", plate);
-                var more = new Button(() =>
-                {
-                    addresses = !addresses;
-                    key = null;
-                }) { text = (addresses ? "▾ " : "▸ ") + RoomText.NotSeen };
-                more.AddToClassList("room__more");
-                // (Out of UI Toolkit's own navigation, as the entries: the review.)
-                more.focusable = false;
-                plate.Add(more);
-                if (!addresses) return;
-            }
-            var box = Ui.El("room__addresses", plate);
-            if (!blind) Ui.Text(RoomText.InviteAddress, "room__invite-line", box);
-            if (list.Count > 0) Address(box, list[0]);
-            if (internet != null) Address(box, new HostAddress { Address = internet, Kind = "internet" });
-            else if (router != null && router != RouterState.Open) Ui.Text(RoomText.RouterLine(router.Value), router == RouterState.Trying ? "room__router" : "room__router room__router--off", box);
-            // The room's key on its own line, with the internet's address or without it: asked of whoever comes from the
-            // internet (an IPv6 address too, the port closed or not), and from the house while the router's port is open, where
-            // what is typed is the house's address and the key (Red, 0.12.17 and 0.12.18; Gameplay's review, 10/11, #9; Lore).
-            if (RoomKey is string k) Ui.Text(RoomText.KeyLine(k), "room__router", box);
-            if (list.Count > 1)
-            {
-                var others = new Foldout { text = RoomText.OtherAddresses(list.Count - 1), value = false };
-                for (var i = 1; i < list.Count; i++) Address(others, list[i]);
-                box.Add(others);
-            }
-        }
-
-        static void Address(VisualElement parent, HostAddress a)
-        {
-            Ui.Text(a.Kind == "tailscale" ? RoomText.Tailscale : a.Kind == "internet" ? RoomText.Internet : RoomText.Lan, "room__address-kind", parent);
-            var row = Ui.El("room__address", parent);
-            Ui.Text(a.Address, "room__address-text", row);
-            Button copy = null;
-            copy = new Button(() =>
-            {
-                GUIUtility.systemCopyBuffer = a.Address;
-                copy.text = RoomText.Copied;
-                copy.schedule.Execute(() => copy.text = RoomText.Copy).StartingIn(1500);
-            }) { text = RoomText.Copy };
-            copy.AddToClassList("room__copy");
-            copy.focusable = false;
-            row.Add(copy);
+            Ui.Text(RoomText.InviteSeen(players.FirstOrDefault(p => p.Slot == Slot)?.Name), "room__invite-line", plate);
+            if (HostNotice is string why) Ui.Text(why, "room__invite-why", plate);
         }
 
         /// <summary>A row of choices, the chosen one marked; a click picks one and draws again.</summary>

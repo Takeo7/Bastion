@@ -54,7 +54,7 @@ namespace Bastion.UI.EditorTools
 
         /// <summary>
         /// The start screen (StartScreen with Red's NetLink; 0.12.24): the main menu. `BASTION_INICIO=<page>[,guardada][,red=<name>]`
-        /// opens a page of it (menu, nombre, nueva, multijugador, direccion, ajustes), with a game saved or not, and one
+        /// opens a page of it (menu, nombre, nueva, multijugador, multijugador-tarde, ajustes), with a game saved or not, and one
         /// heard on the network or not (StartScreen.Preview). Over Arte's backdrop, shot from a camera that follows its own.
         /// </summary>
         public static void Entry()
@@ -74,7 +74,10 @@ namespace Bastion.UI.EditorTools
             var parts = ask.Split(',');
             var heard = System.Array.Find(parts, p => p.StartsWith("red="))?.Substring(4);
             var name = System.Array.Find(parts, p => p.StartsWith("nombre="))?.Substring(7);
-            start.Preview(System.Array.IndexOf(parts, "guardada") >= 0, heard, parts[0], name);
+            // («otraversion»: the game heard is of the 0.14.15, another version's; «multijugador-tarde», nothing found after a
+            // sweep; «motivo=vpn|sinred», why it may not come, as Red's SearchNotice says it.)
+            var notice = System.Array.Find(parts, p => p.StartsWith("motivo="))?.Substring(7);
+            start.Preview(System.Array.IndexOf(parts, "guardada") >= 0, heard, parts[0], name, System.Array.IndexOf(parts, "otraversion") >= 0, notice);
         }
 
         /// <summary>

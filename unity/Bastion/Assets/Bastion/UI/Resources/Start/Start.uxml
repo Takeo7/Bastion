@@ -2,8 +2,8 @@
     <!--
         The start screen (Arturo's notes of 14/11, menu-inicial p1 and p2; 0.12.24), over Arte's scene. The main menu:
         BASTIÓN at the top left and the keys in a column under it, on a dark band that fades into the scene. «Partida
-        multijugador»: two cards in the middle, to host and to join. The name, a new game over a saved one and joining by
-        address are asked in a small plate where the keys were. Ajustes is the game's menu on its own page (GameMenu).
+        multijugador»: two cards in the middle, to host and to join. The name and a new game over a saved one are asked in a
+        small plate where the keys were (no address since the 0.14.17). Ajustes is the game's menu on its own page (GameMenu).
         Filled by StartScreen.cs against Red's NetLink.
     -->
     <Style src="../Hud/Mixta.uss" />
@@ -46,14 +46,6 @@
             <ui:VisualElement name="name-box" class="start__field">
                 <ui:Label name="name-label" class="start__label" />
                 <ui:TextField name="name" class="start__input" max-length="20" />
-            </ui:VisualElement>
-            <ui:VisualElement name="address-box" class="start__field">
-                <ui:Label name="address-label" class="start__label" />
-                <ui:TextField name="address" class="start__input" />
-            </ui:VisualElement>
-            <ui:VisualElement name="key-box" class="start__field">
-                <ui:Label name="key-label" class="start__label" />
-                <ui:TextField name="key" class="start__input start__input--key" max-length="12" />
             </ui:VisualElement>
             <ui:VisualElement class="start__row">
                 <ui:Button name="go" class="start__key start__key--go font-title" />

@@ -8,8 +8,8 @@ namespace Bastion.Net
 {
     /// <summary>
     /// Where the players' apps connect (docs/UNITY.md, Red): a TCP port on every address of the host's machine, so a
-    /// partner reaches it on the local network or by Tailscale, and the host's own app by 127.0.0.1, as one more. Each
-    /// connection comes out of `Connected` already started.
+    /// partner reaches it on the local network, and the host's own app by 127.0.0.1, as one more (the room takes no one
+    /// from outside the house: Room.Connect). Each connection comes out of `Connected` already started.
     /// </summary>
     public sealed class TcpHost : IDisposable
     {

@@ -301,31 +301,11 @@ namespace Bastion.UI.Hud
             if (!string.IsNullOrEmpty(tip)) tips?.Attach(entry, tip);
         }
 
-        /// <summary>
-        /// How the partner joins (InviteView; Gameplay, 14/11): its line, each address under what it is with «Copiar» (the
-        /// internet's with the key, whole, as the room's menu copies it), the router's line and the key's.
-        /// </summary>
+        /// <summary>How the partner joins (InviteView; Gameplay, 14/11): its line (0.14.17: no addresses, router nor key).</summary>
         void Invite(VisualElement card, InviteView v)
         {
             var box = Ui.El("game-menu__invite", card);
             if (!string.IsNullOrEmpty(v.Line)) Ui.Text(v.Line, "game-menu__invite-line", box);
-            foreach (var (kind, address) in v.Addresses)
-            {
-                Ui.Text(kind, "game-menu__invite-kind", box);
-                var row = Ui.El("game-menu__invite-row", box);
-                Ui.Text(address, "game-menu__invite-address", row);
-                Button copy = null;
-                copy = new Button(() =>
-                {
-                    GUIUtility.systemCopyBuffer = address;
-                    copy.text = v.Copied;
-                    copy.schedule.Execute(() => copy.text = v.Copy).StartingIn(1500);
-                }) { text = v.Copy };
-                copy.AddToClassList("game-menu__invite-copy");
-                row.Add(copy);
-            }
-            if (!string.IsNullOrEmpty(v.Router)) Ui.Text(v.Router, "game-menu__invite-note", box);
-            if (!string.IsNullOrEmpty(v.Key)) Ui.Text(v.Key, "game-menu__invite-note", box);
         }
 
         void BackTo(VisualElement card, string page)

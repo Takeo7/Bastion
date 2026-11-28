@@ -111,7 +111,7 @@
     background-color: rgba(236, 235, 230, 0.92);
 }
 
-/* How the partner joins: a line, and the addresses behind «¿No le sale tu partida?». */
+/* How the partner joins: a line (0.14.17: no addresses), and why they may not see the game when the app knows it. */
 .room__invite {
     width: 564px;
     margin-top: 18px;
@@ -130,68 +130,13 @@
     color: #dfe2dc;
 }
 
-.room__more {
-    align-self: flex-start;
-    margin: 6px 0 0 0;
-    padding: 2px 0;
-    font-size: 15px;
-    -unity-font-style: bold;
-    color: var(--t-accent);
-    background-color: rgba(0, 0, 0, 0);
-    background-image: none;
-    border-width: 0;
-}
-
-.room__more:hover {
-    color: #ffffff;
-    background-color: rgba(0, 0, 0, 0);
-}
-
-.room__addresses {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top-width: 1px;
-    border-top-color: rgba(196, 198, 194, 0.2);
-}
-
-.room__addresses > * {
+/* Why the partner may not see the game, when the app knows it (0.14.17: a VPN, no network, the Mac's «Red local»): the
+   amber of the stage map's «Sin plaza libre» (the theme's --t-warn is white). */
+.room__invite-why {
     margin-top: 6px;
-}
-
-.room__address {
-    flex-direction: row;
-    align-items: center;
-}
-
-.room__address-text {
-    flex-grow: 1;
-    padding: 3px 8px;
-    font-size: 15px;
-    background-color: var(--m-well);
-}
-
-.room__address-kind {
-    font-size: 11px;
-    color: var(--t-muted);
-    margin-bottom: 1px;
-}
-
-/* The router's port while it opens (muted), or why it won't (amber); the room's key. */
-.room__router {
     font-size: 13px;
-    color: var(--t-muted);
     white-space: normal;
-}
-
-/* The amber of the stage map's «Sin plaza libre»: the theme's --t-warn is white. */
-.room__router--off {
     color: rgb(242, 199, 115);
-}
-
-.room__copy {
-    margin-left: 6px;
-    padding: 3px 10px;
-    font-size: 12px;
 }
 
 /* The plate in the middle: a new game's four levels wide, the skirmish's sheet narrower. */

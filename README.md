@@ -17,9 +17,7 @@ La última versión está en las [releases de GitHub](https://github.com/Takeo7/
 - **Windows:** sin firmar: «Más información» → «Ejecutar de todas formas». Se construye desde el Mac y aún no se ha probado en un PC.
 - **Los dos, con la misma versión.**
 
-Para jugar juntos, uno pulsa «Alojar la partida» y el otro entra desde su app:
-- **En la misma red:** la partida sale en «Partidas en tu red». Si no sale, «Unirse por dirección», con la dirección que se ve en el menú principal de quien aloja.
-- **Por internet:** con «Abrir el puerto del router» en Ajustes (viene en «Sí»), quien aloja ve su dirección «Por internet» y la clave de la partida. El otro las escribe juntas en «Unirse por dirección». Si el router no deja abrir el puerto, Tailscale en los dos ordenadores, con la dirección «Con Tailscale».
+Para jugar juntos, los dos en la misma red de casa, por wifi o por cable (no en la wifi de invitados): uno pulsa «Alojar» en «Multijugador», y al otro le sale «Unirse a …» en esa misma pantalla. Desde la 0.14.17 no se juega por internet: ni dirección, ni clave, ni router, ni Tailscale. Si la partida no sale o no deja entrar, el juego dice por qué cuando lo sabe.
 
 La partida guardada, `red.log` y los ajustes de red están en la carpeta de datos de la app:
 - Mac: `~/Library/Application Support/Bastion-Unity/Bastion/`

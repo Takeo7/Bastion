@@ -115,9 +115,6 @@ namespace Bastion.Engine.Tests
             public Room Room;
             private int peers;
 
-            /// <summary>The room's key, to join from the internet.</summary>
-            public const string Key = "KXRT5";
-
             public Rig()
             {
                 Room = Make();
@@ -129,7 +126,7 @@ namespace Bastion.Engine.Tests
             public Room Make()
             {
                 var store = new SaveStore(SavePath, (line) => Log.Add(line));
-                return new Room(store, Rules, "1.0.0", new[] { new HostAddress { Address = "192.168.1.20", Kind = "lan" } }, Clock, new Rng(7), key: Key);
+                return new Room(store, Rules, "1.0.0", new[] { new HostAddress { Address = "192.168.1.20" } }, Clock, new Rng(7));
             }
 
             /// <summary>A player's end of a new connection to the room, from the local network unless `peer` says where.</summary>
@@ -147,14 +144,11 @@ namespace Bastion.Engine.Tests
                 Room.Pump();
             }
 
-            /// <summary>
-            /// From the house's network unless `peer` says where; there, with the room's key unless `key` says one (asked
-            /// while the router's port is open: Gameplay's review, 10/11, #9). From elsewhere, `key` alone.
-            /// </summary>
-            public MemoryEnd Join(string name, string? token = null, string version = "1.0.0", string? peer = null, string? key = null)
+            /// <summary>From the house's network unless `peer` says where.</summary>
+            public MemoryEnd Join(string name, string? token = null, string version = "1.0.0", string? peer = null)
             {
                 var player = Open(peer);
-                Say(player, new { t = "hello", name, token, version, key = key ?? (peer == null ? Key : null) });
+                Say(player, new { t = "hello", name, token, version });
                 return player;
             }
 
@@ -245,110 +239,88 @@ namespace Bastion.Engine.Tests
             Assert.Single(rig.Rules.Created);
         }
 
-        [Fact]
-        public void WithTheRoutersPortOpenAJoinFromTheHouseBringsTheKey()
+        [Theory]
+        [InlineData("192.168.1.30:5000", true)]
+        [InlineData("10.0.0.7:5000", true)]
+        [InlineData("172.20.0.4:5000", true)]
+        [InlineData("169.254.3.4:5000", true)]
+        [InlineData("127.0.0.1:6000", true)]
+        [InlineData("[::1]:5000", true)]
+        [InlineData("[fe80::1]:5000", true)]
+        [InlineData("83.45.12.7:5000", false)]
+        [InlineData("100.101.12.7:40000", false)]
+        [InlineData("[2a01:4f8:c0c:1234::1]:5000", false)]
+        [InlineData("[::ffff:83.45.12.7]:5000", false)]
+        [InlineData("[fd7a:115c:a1e0::1]:5000", false)]
+        public void OnlyTheHouseComesIn(string peer, bool comes)
         {
-            // Gameplay's review, 10/11, #9: a router that rewrites where it comes from, a double NAT or a tunnel bring the
-            // internet in looking like the house. While the port is open: the key or a seat's token, but on this machine.
+            // Arturo, 28/11: «Todo en local». The internet and Tailscale (100.64/10, fd7a:115c:a1e0::/48) are closed as
+            // they come, with nothing said: a port a router keeps open lets no one in.
             using var rig = new Rig();
-            var ana = rig.Join("Ana");
-            var token = (string)ana.Take("welcome").Single()["token"]!;
-            ana.Close("se va");
-            rig.Room.Exposed(true);
-            rig.Room.Pump();
-            var pepe = rig.Join("Pepe", key: "");
-            Assert.Equal("Esta partida está abierta a internet, así que hace falta su clave. Quien la aloja la ve en su pantalla o en su «Menú», junto a la dirección. Escribe las dos en «Unirse por dirección».", (string?)pepe.Take("error").Single()["message"]);
-            Assert.True(pepe.IsClosed);
+            var someone = rig.Join("Ana", peer: peer);
+            Assert.Equal(comes, someone.Take("welcome").Count == 1);
+            Assert.Equal(!comes, someone.IsClosed);
+            Assert.Equal(comes ? 0 : 1, rig.Log.Count((l) => l.Contains("no es de la red de casa")));
+        }
+
+        [Fact]
+        public void TheOutsideIsNotedOnceAMinute()
+        {
+            using var rig = new Rig();
+            for (var i = 0; i < 5; i++) rig.Join("Luis", peer: $"203.0.113.9:{40000 + i}");
+            Assert.Single(rig.Log, (l) => l.Contains("rechaza 203.0.113.9:40000: no es de la red de casa"));
+            rig.Advance(60_000);
+            rig.Join("Luis", peer: "203.0.113.9:41000");
+            Assert.Equal(2, rig.Log.Count((l) => l.Contains("no es de la red de casa")));
+            Assert.Empty(rig.Room.Summary().players);
+        }
+
+        [Fact]
+        public void TheCardGoesInWithNothingButTheName()
+        {
+            // The beacon says no key since the 0.14.17, and the room asks none.
+            using var rig = new Rig();
+            var heard = LanBeacon.Read(LanBeacon.Beacon(41391, "mac-de-arturo", "1.0.0", Array.Empty<string>(), "lobby"), IPAddress.Parse("192.168.1.20"))!;
+            Assert.Equal("192.168.1.20:41391", heard.Address);
+            Assert.Equal(0, (int)rig.Join("Ana").Take("welcome").Single()["slot"]!);
             Assert.Equal(1, (int)rig.Join("Pepe").Take("welcome").Single()["slot"]!);
-            // Her token alone takes Ana back.
-            var back = rig.Join("Ana", token, key: "");
-            Assert.Equal(0, (int)back.Take("welcome").Single()["slot"]!);
-            Assert.Equal(new[] { "Ana", "Pepe" }, rig.Room.Summary().players);
         }
 
         [Fact]
-        public void ThisMachineNeverBringsTheKey()
+        public void AnOfflineSeatIsTakenBackByItsName()
         {
-            using var rig = new Rig();
-            rig.Room.Exposed(true);
-            rig.Room.Pump();
-            var ana = rig.Join("Ana", peer: "127.0.0.1:6000");
-            Assert.Equal(0, (int)ana.Take("welcome").Single()["slot"]!);
-            ana.Close("se va");
-            rig.Room.Pump();
-            // Back by name, nor then.
-            Assert.Equal(0, (int)rig.Join("Ana", peer: "127.0.0.1:6001").Take("welcome").Single()["slot"]!);
-        }
-
-        [Fact]
-        public void TheCardGoesInWithTheKeyItHeard()
-        {
-            // Cuadro 186 (Arturo, 27/11): a game heard in the house brings the room's key, and the card joins with it while
-            // the router's port is open. Typed without it, refused as before (#9); an earlier hosting's key, refused too.
-            using var rig = new Rig();
-            rig.Room.Exposed(true);
-            rig.Room.Pump();
-            var from = IPAddress.Parse("192.168.1.20");
-            var heard = LanBeacon.Read(LanBeacon.Beacon(41391, "mac-de-arturo", "1.0.0", Array.Empty<string>(), "lobby", rig.Room.Key), from)!;
-            Assert.Equal(0, (int)rig.Join("Ana", key: heard.Key).Take("welcome").Single()["slot"]!);
-            var typed = rig.Join("Pepe", key: "");
-            Assert.Equal("Esta partida está abierta a internet, así que hace falta su clave. Quien la aloja la ve en su pantalla o en su «Menú», junto a la dirección. Escribe las dos en «Unirse por dirección».", (string?)typed.Take("error").Single()["message"]);
-            Assert.True(typed.IsClosed);
-            var old = LanBeacon.Read(LanBeacon.Beacon(41391, "mac-de-arturo", "1.0.0", Array.Empty<string>(), "lobby", "ZZZZ9"), from)!;
-            var stale = rig.Join("Pepe", key: old.Key);
-            Assert.Equal("Esa clave no es la de esta partida: cambia cada vez que se aloja. Pide la de ahora a quien la aloja.", (string?)stale.Take("error").Single()["message"]);
-            Assert.True(stale.IsClosed);
-            Assert.Equal(new[] { "Ana" }, rig.Room.Summary().players);
-        }
-
-        [Fact]
-        public void WithThePortClosedTheHouseJoinsAsBefore()
-        {
-            using var rig = new Rig();
-            rig.Room.Exposed(true);
-            rig.Room.Exposed(false);
-            rig.Room.Pump();
-            Assert.Equal(0, (int)rig.Join("Ana", key: "").Take("welcome").Single()["slot"]!);
-        }
-
-        [Fact]
-        public void AnOfflineSeatByItsNameAsksTheKeyOnlyWithTheRoutersPortOpen()
-        {
-            // From the house with the port closed, as before (Gameplay, 10/11: the token is kept by the host's address,
-            // which changes at home); with it open, a name is anyone's to type (#9): the key.
+            // From another computer of the house, without the token (it is kept by the host's address, which changes at home).
             using var rig = new Rig();
             var ana = rig.Join("Ana");
             var token = (string)ana.Take("welcome").Single()["token"]!;
             ana.Close("otro ordenador");
             rig.Room.Pump();
             rig.Join("Pepe");
-            var back = rig.Join("ANA", key: "");
-            var welcome = back.Take("welcome").Single();
-            Assert.Equal(0, (int)welcome["slot"]!);
-            Assert.Equal(token, (string?)welcome["token"]);
-            back.Close("otro ordenador");
-            rig.Room.Exposed(true);
-            rig.Room.Pump();
-            var again = rig.Join("ANA", key: "");
-            Assert.Equal("Esta partida está abierta a internet, así que hace falta su clave. Quien la aloja la ve en su pantalla o en su «Menú», junto a la dirección. Escribe las dos en «Unirse por dirección».", (string?)again.Take("error").Single()["message"]);
-            Assert.True(again.IsClosed);
-            welcome = rig.Join("ANA").Take("welcome").Single();
+            var welcome = rig.Join("ANA").Take("welcome").Single();
             Assert.Equal(0, (int)welcome["slot"]!);
             Assert.Equal(token, (string?)welcome["token"]);
         }
 
-        [Theory]
-        [InlineData("[2a01:4f8:c0c:1234::1]:5000", true)]
-        [InlineData("[::ffff:83.45.12.7]:5000", true)]
-        [InlineData("[fd7a:115c:a1e0::1]:5000", false)]
-        [InlineData("[fe80::1]:5000", false)]
-        [InlineData("[::1]:5000", false)]
-        public void AnIPv6FromTheInternetBringsTheKey(string peer, bool asked)
+        [Fact]
+        public void WhoIsAnsweredAsTheBeaconWouldAndClosed()
         {
-            // Once they came in as the house's (#9): only IPv4 was the internet's.
+            // LanSweep (cuadro 199): another app's start screen asks whether there is a game here, without a seat.
             using var rig = new Rig();
-            var someone = rig.Join("Ana", peer: peer);
-            Assert.Equal(asked, someone.Take("welcome").Count == 0);
+            var ana = rig.Join("Ana");
+            var who = rig.Open();
+            rig.Say(who, new { t = "who" });
+            var here = who.Take("here").Single();
+            Assert.Equal("Ana", (string?)here["name"]);
+            Assert.Equal(new[] { "Ana" }, here["players"]!.Select((p) => (string)p!).ToArray());
+            Assert.Equal("lobby", (string?)here["phase"]);
+            Assert.Equal("1.0.0", (string?)here["version"]);
+            Assert.True(who.IsClosed);
+            rig.Room.Pump();
+            Assert.Contains(rig.Log, (l) => l.Contains("(buscaba partidas)"));
+            // Ana goes on, and her seat is the only one.
+            Assert.False(ana.IsClosed);
+            Assert.Equal(new[] { "Ana" }, rig.Room.Summary().players);
+            Assert.Equal(1, (int)rig.Join("Pepe").Take("welcome").Single()["slot"]!);
         }
 
         [Fact]
@@ -421,73 +393,6 @@ namespace Bastion.Engine.Tests
             Assert.Equal(1, (int)welcome["slot"]!);
             Assert.NotEqual(token, (string?)welcome["token"]);
             Assert.Equal("Luis", (string?)Players(Last(luis, "room"))[1]["name"]);
-        }
-
-        [Fact]
-        public void FromTheInternetAnOfflineSeatIsOnlyItsOwnPlayers()
-        {
-            using var rig = new Rig();
-            rig.Join("Ana");
-            var pepe = rig.Join("Pepe", peer: "83.45.12.7:51000", key: Rig.Key);
-            var token = (string)pepe.Take("welcome").Single()["token"]!;
-            pepe.Close("se cae");
-            rig.Room.Pump();
-            // Someone else, through the port the router opened and with the key: for them the game is full.
-            var luis = rig.Join("Luis", peer: "203.0.113.9:40000", key: Rig.Key);
-            Assert.Equal("La partida ya tiene dos jugadores.", (string?)luis.Take("error").Single()["message"]);
-            // Pepe from another address on the internet, by his name and the key: his seat, and his token.
-            var back = rig.Join("Pepe", peer: "198.51.100.4:40001", key: "kxrt5").Take("welcome").Single();
-            Assert.Equal(1, (int)back["slot"]!);
-            Assert.Equal(token, (string?)back["token"]);
-        }
-
-        [Fact]
-        public void FromTheInternetOnlyWithTheKey()
-        {
-            using var rig = new Rig();
-            rig.Join("Ana");
-            var none = rig.Join("Pepe", peer: "83.45.12.7:51000");
-            Assert.StartsWith("Por internet hace falta la clave", (string?)none.Take("error").Single()["message"]);
-            Assert.True(none.IsClosed);
-            var wrong = rig.Join("Pepe", peer: "83.45.12.7:51001", key: "KXRT4");
-            Assert.StartsWith("Esa clave no es la de esta partida", (string?)wrong.Take("error").Single()["message"]);
-            // The local network and Tailscale, as ever.
-            Assert.Single(rig.Join("Pepe", peer: "100.101.12.7:40000").Take("welcome"));
-        }
-
-        [Fact]
-        public void ASeatsTokenNeedsNoKey()
-        {
-            using var rig = new Rig();
-            var pepe = rig.Join("Pepe", peer: "83.45.12.7:51000", key: " kxr-t5 ");
-            var token = (string)pepe.Take("welcome").Single()["token"]!;
-            pepe.Close("se cae");
-            rig.Room.Pump();
-            var back = rig.Join("Pepe", token, peer: "198.51.100.4:40001").Take("welcome").Single();
-            Assert.Equal(token, (string?)back["token"]);
-            // A token of no seat is no key.
-            Assert.StartsWith("Por internet hace falta", (string?)rig.Join("Luis", "ficha-falsa", peer: "203.0.113.9:40000").Take("error").Single()["message"]);
-        }
-
-        [Fact]
-        public void TooManyWrongKeysShutAnAddressOut()
-        {
-            using var rig = new Rig();
-            for (var i = 0; i < Room.KeyTries; i++) rig.Join("Pepe", peer: $"203.0.113.9:{40000 + i}", key: "AAAAA");
-            // Shut out, the right key and all; another address isn't.
-            Assert.StartsWith("Demasiadas claves equivocadas", (string?)rig.Join("Pepe", peer: "203.0.113.9:41000", key: Rig.Key).Take("error").Single()["message"]);
-            Assert.Single(rig.Join("Ana", peer: "83.45.12.7:51000", key: Rig.Key).Take("welcome"));
-            rig.Advance(Room.KeyShutMs);
-            Assert.Single(rig.Join("Pepe", peer: "203.0.113.9:41001", key: Rig.Key).Take("welcome"));
-            Assert.Contains(rig.Log, (l) => l.Contains("203.0.113.9: 10 claves equivocadas"));
-        }
-
-        [Fact]
-        public void AKeyIsFiveOfItsSymbols()
-        {
-            var keys = Enumerable.Range(0, 200).Select((_) => new Room(new SaveStore(Path.Combine(Path.GetTempPath(), "bastion-clave-" + Guid.NewGuid().ToString("N"), "save.json"), null), new FakeRules(), "1.0.0").Key).ToList();
-            Assert.All(keys, (k) => Assert.Matches($"^[{Room.KeyAlphabet}]{{{Room.KeyLength}}}$", k));
-            Assert.True(keys.Distinct().Count() > 190);
         }
 
         [Fact]

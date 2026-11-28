@@ -8,13 +8,11 @@ namespace Bastion.UI.Hud
 {
     /// <summary>
     /// The room menu with a made-up room, for captures without a network (HudShots.Room): Arturo hosting and in, Ana
-    /// still to come, two addresses to give her. BASTION_SALA: «campana», a game saved (chapter 1, row 3, Medio); «pregunta»,
-    /// its «Nueva partida» (the level); «escaramuza», the skirmish's sheet; «direcciones», the addresses unfolded («¿No le sale
-    /// tu partida?»). BASTION_SALA_DOS=1: Ana in too, in her colour; BASTION_SALA_ANA=1, seen from Ana's app (her seat, not
-    /// hosting); BASTION_SALA_NIVEL: the saved game's level (LevelIds). BASTION_SALA_APARTE=1:
-    /// the campaign of before set aside, its line. BASTION_SALA_ROUTER:
-    /// the router's state (trying, open, norouter, shared, refused), open with 83.45.12.7:41391 and its key; BASTION_SALA_ABIERTO=1,
-    /// the other addresses unfolded, to see them all.
+    /// still to come. BASTION_SALA: «campana», a game saved (chapter 1, row 3, Medio); «pregunta», its «Nueva partida» (the
+    /// level); «escaramuza», the skirmish's sheet. BASTION_SALA_DOS=1: Ana in too, in her colour; BASTION_SALA_ANA=1, seen
+    /// from Ana's app (her seat, not hosting); BASTION_SALA_NIVEL: the saved game's level (LevelIds). BASTION_SALA_APARTE=1:
+    /// the campaign of before set aside, its line. BASTION_SALA_MOTIVO=vpn|cortafuegos: why Ana may not find the game, as
+    /// Red's HostNotice says it. (No addresses, router nor key since the 0.14.17.)
     /// </summary>
     [RequireComponent(typeof(RoomMenu))]
     public sealed class RoomLab : MonoBehaviour
@@ -26,11 +24,6 @@ namespace Bastion.UI.Hud
                 Phase = RoomPhases.Lobby,
                 Players = new List<PlayerInfo> { new PlayerInfo { Slot = 0, Name = "Arturo", Color = "#a78bfa", Connected = true } },
             };
-            var addresses = new List<HostAddress>
-            {
-                new HostAddress { Address = "192.168.1.20:41391", Kind = "lan" },
-                new HostAddress { Address = "100.101.12.7:41391", Kind = "tailscale" },
-            };
             var which = System.Environment.GetEnvironmentVariable("BASTION_SALA") ?? "";
             var level = System.Environment.GetEnvironmentVariable("BASTION_SALA_NIVEL");
             if (which == "campana" || which == "pregunta" || System.Environment.GetEnvironmentVariable("BASTION_SALA_GUARDADA") == "1")
@@ -40,24 +33,14 @@ namespace Bastion.UI.Hud
             if (two || ana) room.Players.Add(new PlayerInfo { Slot = 1, Name = "Ana", Color = "#f59e0b", Connected = true });
             // BASTION_SALA_APARTE=1: the campaign of before the runs set aside (Red's room, 16/11), its line under the choices.
             if (System.Environment.GetEnvironmentVariable("BASTION_SALA_APARTE") == "1") room.SetAside = "save.antes-de-las-runs.json";
-            var router = System.Environment.GetEnvironmentVariable("BASTION_SALA_ROUTER") switch
+            var page = which == "pregunta" ? "new" : which == "escaramuza" ? "skirmish" : "main";
+            var notice = System.Environment.GetEnvironmentVariable("BASTION_SALA_MOTIVO") switch
             {
-                "trying" => RouterState.Trying,
-                "open" => RouterState.Open,
-                "norouter" => RouterState.NoRouter,
-                "shared" => RouterState.Shared,
-                "refused" => RouterState.Refused,
-                _ => (RouterState?)null,
+                "vpn" => Bastion.Engine.Lore.JoinText.Vpn,
+                "cortafuegos" => Bastion.Engine.Lore.JoinText.FirewallMac("0.14.17"),
+                _ => null,
             };
-            var page = which == "pregunta" ? "new" : which == "escaramuza" ? "skirmish" : which == "direcciones" ? "direcciones" : "main";
-            GetComponent<RoomMenu>().Preview(room, addresses, !ana, page, router, router == RouterState.Open ? "83.45.12.7:41391 · KXRT5" : null, ana ? 1 : 0);
-        }
-
-        void Update()
-        {
-            if (System.Environment.GetEnvironmentVariable("BASTION_SALA_ABIERTO") != "1") return;
-            var more = GetComponent<UIDocument>().rootVisualElement.Q<Foldout>();
-            if (more != null && !more.value) more.value = true;
+            GetComponent<RoomMenu>().Preview(room, !ana, page, ana ? 1 : 0, notice);
         }
     }
 }
