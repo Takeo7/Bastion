@@ -654,7 +654,9 @@ namespace Bastion.Client.Effects
             }
             finally
             {
-                DestroyNow(streak.gameObject);
+                // (Gone already when the app closes with it in flight: the cancellation comes after the scene's objects are
+                // destroyed, and its gameObject threw. The same in every finally here. Producto, 29/11.)
+                if (streak != null) DestroyNow(streak.gameObject);
             }
         }
 
@@ -747,7 +749,7 @@ namespace Bastion.Client.Effects
             }
             finally
             {
-                DestroyNow(missile.gameObject);
+                if (missile != null) DestroyNow(missile.gameObject);
             }
         }
 
@@ -800,7 +802,7 @@ namespace Bastion.Client.Effects
             }
             finally
             {
-                DestroyNow(shell.gameObject);
+                if (shell != null) DestroyNow(shell.gameObject);
             }
         }
 
@@ -922,8 +924,8 @@ namespace Bastion.Client.Effects
             }
             finally
             {
-                DestroyNow(bottle.gameObject);
-                DestroyNow(halo.gameObject);
+                if (bottle != null) DestroyNow(bottle.gameObject);
+                if (halo != null) DestroyNow(halo.gameObject);
             }
         }
 
@@ -1066,7 +1068,7 @@ namespace Bastion.Client.Effects
             }
             finally
             {
-                DestroyNow(fire.gameObject);
+                if (fire != null) DestroyNow(fire.gameObject);
                 done();
             }
         }
@@ -1295,6 +1297,7 @@ namespace Bastion.Client.Effects
 
         static void DestroyNow(UnityEngine.Object o)
         {
+            if (o == null) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(o);
             else DestroyImmediate(o);
         }
