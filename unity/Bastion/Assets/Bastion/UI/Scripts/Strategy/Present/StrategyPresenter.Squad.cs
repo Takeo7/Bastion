@@ -465,19 +465,22 @@ namespace Bastion.UI.Strategy
                 Lines = { status, $"{e.Kills} baja{(e.Kills == 1 ? "" : "s")}" },
             };
             if (e.Status == "dead" || e.Status == "lost") return v;
-            for (var i = 0; i < SkillIds.All.Count; i++)
+            // (An expedition has no bars any more, 0.14.23: a report saved by an older version doesn't show them either.
+            // Pruebas, 29/11.)
+            var bars = c.Stash == null;
+            for (var i = 0; bars && i < SkillIds.All.Count; i++)
             {
                 var id = SkillIds.All[i];
                 var gained = e.Learned != null && e.Learned.TryGetValue(id, out var g) ? g : 0;
                 if (gained > 0) v.Learned.Add(new LearnedView { Kind = "skill", Line = i, Text = $"+{gained} {Bars.SkillDefs[id].Name}", Tip = Lore.LearnedLine(id, gained, (IReadOnlyDictionary<string, int>)e.Deeds ?? new Dictionary<string, int>()) });
             }
-            foreach (var bar in e.Bars ?? new List<BarFilled>())
+            foreach (var bar in bars ? e.Bars ?? new List<BarFilled>() : new List<BarFilled>())
             {
                 // From the line's growth before these bars (BarFilled.From): Forma física's dodge depends on it, by the rounding (Lore).
                 var sum = bar.Growth.Sum();
                 v.Learned.Add(new LearnedView { Kind = "bar", Line = SkillIds.All.ToList().IndexOf(bar.Skill), Text = $"▲ {Lore.BarFillFloat(bar.Skill, sum, bar.From ?? 0)}", Tip = Lore.BarLine(e.Name, bar.Skill, bar.Growth, bar.From ?? 0) });
             }
-            var points = (e.Bars ?? new List<BarFilled>()).Sum(b => b.Growth.Count);
+            var points = bars ? (e.Bars ?? new List<BarFilled>()).Sum(b => b.Growth.Count) : 0;
             // An expedition's stop with its objective met (0.14.23, cuadro 222): the points it gave, no bars; the skill's
             // as ever («+2 Habilidades»), the characteristic's beside them.
             points += e.SkillPoints ?? 0;

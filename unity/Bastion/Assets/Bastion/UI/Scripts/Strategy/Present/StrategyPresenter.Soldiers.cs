@@ -609,7 +609,8 @@ namespace Bastion.UI.Strategy
         static string VestTip(CampaignState c, CampaignSoldier s, int hp)
         {
             var bare = Campaign.SquadMember(c, s).MaxHp;
-            return s.Kit?.Vest != null && hp > bare ? StrategyText.Board.HpWithVest(hp, bare, hp - bare, Lore.GearName(s.Kit.Vest.Kind, s.Kit.Vest.Type)) : null;
+            // (Only a vest that gives health: since the 0.14.23 they give armour, and what is over the bare health is the points'.)
+            return s.Kit?.Vest != null && hp > bare && Content.Vests.TryGetValue(s.Kit.Vest.Type ?? "", out var worn) && worn.Hp > 0 ? StrategyText.Board.HpWithVest(hp, bare, hp - bare, Lore.GearName(s.Kit.Vest.Kind, s.Kit.Vest.Type)) : null;
         }
 
         /// <summary>What a soldier's dodge or defence does, with its number (M6, Lore.GuardText); null for the other totals.</summary>
@@ -632,6 +633,33 @@ namespace Bastion.UI.Strategy
             // heavy vest's armour of its kit.
             var hp = s.Kit != null ? Runs.MaxHp(s) : m.MaxHp;
             var armor = s.Kit != null ? System.Math.Max(m.Armor, Runs.ArmorOf(s)) : m.Armor;
+            // A run's soldier (0.14.23): as its sheet has them, with the points of characteristic spent (Pruebas, 29/11: 59 on
+            // the sheet and 55 here; Campaign.SquadMember doesn't count them). Each weapon's crit, the sheet's and its own.
+            if (s.Kit != null)
+            {
+                var sheet = Characteristics.SheetOf(c, s).ToDictionary(r => r.Id, r => r.Value);
+                int Of(string id, int or) => sheet.TryGetValue(id, out var value) ? value : or;
+                var crit = Of(StatIds.Crit, t.Crit + m.Mods.Crit);
+                gunCrit = crit + m.Mods.GunCrit;
+                meleeCrit = crit + m.Mods.MeleeCrit;
+                return new List<(string, int, string, bool)>
+                {
+                    ("hp", Of(StatIds.Hp, hp), "", true),
+                    ("armor", Of("armor", armor), "", Of("armor", armor) != 0),
+                    ("ap", Of("ap", rank >= Content.ThirdActionRank ? Content.ApPerTurn + 1 : Content.ApPerTurn), "", true),
+                    ("moves", Of(StatIds.Move, moves), "", true),
+                    ("gunAim", Of(StatIds.Aim, aim + m.Mods.Aim + m.Mods.GunAim), "", true),
+                    ("meleeAim", Of(StatIds.Melee, aim + m.Mods.Aim + m.Mods.MeleeAim), "", true),
+                    ("gunCrit", gunCrit, " %", gunCrit != 0),
+                    ("meleeCrit", meleeCrit, " %", meleeCrit != 0),
+                    // (The code's Dodge is the player's «Defensa», the sheet's guard; its Defense, «Esquiva», evade.)
+                    ("dodge", Of(StatIds.Guard, t.Dodge + m.Mods.Dodge), "", true),
+                    ("defense", Of(StatIds.Evade, defense), "", true),
+                    ("will", Of(StatIds.Will, m.Will), "", true),
+                    ("sight", t.Sight + m.Mods.Sight, "", m.Mods.Sight != 0),
+                    ("heal", m.Mods.Heal, "", m.Mods.Heal != 0),
+                };
+            }
             return new List<(string, int, string, bool)>
             {
                 ("hp", hp, "", true),

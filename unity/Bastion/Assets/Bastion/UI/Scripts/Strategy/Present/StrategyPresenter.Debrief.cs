@@ -82,7 +82,7 @@ namespace Bastion.UI.Strategy
                 }
                 // In a run, the health each has left to the next stage, not days of wounds.
                 if (e.Status != "dead" && run.Hp.TryGetValue(e.Id, out var hp) && c.Soldiers.FirstOrDefault(x => x.Id == e.Id) is CampaignSoldier s)
-                    card.Lines[0] = StrategyText.Stash.Health(hp, Runs.MaxHp(s)).ToUpperInvariant();
+                    card.Lines[0] = StrategyText.Stash.Health(System.Math.Min(hp, Runs.MaxHp(s)), Runs.MaxHp(s)).ToUpperInvariant();
                 v.Cards.Add(card);
             }
             return v;
