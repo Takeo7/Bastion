@@ -26,6 +26,8 @@ namespace Bastion.Client
         bool showBlade;
         /// <summary>Whether that is the pistol (their only gun), held by the thigh.</summary>
         bool showPistol;
+        /// <summary>Their build ("masc", "femn"), for the clips of their glances.</summary>
+        string showBuild = "masc";
         Quaternion? showGrip;
         /// <summary>Their pistol at rest kept out of the thigh (UnitViews' PistolSpread), made again with each figure.</summary>
         PistolSpread showSpread = new PistolSpread();
@@ -122,6 +124,8 @@ namespace Bastion.Client
             showAnimator = figure.GetComponentInChildren<Animator>();
             var catalog = FigureCatalog.Load();
             string build = dress.sex == "f" ? "femn" : "masc";
+            showBuild = build;
+            glanceIn = 6;
             string rest = null;
             if (showAnimator != null && showAnimator.isHuman && catalog != null)
             {
@@ -202,18 +206,36 @@ namespace Bastion.Client
                 foreach (Transform child in showcase.Cast<Transform>().ToList()) DestroyNow(child.gameObject);
         }
 
+        /// <summary>Seconds till the soldier looked at next looks to a side (a clip of the idle's own variations: the feet stay).</summary>
+        float glanceIn = 6;
+
+        /// <summary>A look to a side now and then, in the idle's place («pueden respirar, cambiar de postura o hacer algún gesto»).</summary>
+        void Glance(float dt)
+        {
+            glanceIn -= dt;
+            if (glanceIn > 0 || showAnim == null || showAnim.Varying) return;
+            glanceIn = UnityEngine.Random.Range(7f, 12f);
+            var looks = Anims.IdleVariations(showBuild).Where(id => id.StartsWith("look")).ToList();
+            var clip = looks.Count > 0 ? FigureCatalog.Load()?.Clip(looks[UnityEngine.Random.Range(0, looks.Count)]) : null;
+            if (clip != null) showAnim.Vary(clip);
+        }
+
         /// <summary>Its turn to the camera and a little either way (clearingArt.ts showcaseYaw: «turning round and round, it stood with its back to Personalizar half the time»), its pose, the gun in its hands.</summary>
         void StepShowcase(float dt)
         {
             if (showFigure == null) return;
             showTime += dt;
-            showSway = SwayOff ? 0 : Mathf.Sin(Time.realtimeSinceStartup * 0.4f) * 0.45f * showSwayK;
+            // No sway (Arturo, 29/11: «eliminar el deslizamiento de izquierda a derecha que da la impresión de que flotan»:
+            // turned 26° to either side and back on the spot, its feet slid over the ground). It stays where it stands, in
+            // its idle, and looks to a side now and then (Glance); the player still turns it by hand.
+            showSway = 0;
             showTurn += (showTurnTo - showTurn) * (1 - Mathf.Exp(-14 * dt));
             showFigure.localRotation = Quaternion.Euler(0, (Mathf.Atan2(soldierView.x, -soldierView.y) - showSway - showTurn) * Mathf.Rad2Deg, 0);
             if (showAnim != null)
             {
                 if (dt <= 0) showAnim.Step(0);
                 for (float left = dt; left > 1e-5f; left -= 0.1f) showAnim.Step(Mathf.Min(0.1f, left));
+                Glance(dt);
                 if (showPistol)
                 {
                     UnitViews.HoldPistolAtRest(showAnimator, showGun, showFigure, ref showGrip);

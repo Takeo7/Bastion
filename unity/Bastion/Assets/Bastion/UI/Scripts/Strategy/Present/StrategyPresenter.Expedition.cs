@@ -53,7 +53,15 @@ namespace Bastion.UI.Strategy
                 v.Proposed = proposed.Node;
                 v.ProposedLine = c.Proposal.By == Slot ? StrategyText.Runs.ProposedMine : StrategyText.Runs.ProposedBy(PlayerName(c.Proposal.By));
                 v.ProposedColor = PlayerColor(c.Proposal.By);
+                v.ProposedMine = c.Proposal.By == Slot;
             }
+            foreach (var way in Runs.WayProposals(c))
+                v.Proposals.Add(new RunProposalView
+                {
+                    Node = ((ChooseNodeAction)way.Action).Node, Mine = way.By == Slot, Color = PlayerColor(way.By),
+                    Line = way.By == Slot ? StrategyText.Runs.ProposedMine : StrategyText.Runs.ProposedBy(PlayerName(way.By)),
+                });
+            if (v.Proposed == null && v.Proposals.Count > 0) (v.Proposed, v.ProposedLine, v.ProposedColor, v.ProposedMine) = (v.Proposals[0].Node, v.Proposals[0].Line, v.Proposals[0].Color, v.Proposals[0].Mine);
             foreach (var n in run.Nodes.OrderBy(n => n.Row).ThenBy(n => n.Col))
             {
                 var seen = RunMap.Visible(c, n);
@@ -172,8 +180,8 @@ namespace Bastion.UI.Strategy
                 {
                     Id = s.Id, Name = FirstName(s), On = s == pick, Mine = own, Theirs = s.Owner != Slot,
                     Color = own ? null : PlayerColor(s.Owner),
-                    Hp = run.Hp.TryGetValue(s.Id, out var hp) ? hp : max, HpMax = max,
-                    Tip = StrategyText.Stash.Health(run.Hp.TryGetValue(s.Id, out var left) ? left : max, max) + (own ? "" : " · " + StrategyText.Stash.Whose(PlayerName(s.Owner))),
+                    Hp = System.Math.Min(max, run.Hp.TryGetValue(s.Id, out var hp) ? hp : max), HpMax = max,
+                    Tip = StrategyText.Stash.Health(System.Math.Min(max, run.Hp.TryGetValue(s.Id, out var left) ? left : max), max) + (own ? "" : " · " + StrategyText.Stash.Whose(PlayerName(s.Owner))),
                     // A cell to learn now, as Soldados marks it (U10): only one's own, who can spend it.
                     Points = s.Owner == Slot && Campaign.CanSpendPoints(c, s), PointsTip = "Puntos por gastar en el tablero",
                 });
@@ -183,11 +191,7 @@ namespace Bastion.UI.Strategy
                 v.Kit = Kit(pick, mine.Contains(pick));
                 // Its board between stages (U10): Soldados' key; on one's own, its points and pressing for them (the
                 // partner's, only to look at: neither, Producto 18/11).
-                var own = pick.Owner == Slot;
-                var points = own ? Bars.PointsLeft(pick.Skills, pick.Board) : 0;
-                v.Kit.Board = "Tablero de habilidades";
-                v.Kit.BoardPoints = points > 0 ? $"{points} {(points == 1 ? "punto" : "puntos")} por gastar" : null;
-                v.Kit.BoardPulse = own && Campaign.CanSpendPoints(c, pick);
+                BoardKey(v.Kit, pick);
             }
             v.Stop = Stop(run, pick != null && mine.Contains(pick) ? pick : mine.FirstOrDefault(), mine);
             // La Lata's trunk (cuadro 165), wherever the kits are sorted (Runs.TrunkOpen: on the map between stages and at the

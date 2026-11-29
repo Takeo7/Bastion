@@ -230,6 +230,7 @@ namespace Bastion.UI.Strategy
             Insets();
             var clock = ClockOf?.Invoke();
             proposal.Tick(clock?.text, clock?.left ?? 0, clock?.hurry ?? false);
+            runMap?.TickVote(clock?.text);
             modal.Tick(clock?.text, clock?.left ?? 0, clock?.hurry ?? false);
         }
 

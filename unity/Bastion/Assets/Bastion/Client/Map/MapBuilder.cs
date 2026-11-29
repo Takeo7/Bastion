@@ -522,6 +522,8 @@ namespace Bastion.Client.Map
             // What burns all the mission long (GameState.fires, 1/11): flames, smoke and soot (its light by night is NightLights').
             // (Made with no fire too: a molotov's are lit as the battle goes, FireView.Light.)
             using (MapLoad.Time("fire")) FireView.Make(root, s);
+            // A smoke grenade's zones (GameState.Smoke, 29/11): their clouds, while they last; it follows the state by itself.
+            SmokeView.Make(root, s);
             // Rain or snow (GameState.weather, 1/11): what falls, the wet and the snow lying (Weather; its sky is Mood.For's).
             using (MapLoad.Time("weather")) Weather.Make(root, s, plan);
             if (JoinStill)

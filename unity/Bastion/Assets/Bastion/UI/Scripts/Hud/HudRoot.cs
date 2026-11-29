@@ -524,7 +524,7 @@ namespace Bastion.UI.Hud
         public void OpenPockets() => unit.OpenPockets();
 
         /// <summary>A tag over a point for a while (whose ping it is), on a plate of `color`.</summary>
-        public void Pin(Vector3 world, string text, string color, float seconds = 4) => flags.Pin(world, text, color, seconds);
+        public void Pin(Vector3 world, string text, string color, float seconds = 4, bool edge = false, Vector3? foot = null) => flags.Pin(world, text, color, seconds, edge, foot);
 
         /// <summary>A line one unit says to another, beside the speaker's flag (UnitFlags.Say).</summary>
         public void Say(string speaker, string listener, Vector3 world, string text, string color, float seconds) => flags.Say(speaker, listener, world, text, color, seconds);

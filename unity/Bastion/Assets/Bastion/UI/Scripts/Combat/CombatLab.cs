@@ -238,7 +238,8 @@ namespace Bastion.UI.Combat
             // A mark, back as the host sends it to both (CombatController.OnPing), its owner this player.
             control.Message += m =>
             {
-                if (m is PingMessage ping) control.OnPing(control.MySlot, ping.Tile, ping.Kind);
+                // BASTION_LAB_MARCA_DE=1: the marks made here, as the partner's (the arrow at the screen's edge is theirs alone).
+                if (m is PingMessage ping) control.OnPing(LabMarkSlot ?? control.MySlot, ping.Tile, ping.Kind, ping.To);
             };
             // BASTION_LAB_CAMPANA=1: the sample campaign (SampleCampaign) as the squad's, its first soldier as the first
             // of ours, for the soldier's sheet with its board.
@@ -374,6 +375,9 @@ namespace Bastion.UI.Combat
             var first = squad[0];
             control.OnPing(1, new Pos { X = first.Pos.X + 2, Y = first.Pos.Y + 1, Z = first.Pos.Z }, "point");
         }
+
+        /// <summary>BASTION_LAB_MARCA_DE=1: whose the marks made in the lab are (null: this player's).</summary>
+        static int? LabMarkSlot => int.TryParse(System.Environment.GetEnvironmentVariable("BASTION_LAB_MARCA_DE"), out var slot) ? slot : (int?)null;
 
         async void MenuSoon()
         {

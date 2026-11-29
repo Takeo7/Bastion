@@ -33,8 +33,10 @@ namespace Bastion.Engine.Tests
             Assert.Equal((2, 1), (Bars.Spent(board), Bars.PointsLeft(skills, board)));
             var three = Board.Cells.First((c) => c.Ring == 3 && Board.WithinReach(board, c.Id));
             Assert.Equal("Le faltan puntos de habilidad: cuesta 2 y le queda 1. Se gana uno cada vez que se llena una barra.", Bars.UnlockBlocker(skills, board, three.Id));
-            // Veterancy by the points spent, not the cells: two ring-3 cells and one ring-1 are 5 points, Fogueado.
-            Assert.Equal(1, Bars.VeterancyRank(Bars.Spent(new List<string> { one.Id, Board.Cells.First((c) => c.Ring == 3).Id, Board.Cells.Last((c) => c.Ring == 3).Id })));
+            // Veterancy by the points spent, not the cells: five ring-3 cells are 10 points, Fogueado (a rank every 10 since the 0.14.23).
+            var five = Board.Cells.Where((c) => c.Ring == 3).Take(5).Select((c) => c.Id).ToList();
+            Assert.Equal((10, 1), (Bars.Spent(five), Bars.VeterancyRank(Bars.Spent(five))));
+            Assert.Equal(0, Bars.VeterancyRank(Bars.Spent(five.Take(4).ToList()) + 1));
         }
 
         // ------------------------------------------------------------ nota 12

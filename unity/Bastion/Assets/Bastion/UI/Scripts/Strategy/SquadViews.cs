@@ -193,6 +193,8 @@ namespace Bastion.UI.Strategy
         public string Icon;
         public string Figure;
         public bool Big;
+        /// <summary>Supplies and rounds (Arturo, 29/11, cuadro 223): the haul's first section, the things in the one under it.</summary>
+        public bool Stock;
         /// <summary>A better weapon than the usual (purple).</summary>
         public bool Better;
         /// <summary>The runs: the gear's kind and type, for Arte's picture (GearPictures) in place of the icon.</summary>

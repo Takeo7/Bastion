@@ -33,7 +33,7 @@ namespace Bastion.Engine.Tests
             }
         }
 
-        [Fact(DisplayName = "mejoras › Entrenamiento: whoever joins comes with a bar more a level")]
+        [Fact(DisplayName = "mejoras › Entrenamiento: whoever joins comes with a skill point and a characteristic point more a level")]
         public void Training()
         {
             CampaignSoldier Recruit(int level)
@@ -42,9 +42,12 @@ namespace Bastion.Engine.Tests
                 if (level > 0) Up(c, UpgradeIds.Training, level);
                 return Runs.NewSoldier(c, 0, new Rng(77));
             }
-            var none = Bars.TotalBars(Recruit(0).Skills);
-            for (var level = 1; level <= 3; level++) Assert.Equal(none + level, Bars.TotalBars(Recruit(level).Skills));
-            Assert.Equal(none + 2, Bars.PointsLeft(Recruit(2).Skills, new List<string>()));
+            // What a bar was (0.14.23, contract § 8): a skill point and a characteristic point.
+            var none = Recruit(0);
+            Assert.True(none.SkillPoints >= 1);
+            Assert.Equal(none.SkillPoints, none.StatPoints);
+            for (var level = 1; level <= 3; level++) Assert.Equal((none.SkillPoints + level, none.StatPoints + level), (Recruit(level).SkillPoints, Recruit(level).StatPoints));
+            Assert.Equal(none.SkillPoints + 2, Characteristics.SkillPointsLeft(Recruit(2)));
         }
 
         [Fact(DisplayName = "mejoras › Entrenamiento: a survivor who joins too, over their own bars")]
@@ -57,7 +60,7 @@ namespace Bastion.Engine.Tests
                 Events.ApplyEvent(s, new VipRescuedEvent { Unit = vip.Id, Owner = 0 });
                 foreach (var u in s.Units.Where((u) => u.Team == Teams.Xcom && u.Alive && (u.CampaignId != null || u == vip)).ToList()) Events.ApplyEvent(s, new BoardedEvent { Unit = u.Id });
                 var report = EndFight(c, s, Outcomes.Victory, EndReasons.Objective);
-                return Bars.TotalBars(c.Soldiers.Single((x) => x.Id == report.Run!.Joined).Skills);
+                return c.Soldiers.Single((x) => x.Id == report.Run!.Joined).SkillPoints!.Value;
             }
             Assert.Equal(Joined(0) + 2, Joined(2));
         }

@@ -75,6 +75,46 @@ namespace Bastion.UI.Strategy
         public string Board;
         public string BoardPoints;
         public bool BoardPulse;
+        /// <summary>
+        /// The characteristics (0.14.23, cuadros 222 and 224; the engine's Characteristics.SheetOf): those in a percent as
+        /// bars up to where points can take them, those in units as pieces; null, none shown.
+        /// </summary>
+        public List<StatRowView> Stats;
+        /// <summary>The points of characteristic left to spend, and their words («4 puntos por gastar»; null with none).</summary>
+        public int StatLeft;
+        public string StatPoints;
+        /// <summary>The rank's name, by the health under the soldier's name.</summary>
+        public string Rank;
+    }
+
+    /// <summary>A stop proposed to the vote on the map: which, whose words and colour, and whether it is this player's.</summary>
+    [Serializable]
+    public sealed class RunProposalView
+    {
+        public string Node;
+        public string Line;
+        public string Color;
+        public bool Mine;
+    }
+
+    /// <summary>A characteristic's row (Characteristics.StatRow).</summary>
+    [Serializable]
+    public sealed class StatRowView
+    {
+        public string Id;
+        public string Name;
+        /// <summary>In pieces (health, actions, movement, armour); else a bar in a percent.</summary>
+        public bool Units;
+        public int Value;
+        /// <summary>What isn't the base nor the points': tiles of the board, gear, rank. In green beside the name.</summary>
+        public int Extra;
+        /// <summary>Where the bar ends: as far as points can take it («71 % de 85»).</summary>
+        public int End;
+        /// <summary>What one more point would make it; null, none goes here (actions, armour).</summary>
+        public int? Next;
+        /// <summary>«+» is there: one's own soldier with points left, and the engine lets it.</summary>
+        public bool Raise;
+        public string Tip;
     }
 
     /// <summary>
@@ -121,6 +161,14 @@ namespace Bastion.UI.Strategy
         public string Proposed;
         public string ProposedLine;
         public string ProposedColor;
+        /// <summary>This player's own proposal (Retirar beside the stop), or the partner's (Aceptar and Rechazar).</summary>
+        public bool ProposedMine;
+        /// <summary>
+        /// Every stop proposed now, one a player at most (0.14.23: Runs.WayProposals; Arturo's report of 29/11, «si dos
+        /// jugadores proponen rutas a la vez, mostrar ambas… cada una con el color del jugador»). Proposed and the rest
+        /// above are the first's.
+        /// </summary>
+        public List<RunProposalView> Proposals = new List<RunProposalView>();
         /// <summary>The stage card's words: «Ir a esta etapa» and its two heads; the legend's.</summary>
         public string Go;
         public string WhatHead;

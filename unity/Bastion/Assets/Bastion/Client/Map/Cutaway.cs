@@ -192,6 +192,18 @@ namespace Bastion.Client.Map
             return b >= 0 && p.Z > shown[b] && now[b * 3] > 0.5f;
         }
 
+        /// <summary>
+        /// The storey the one standing on place p is seen with: p's own, but on the top tile of a flight of several the one
+        /// it climbs to (Arturo, 29/11: «cuando estas en el ultimo tramo de escalera tienes uqe ver la siguiente planta»;
+        /// up there the figure's body is already above the floor it reaches, and that floor cut away left it looking at
+        /// nothing). UI's storey in view follows the picked soldier by this too.
+        /// </summary>
+        public static int StoreyOf(GameState s, Pos p)
+        {
+            if (s == null || p == null) return p?.Z ?? 0;
+            return Flights.LongFlightAt(s, p) is { } on && on.Step == on.Flight.Tiles.Count - 1 ? p.Z + 1 : p.Z;
+        }
+
         void Update()
         {
             if (Application.isPlaying) Step(Time.deltaTime);
@@ -245,9 +257,11 @@ namespace Bastion.Client.Map
                 focus.actingTarget = null;
             }
             // The storey the player looks at: the active one, else the selected soldier's.
-            int view = focus.level ?? selectedUnit?.Pos.Z ?? 0;
+            // (On a flight's top tile, the storey it climbs to: StoreyOf.)
+            int ownStorey = selectedUnit != null ? StoreyOf(s, selectedUnit.Pos) : 0;
+            int view = focus.level ?? ownStorey;
             // Chosen by hand (not the selected soldier's own): it wins over where the soldier stands.
-            bool chosen = focus.level != null && focus.level != (selectedUnit?.Pos.Z ?? 0);
+            bool chosen = focus.level != null && focus.level != ownStorey;
             // (UnitViews.Sync works it out after each event the player applies: a frame's wait for it saves doing it twice.)
             var shared = s != seenFor || s.Seq != seenSeq ? UnitViews.Current?.SightOf(s) : null;
             if ((s != seenFor || s.Seq != seenSeq) && shared == null && !waited && UnitViews.Current != null) waited = true;
@@ -355,7 +369,8 @@ namespace Bastion.Client.Map
                     : acting ? u.Id == focus.acting || u.Id == focus.actingTarget : u.Id == focus.selected || u.Id == focus.target;
                 if (close && !keen) continue;
                 var (tx, ty, point) = Locate(u);
-                if (!close) Within(tx, ty, u.Pos.Z, acting ? u.Id == focus.acting : u.Id == focus.selected && !chosen);
+                int storey = StoreyOf(s, u.Pos);
+                if (!close) Within(tx, ty, storey, acting ? u.Id == focus.acting : u.Id == focus.selected && !chosen);
                 Behind(point, plan.At(new Vec2 { X = tx, Y = ty }), keen);
                 if (u.Id != focus.selected || close || acting) continue;
                 // The selected soldier by a building's wall (about to go in, or in cover against it). Not on a map that is one
@@ -372,7 +387,7 @@ namespace Bastion.Client.Map
                     {
                         Mark(b.index, 0);
                         Mark(b.index, 1);
-                        Aim(b.index, u.Pos.Z, false);
+                        Aim(b.index, storey, false);
                     }
                 }
             }

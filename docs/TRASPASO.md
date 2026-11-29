@@ -301,6 +301,13 @@ Lo demás, código, modelos convertidos, sonidos, iconos y documentos, viene con
   - la campaña empieza con una misión;
   - (14/10) evacuar es de los dos y se gana al irse; la clase no trae arma; registrar es por habitaciones.
 - **Progresión** (Fase 10, [FASE10.md](FASE10.md)): sin clases; se aprende haciendo, en seis barras sin niveles. Los puntos se gastan en el tablero hexagonal; lo comprado queda fijo (no hay reentrenar). El Taller de oficios hace que cada misión llene las barras un 20 % más por nivel.
+  - **Desde la 0.14.23** (Arturo, nota 5 del 29/11; cuadros 221 y 222; contrato en `.dev-snapshots/gameplay/notas-29-11/CONTRATO-0.14.23.md`), en las expediciones no hay barras.
+    - Al cumplir el objetivo de una parada, cada soldado vivo de la escuadra gana 2 puntos de habilidad y 5 de característica.
+    - Premios: +1 de habilidad si la escuadra mata 8 o más, +1 de habilidad si no la descubren, +2 de característica si no cae nadie.
+    - Los puntos de característica rinden cada vez menos, como el oso de Risk of Rain 2 (`Characteristics.Gain`).
+    - La defensa quita un % del daño (tope del 75 %), sin rozaduras.
+    - El blindaje solo lo dan los chalecos.
+    - El rango, cada 10 puntos de habilidad gastados.
 - **Equilibrio:**
   - la Marea cae por zonas a 4/6/9/10/11 de infestación;
   - empieza con 16 raciones;

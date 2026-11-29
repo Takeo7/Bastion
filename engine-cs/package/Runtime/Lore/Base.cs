@@ -170,7 +170,7 @@ namespace Bastion.Engine
             ["tech:signal"] = "Abre la misión final",
             ["item:molotov"] = "Fuego en 3×3 casillas durante 2 turnos",
             ["item:fragGrenade"] = "Dos granadas para el cinturón",
-            ["item:smokeGrenade"] = "Humo: −20 a acertar a quien está dentro",
+            ["item:smokeGrenade"] = "Humo: tapa la vista durante 2 turnos",
             ["item:firstAid"] = "Cura 4; dos usos",
             ["item:flashbang"] = "Desorienta a los enemigos de la zona",
             ["item:tracerRounds"] = "+10 de puntería",

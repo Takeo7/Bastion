@@ -1,0 +1,274 @@
+#nullable enable
+// 0.14.23 (nota 5 de Arturo, 29/11; cuadros 221 y 222; .dev-snapshots/gameplay/notas-29-11/CONTRATO-0.14.23.md): a run's
+// soldier grows with points, not bars. Characteristic points go into the characteristic its player picks, each worth less
+// than the one before, as Risk of Rain 2's Tougher Times stacks («igual que el oso»); skill points go on the hex board, as
+// before. Both come at the end of a stop whose objective was met (Runs.ApplyFight): 2 and 5 to every soldier who
+// fought it and lives, and the bonuses of cuadro 222. The board's cells add their numbers straight on top (Arturo).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Bastion.Engine
+{
+    /// <summary>The characteristics points go into (CampaignSoldier.Stats' keys), in the sheet's order.</summary>
+    public static class StatIds
+    {
+        /// <summary>Puntería al disparar (UnitMods.GunAim).</summary>
+        public const string Aim = "aim";
+        /// <summary>Puntería cuerpo a cuerpo (UnitMods.MeleeAim).</summary>
+        public const string Melee = "melee";
+        /// <summary>Crítico, every attack's (UnitMods.Crit).</summary>
+        public const string Crit = "crit";
+        /// <summary>Esquiva: off the aim of whoever attacks (UnitMods.Defense).</summary>
+        public const string Evade = "evade";
+        /// <summary>Defensa: percent off the damage of every blow (UnitMods.Dodge, Characteristics.GuardOf).</summary>
+        public const string Guard = "guard";
+        /// <summary>Voluntad (UnitMods.Will).</summary>
+        public const string Will = "will";
+        /// <summary>Suerte al registrar (UnitMods.SearchLuck).</summary>
+        public const string Luck = "luck";
+        /// <summary>Salud (the most health).</summary>
+        public const string Hp = "hp";
+        /// <summary>Movimiento (UnitMods.Mobility).</summary>
+        public const string Move = "move";
+
+        public static readonly IReadOnlyList<string> All = new[] { Aim, Melee, Crit, Evade, Guard, Will, Luck, Hp, Move };
+    }
+
+    /// <summary>A characteristic: its name, what it is before any point, and the most its points add (never reached).</summary>
+    public sealed class StatDef
+    {
+        public string Id { get; set; } = ""; // StatIds
+        public string Name { get; set; } = "";
+        public int Base { get; set; }
+        /// <summary>What its points tend to (Characteristics.Gain), on top of Base.</summary>
+        public int Cap { get; set; }
+        /// <summary>Counted in units (health, movement: drawn in pieces); otherwise a percent (drawn as a bar).</summary>
+        public bool Units { get; set; }
+    }
+
+    /// <summary>
+    /// A line of a soldier's sheet (Characteristics.SheetOf): what it has now with everything (Value), what its points add
+    /// (FromPoints) and what one more would leave it at (Next; null where points don't go: actions, armour).
+    /// </summary>
+    public sealed class StatRow
+    {
+        /// <summary>A StatIds, or "ap" (actions) or "armor" (armour), which take no points.</summary>
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public bool Units { get; set; }
+        public int Value { get; set; }
+        /// <summary>What it is before anything: the soldier's own.</summary>
+        public int Base { get; set; }
+        /// <summary>The points put in it, and what they add.</summary>
+        public int Points { get; set; }
+        public int FromPoints { get; set; }
+        /// <summary>Value with one more point; null where points don't go.</summary>
+        public int? Next { get; set; }
+        /// <summary>What its points tend to with Base (Base + Cap); null where points don't go.</summary>
+        public int? Ceiling { get; set; }
+        /// <summary>The most it can be (the bar's end): 100 for a percent, Defensa's GuardMax, the units' Ceiling or the value.</summary>
+        public int Max { get; set; }
+    }
+
+    public static class Characteristics
+    {
+        /// <summary>Tougher Times' 0.15: n points give 1 − 1/(1 + 0.15 n) of the cap (1: 13 %, 5: 43 %, 10: 60 %, 20: 75 %).</summary>
+        public const double Rate = 0.15;
+
+        /// <summary>A stop whose objective was met (cuadro 221): to each soldier who fought it and lives.</summary>
+        public const int StopSkillPoints = 2;
+        public const int StopStatPoints = 5;
+        /// <summary>Cuadro 222: a skill point more to each if the squad killed this many in the stop.</summary>
+        public const int KillsForBonus = 8;
+        public const int KillsBonus = 1;
+        /// <summary>Cuadro 222: a skill point more to each if the squad left the stop unseen.</summary>
+        public const int UnseenBonus = 1;
+        /// <summary>Cuadro 222: two characteristic points more to each if none of the squad fell.</summary>
+        public const int NoneFellBonus = 2;
+
+        /// <summary>Defensa's most, whatever adds up (cells, points, Cubrirse): 75 % off.</summary>
+        public const int GuardMax = 75;
+
+        public static readonly IReadOnlyDictionary<string, StatDef> Defs = new Dictionary<string, StatDef>
+        {
+            [StatIds.Aim] = new StatDef { Id = StatIds.Aim, Name = "Puntería al disparar", Base = Bars.BaseAim, Cap = 30 },
+            [StatIds.Melee] = new StatDef { Id = StatIds.Melee, Name = "Puntería cuerpo a cuerpo", Base = Bars.BaseAim, Cap = 30 },
+            [StatIds.Crit] = new StatDef { Id = StatIds.Crit, Name = "Crítico", Base = 0, Cap = 30 },
+            [StatIds.Evade] = new StatDef { Id = StatIds.Evade, Name = "Esquiva", Base = 0, Cap = 30 },
+            [StatIds.Guard] = new StatDef { Id = StatIds.Guard, Name = "Defensa", Base = 0, Cap = 40 },
+            [StatIds.Will] = new StatDef { Id = StatIds.Will, Name = "Voluntad", Base = Bars.BaseWill, Cap = 50 },
+            [StatIds.Luck] = new StatDef { Id = StatIds.Luck, Name = "Suerte al registrar", Base = Content.SearchLuck, Cap = 40 },
+            [StatIds.Hp] = new StatDef { Id = StatIds.Hp, Name = "Salud", Base = Bars.BaseHp, Cap = 6, Units = true },
+            [StatIds.Move] = new StatDef { Id = StatIds.Move, Name = "Movimiento", Base = (int)Content.SoldierMobility, Cap = 4, Units = true },
+        };
+
+        /// <summary>What `points` in `stat` add (rounded as JavaScript's Math.round): its cap's 1 − 1/(1 + Rate · points).</summary>
+        public static int Gain(string stat, int points)
+        {
+            if (points <= 0 || !Defs.TryGetValue(stat, out var def)) return 0;
+            return (int)Js.Round(def.Cap * (1 - 1 / (1 + Rate * points)));
+        }
+
+        private static int Of(IReadOnlyDictionary<string, int>? stats, string id) => stats != null && stats.TryGetValue(id, out var n) ? n : 0;
+
+        /// <summary>What the points add to a soldier's mods, characteristic by characteristic (health apart: HpOf).</summary>
+        public static UnitMods ModsOf(string stat, int points)
+        {
+            var more = Gain(stat, points);
+            switch (stat)
+            {
+                case StatIds.Aim: return new UnitMods { GunAim = more };
+                case StatIds.Melee: return new UnitMods { MeleeAim = more };
+                case StatIds.Crit: return new UnitMods { Crit = more };
+                case StatIds.Evade: return new UnitMods { Defense = more };
+                case StatIds.Guard: return new UnitMods { Dodge = more };
+                case StatIds.Will: return new UnitMods { Will = more };
+                case StatIds.Luck: return new UnitMods { SearchLuck = more };
+                case StatIds.Move: return new UnitMods { Mobility = more };
+                default: return new UnitMods();
+            }
+        }
+
+        /// <summary>The health the points in Salud add.</summary>
+        public static int HpOf(IReadOnlyDictionary<string, int>? stats) => Gain(StatIds.Hp, Of(stats, StatIds.Hp));
+
+        /// <summary>
+        /// Where a run's soldier's mods come from (as Bars.ModSourcesOf, the bars' growth swapped for the points): the base
+        /// aim, each characteristic with points (its name), each cell, each thing on the belt, Mano de machete with the machete.
+        /// </summary>
+        public static List<ModSource> SourcesOf(IReadOnlyDictionary<string, int>? stats, IReadOnlyList<string> board, IReadOnlyList<string>? gear = null, Arms? arms = null)
+        {
+            var all = Bars.ModSourcesOf(null, board, gear, arms);
+            var at = 1;
+            foreach (var id in StatIds.All)
+            {
+                if (id == StatIds.Hp || Of(stats, id) <= 0) continue;
+                all.Insert(at++, new ModSource { Label = Defs[id].Name, Mods = ModsOf(id, Of(stats, id)) });
+            }
+            return all;
+        }
+
+        /// <summary>A run's soldier's numbers (Bars.FighterStatsOf, with its points instead of its bars).</summary>
+        public static FighterStats FighterOf(IReadOnlyDictionary<string, int>? stats, IReadOnlyList<string> board, IReadOnlyList<string>? gear = null, Arms? arms = null)
+        {
+            return Bars.Fighter(SourcesOf(stats, board, gear, arms), HpOf(stats), board, gear, arms);
+        }
+
+        /// <summary>
+        /// Defensa of `u` now, in percent: its own (template, points, cells) and Cubrirse's, at most GuardMax. What a blow
+        /// loses after the armour (Aim.DamageTakenBy, Rules.Damage).
+        /// </summary>
+        public static int GuardOf(Unit u)
+        {
+            var own = Content.Templates[u.Template].Dodge + u.Mods.Dodge + (u.Hunkered ? Content.HunkerDodge : 0);
+            return Math.Max(0, Math.Min(GuardMax, own));
+        }
+
+        // ------------------------------------------------------------- the soldier
+
+        /// <summary>
+        /// A soldier of before the points (CampaignSoldier.SkillPoints null): every bar it filled is a skill point earned, as
+        /// it was, and a characteristic point to spend; what the bars added goes (contract § 8). Once only.
+        /// </summary>
+        public static void FromBars(CampaignSoldier s)
+        {
+            if (s.SkillPoints != null) return;
+            var bars = Bars.TotalBars(s.Skills);
+            s.SkillPoints = bars;
+            s.StatPoints = (s.StatPoints ?? 0) + bars;
+            s.Stats ??= new Dictionary<string, int>();
+            s.Skills = Bars.NoSkills();
+            s.Growth = Bars.NoGrowth();
+        }
+
+        /// <summary>Skill points earned and not spent on the board (Bars.PointsLeft's, from the points).</summary>
+        public static int SkillPointsLeft(CampaignSoldier s)
+        {
+            return Math.Max(0, (s.SkillPoints ?? Bars.TotalBars(s.Skills)) - Bars.Spent(s.Board));
+        }
+
+        /// <summary>The points `s` has put in `stat`.</summary>
+        public static int PointsIn(CampaignSoldier s, string stat) => Of(s.Stats, stat);
+
+        /// <summary>Why `slot` can't put a point of `s` into `stat` now, or null.</summary>
+        public static string? RaiseRefusal(CampaignState c, int slot, string soldier, string stat)
+        {
+            var s = c.Soldiers.FirstOrDefault((x) => x.Id == soldier);
+            if (s == null || !s.Alive) return RunTexts.NoSoldier;
+            if (s.Owner != slot) return Texts.NotYours;
+            if (c.Run?.Phase == RunPhases.Fight) return RunTexts.LearnInFight;
+            if (!Defs.ContainsKey(stat)) return Texts.NoStat;
+            if ((s.StatPoints ?? 0) <= 0) return Texts.NoPoints;
+            return null;
+        }
+
+        /// <summary>A point of `s` into `stat` (RaiseRefusal said yes).</summary>
+        public static void Raise(CampaignSoldier s, string stat)
+        {
+            s.Stats ??= new Dictionary<string, int>();
+            s.Stats[stat] = Of(s.Stats, stat) + 1;
+            s.StatPoints = (s.StatPoints ?? 0) - 1;
+        }
+
+        /// <summary>
+        /// A run's soldier's sheet (Arturo's nota 6): its characteristics with everything it sets out with (points, cells,
+        /// belt, vest, traits, rank), as Runs.SquadMemberOf makes it; then its actions and its armour.
+        /// </summary>
+        public static List<StatRow> SheetOf(CampaignState c, CampaignSoldier s)
+        {
+            var m = Runs.SquadMemberOf(c, s);
+            var tpl = Content.Templates[m.Template];
+            var mods = m.Mods;
+            int ValueOf(string id)
+            {
+                switch (id)
+                {
+                    case StatIds.Aim: return tpl.Aim + mods.Aim + mods.GunAim;
+                    case StatIds.Melee: return tpl.Aim + mods.Aim + mods.MeleeAim;
+                    case StatIds.Crit: return tpl.Crit + mods.Crit;
+                    case StatIds.Evade: return tpl.Defense + mods.Defense;
+                    case StatIds.Guard: return Math.Max(0, Math.Min(GuardMax, tpl.Dodge + mods.Dodge));
+                    case StatIds.Will: return m.Will;
+                    case StatIds.Luck: return Content.SearchLuck + mods.SearchLuck;
+                    case StatIds.Hp: return m.MaxHp;
+                    default: return (int)Math.Floor(tpl.Mobility + mods.Mobility);
+                }
+            }
+            var rows = new List<StatRow>();
+            foreach (var id in StatIds.All)
+            {
+                var def = Defs[id];
+                var points = PointsIn(s, id);
+                var value = ValueOf(id);
+                var from = Gain(id, points);
+                var next = value - from + Gain(id, points + 1);
+                if (id == StatIds.Guard) next = Math.Min(GuardMax, next);
+                rows.Add(new StatRow
+                {
+                    Id = id, Name = def.Name, Units = def.Units, Value = value, Base = def.Base, Points = points, FromPoints = from, Next = next,
+                    Ceiling = def.Base + def.Cap, Max = def.Units ? Math.Max(value, def.Base + def.Cap) : id == StatIds.Guard ? GuardMax : 100,
+                });
+            }
+            var ap = Content.ApPerTurn + (m.Rank >= Content.ThirdActionRank ? 1 : 0);
+            rows.Add(new StatRow { Id = "ap", Name = "Acciones", Units = true, Value = ap, Base = Content.ApPerTurn, Max = Content.ApPerTurn + 1 });
+            rows.Add(new StatRow { Id = "armor", Name = "Blindaje", Units = true, Value = m.Armor, Base = 0, Max = Math.Max(2, m.Armor) });
+            return rows;
+        }
+
+        /// <summary>What these rules say (Lore's to polish; RunTexts' are theirs).</summary>
+        public static class Texts
+        {
+            public const string NotYours = "Solo puedes subir las características de tus soldados.";
+            public const string NoStat = "Esa característica no existe.";
+            public const string NoPoints = "No le quedan puntos de característica: se ganan al cumplir el objetivo de una parada.";
+            /// <summary>How skill points are won, for the board's refusals (Bars.UnlockBlocker: «No le quedan puntos de habilidad: …».</summary>
+            public const string SkillPointsWon = "se ganan al cumplir el objetivo de una parada";
+            /// <summary>The log, at a stop's end with its objective met: what each of the squad standing gets.</summary>
+            public static string Earned(int skill, int stat) => $"Objetivo cumplido: cada soldado que ha luchado gana {skill} {(skill == 1 ? "punto" : "puntos")} de habilidad y {stat} de característica.";
+            public static string Kills(int kills) => $"La escuadra suma {kills} bajas: +{KillsBonus} punto de habilidad a cada uno.";
+            public const string Unseen = "Nadie os ha descubierto: +1 punto de habilidad a cada uno.";
+            public const string NoneFell = "No ha caído nadie: +2 puntos de característica a cada uno.";
+        }
+    }
+}

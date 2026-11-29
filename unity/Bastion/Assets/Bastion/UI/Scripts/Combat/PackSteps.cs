@@ -220,6 +220,29 @@ namespace Bastion.UI.Combat
                 control.MarkFromAbove(new Bastion.Engine.Pos { X = mx, Y = my, Z = 0 });
                 return true;
             }
+            // «flecha=8/6>12/6»: a mark dragged from the first tile to the second (Arturo, 29/11); with a storey, «8/6/1».
+            if (what == "flecha")
+            {
+                Bastion.Engine.Pos Of(string t)
+                {
+                    var n = t.Split('/');
+                    return n.Length >= 2 && int.TryParse(n[0], out var x) && int.TryParse(n[1], out var y) ? new Bastion.Engine.Pos { X = x, Y = y, Z = n.Length > 2 && int.TryParse(n[2], out var z) ? z : 0 } : null;
+                }
+                var ends = arg.Split('>');
+                if (ends.Length != 2 || Of(ends[0]) == null || Of(ends[1]) == null) return false;
+                control.MarkArrow(Of(ends[0]), Of(ends[1]));
+                return true;
+            }
+            // «apunta=8/6»: the pointer over that ground tile as the screen has it, the storey in view kept (the place is the
+            // one the pointer's ray finds, PlaceUnder: a jump ordered on the street from the storey above, Arturo 29/11).
+            if (what == "apunta")
+            {
+                var xy = arg.Split('/', ',');
+                if (xy.Length != 2 || !int.TryParse(xy[0], out var ax) || !int.TryParse(xy[1], out var ay)) return false;
+                var found = control.LabPoint(new Bastion.Engine.Pos { X = ax, Y = ay, Z = 0 });
+                UnityEngine.Debug.Log($"[lab] apunta {arg}: planta en vista {control.Level}, sitio {(found != null ? $"{found.X}/{found.Y}/{found.Z}" : "ninguno")}");
+                return true;
+            }
             // «hover=8/6/1»: on that storey (a molotov aimed up a floor: Arturo, 01/11 #10).
             if (what == "hover" || what == "click" || what == "look")
             {

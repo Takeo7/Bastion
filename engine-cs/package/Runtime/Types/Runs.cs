@@ -7,6 +7,19 @@ using System.Collections.Generic;
 namespace Bastion.Engine
 {
     /// <summary>RunNode.kind: what a node of the map is.</summary>
+    /// <summary>0.14.23 (cuadro 222): the bonuses of a stop with its objective met (RunReport.Bonuses; Characteristics).</summary>
+    public static class StopBonuses
+    {
+        /// <summary>The squad killed Characteristics.KillsForBonus or more: a skill point more each.</summary>
+        public const string Kills = "kills";
+        /// <summary>It left unseen: a skill point more each.</summary>
+        public const string Unseen = "unseen";
+        /// <summary>None of it fell: two characteristic points more each.</summary>
+        public const string NoneFell = "noneFell";
+
+        public static readonly IReadOnlyList<string> All = new[] { Kills, Unseen, NoneFell };
+    }
+
     public static class NodeKinds
     {
         /// <summary>No objective: search and leave on La Lata.</summary>
@@ -386,6 +399,9 @@ namespace Bastion.Engine
         public bool? InSquad { get; set; }
         /// <summary>A Sigilo (H5): unseen (its reward doubled) or seen (halved).</summary>
         public bool? Unseen { get; set; }
+        /// <summary>0.14.23, a stop with its objective met: the squad's kills (alarms apart; RunFights.Earn), and the bonuses it won (StopBonuses).</summary>
+        public int? Kills { get; set; }
+        public List<string>? Bonuses { get; set; }
         /// <summary>The boss (H6): the weapon it gave besides the §, and whether it found no room and was lost.</summary>
         public List<Gear>? Prize { get; set; }
         public bool? PrizeLost { get; set; }

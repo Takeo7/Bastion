@@ -118,8 +118,8 @@ namespace Bastion.UI.Strategy
             // The partner's proposal waits on its plate: it blinks, never taking this player away (screen.ts update); and so
             // does the plate when the partner just said «a punto» for the mission or the siege (renderWaiting).
             var partnerSlot = 1 - p.Slot;
-            if (c.Proposal != null && c.Proposal.By != p.Slot && prev?.Proposal?.Text != c.Proposal.Text) root.Blink("strat-proposal");
-            if (prev != null && c.Players.Count > 1 && c.LaunchReady[partnerSlot] && !prev.LaunchReady[partnerSlot] && !c.LaunchReady[p.Slot]) root.Blink("strat-proposal");
+            // (No proposal blinks any more, a stop's or any other: Arturo, 29/11, cuadros 223 and 224. Its plate stands still.)
+            // (Nor «TE ESPERAN» when the partner says «a punto»: still too, with its bell. Arturo, 29/11.)
             // The partner's «a punto», heard even with a proposal blinking (screen.ts).
             if (prev != null && c.Players.Count > 1 && c.LaunchReady[partnerSlot] && !prev.LaunchReady[partnerSlot] && !c.LaunchReady[p.Slot]) Bastion.Client.Audio.UiSounds.Play("bell");
             if (prev != null) alerts.AddRange(p.Alerts(prev));
@@ -158,7 +158,7 @@ namespace Bastion.UI.Strategy
             {
                 if (c.Run != null && view != BaseViews.RunMap && view != BaseViews.Debrief) SetView(BaseViews.RunMap);
                 // (The Taller's tab, BaseViews.Engineering, only with the Taller or the Chatarrero: cuadro 165.)
-                else if (c.Run == null && (view == BaseViews.RunMap || view == BaseViews.Geoscape || (view == BaseViews.Engineering && !p.HasWorkshop) || view == BaseViews.Facilities)) SetView(BaseViews.Stash);
+                else if (c.Run == null && (view == BaseViews.RunMap || view == BaseViews.Geoscape || (view == BaseViews.Engineering && !p.HasWorkshop) || view == BaseViews.Facilities || view == BaseViews.Barracks)) SetView(BaseViews.Stash);
             }
             // The first time, Salir alone (U16): whatever came before it, the partner coming in too.
             if (p.FirstTime && view != BaseViews.Squad && view != BaseViews.Debrief) SetView(BaseViews.Squad);
@@ -265,7 +265,9 @@ namespace Bastion.UI.Strategy
             shown = Modal();
             // The event's window has the vote on its answer under its options: the plate isn't shown behind it too (Red's
             // capture of 2/11, «Un desertor»).
-            root.SetProposal(shown?.Vote != null ? null : p.Proposal(), p.Waiting(view));
+            // Nor over the map for a stop proposed: its way, its mark and its keys are on the map (RunMapScreen.ShowVote).
+            var onMap = view == BaseViews.RunMap && Runs.WayProposals(p.State).Count > 0;
+            root.SetProposal(shown?.Vote != null || onMap ? null : p.Proposal(), p.Waiting(view));
             root.SetModal(shown);
             var clearing = Settlement.Instance;
             if (clearing == null) return;
@@ -809,6 +811,8 @@ namespace Bastion.UI.Strategy
         void Save(CustomDraft d) => Order(new CustomizeCommand { Soldier = d.Soldier, Name = d.Name.Trim(), Nickname = (d.Nickname ?? "").Trim(), Appearance = d.Look });
 
         // The skill board.
+        public void OnSpendStat(string soldier, string stat) => Order(new SpendStatCommand { Soldier = soldier, Stat = stat });
+
         public void OnUnlock(string cell) => Order(board != null ? new UnlockCommand { Soldier = board, Cell = cell } : null);
 
         public void OnBoardClose()

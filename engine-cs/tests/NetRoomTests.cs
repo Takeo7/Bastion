@@ -569,6 +569,24 @@ namespace Bastion.Engine.Tests
         }
 
         [Fact]
+        public void APingWithAnArrowReachesThePartnerWithIt()
+        {
+            // 0.14.23 (Arturo's note 3; UI's PingMessage.To): dragged before letting go, a direction from Tile to To; without
+            // it, the point as ever. A To on no floor (Spot) is no message.
+            using var rig = new Rig();
+            var (ana, pepe) = rig.Mission();
+            rig.Say(ana, new { t = "ping", tile = new { x = 1, y = 2 }, to = new { x = 4, y = 6, z = 1 }, kind = "point" });
+            var arrow = pepe.Take("ping").Single();
+            Assert.Equal((0, 1, 2), ((int)arrow["slot"]!, (int)arrow["tile"]!["x"]!, (int)arrow["tile"]!["y"]!));
+            Assert.Equal((4, 6, 1), ((int)arrow["to"]!["x"]!, (int)arrow["to"]!["y"]!, (int)arrow["to"]!["z"]!));
+            rig.Say(ana, new { t = "ping", tile = new { x = 1, y = 2 }, kind = "enemy" });
+            Assert.Null(pepe.Take("ping").Single()["to"]);
+            rig.Say(ana, new { t = "ping", tile = new { x = 1, y = 2 }, to = new { x = 4, y = 6, z = 99 }, kind = "point" });
+            Assert.Empty(pepe.Take("ping"));
+            Assert.Equal("Mensaje no válido.", (string?)ana.Take("error").Single()["message"]);
+        }
+
+        [Fact]
         public void ADroppedPlayerHoldsTheirTurnForTheGrace()
         {
             using var rig = new Rig();

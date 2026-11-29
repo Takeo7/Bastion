@@ -65,6 +65,9 @@ namespace Bastion.Client.Map
         /// <summary>Whether La Lata waits by the evacuation on this map (the settlement's clearing has its own: off there).</summary>
         public bool WithLata = true;
 
+        /// <summary>Whether the tiles' grid is drawn on this map if it is on (FloorGrid: the battle's; never the settlement's clearing or the halt).</summary>
+        public bool WithGrid = true;
+
         /// <summary>Whether the sun's shadows follow the camera's view (ShadowFit: the battle's; the clearing has its own reach, Settlement.ShadowMetres).</summary>
         public bool FitShadows = true;
 

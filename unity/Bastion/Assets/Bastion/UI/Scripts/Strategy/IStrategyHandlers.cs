@@ -35,6 +35,8 @@ namespace Bastion.UI.Strategy
         void OnBoard();
         /// <summary>That soldier's board, from the expedition's map, its stops and the stage's report (U10).</summary>
         void OnBoardFor(string soldier);
+        /// <summary>A point of characteristic put into `stat` (StatIds) on `soldier` (0.14.23).</summary>
+        void OnSpendStat(string soldier, string stat);
 
         // Personalizar.
         void OnCustomName(string name, string nickname);
@@ -108,6 +110,7 @@ namespace Bastion.UI.Strategy
         public void OnPick(string pick, string option) { }
         public void OnBoard() { }
         public void OnBoardFor(string soldier) { }
+        public void OnSpendStat(string soldier, string stat) { }
         public void OnCustomName(string name, string nickname) { }
         public void OnCustomChoice(string group, string id, bool preview) { }
         public void OnCustomColor(string part, string color, bool preview) { }
@@ -149,6 +152,7 @@ namespace Bastion.UI.Strategy
         public void OnPick(string pick, string option) => Target.OnPick(pick, option);
         public void OnBoard() => Target.OnBoard();
         public void OnBoardFor(string soldier) => Target.OnBoardFor(soldier);
+        public void OnSpendStat(string soldier, string stat) => Target.OnSpendStat(soldier, stat);
         public void OnCustomName(string name, string nickname) => Target.OnCustomName(name, nickname);
         public void OnCustomChoice(string group, string id, bool preview) => Target.OnCustomChoice(group, id, preview);
         public void OnCustomColor(string part, string color, bool preview) => Target.OnCustomColor(part, color, preview);

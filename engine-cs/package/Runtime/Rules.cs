@@ -418,7 +418,7 @@ namespace Bastion.Engine
                 Roll = 0,
             });
             // All it has left, through any armour.
-            Damage(target, target.Hp, 0, u, target.Armor);
+            Damage(target, target.Hp, 0, u, target.Armor, guarded: false);
             if (!target.Alive) AfterKill(u, target, AbilityIds.Takedown, u.Pos);
             // Segundo aliento, as after any kill with the blade.
             if (!target.Alive && Content.HasPerk(u, PerkIds.SecondWind) && !Felled(u) && u.Hp < u.MaxHp) Emit(new HealedEvent { Unit = u.Id, Target = u.Id, Amount = 1 });
@@ -463,13 +463,23 @@ namespace Bastion.Engine
 
         /// <summary>
         /// Armour absorbs up to its value per hit (unless the attack pierces it), then
-        /// shred wears it down. Rupture adds to every hit.
+        /// shred wears it down. Rupture adds to every hit. Then Defensa (0.14.23, `guarded`: attacks and blasts, not falls,
+        /// fire, traps nor a takedown) takes its percent off what is left, the part short of a whole point at random.
         /// </summary>
-        public void Damage(Unit u, int raw, int shred, Unit? source = null, int pierce = 0)
+        public void Damage(Unit u, int raw, int shred, Unit? source = null, int pierce = 0, bool guarded = true)
         {
             if (!u.Alive) return;
             var taken = Aim.DamageTakenBy(u, raw, pierce);
-            Emit(new DamagedEvent { Unit = u.Id, Amount = taken.Total - taken.Mitigated, Mitigated = taken.Mitigated, Shred = Math.Min(shred, u.Armor) });
+            var left = taken.Total - taken.Mitigated;
+            var guard = guarded && left > 0 ? Characteristics.GuardOf(u) : 0;
+            var cut = 0;
+            if (guard > 0)
+            {
+                var exact = left * guard / 100.0;
+                cut = (int)Math.Floor(exact);
+                if (exact - cut > 1e-9 && Rng.Next() < exact - cut) cut++;
+            }
+            Emit(new DamagedEvent { Unit = u.Id, Amount = left - cut, Mitigated = taken.Mitigated, Shred = Math.Min(shred, u.Armor), Guarded = cut > 0 ? cut : (int?)null });
             if (u.Hp > 0) return;
             // Off a flight of stairs, at its nearer end (flights.ts): somewhere one can stop to pick it up.
             if (S.Mission.Item?.Carrier == u.Id) Emit(new ItemDroppedEvent { Pos = Flights.RestingPlace(S, u.Pos) });
@@ -654,7 +664,7 @@ namespace Bastion.Engine
             foreach (var (u, to) in falling)
             {
                 Emit(new FellEvent { Unit = u.Id, From = Engine.Events.CopyPos(p), To = to! });
-                Damage(u, Paths.RollFall(Math.Max(1, p.Z - Grid.HeightAt(S, to!)), Rng), 0, null, u.Armor);
+                Damage(u, Paths.RollFall(Math.Max(1, p.Z - Grid.HeightAt(S, to!)), Rng), 0, null, u.Armor, guarded: false);
             }
         }
 
@@ -1020,7 +1030,7 @@ namespace Bastion.Engine
                 if (fell > 0)
                 {
                     Flush();
-                    Damage(u, Paths.RollFall(fell, Rng), 0, null, u.Armor);
+                    Damage(u, Paths.RollFall(fell, Rng), 0, null, u.Armor, guarded: false);
                     if (Felled(u) || Over) return;
                 }
 
@@ -1182,7 +1192,7 @@ namespace Bastion.Engine
                 MakeNoise(step, Content.Weapons[WeaponIds.FragGrenade].Noise);
                 foreach (var v in S.Units.Where((o) => o.Alive && Grid.Distance(o.Pos, step) <= Content.Traps.MineRadius && Grid.SameSpace(S, o.Pos, step)).ToList()) Damage(v, Content.Traps.Mine, 0);
             }
-            else if (trap.Kind == TrapKinds.Spikes) Damage(u, Content.Traps.Spikes, 0);
+            else if (trap.Kind == TrapKinds.Spikes) Damage(u, Content.Traps.Spikes, 0, guarded: false);
             else if (u.Alive) Emit(new StunnedEvent { Unit = u.Id });
             CheckOutcome();
             return true;
@@ -1192,7 +1202,7 @@ namespace Bastion.Engine
         private void Burn(Unit u, Pos at)
         {
             Emit(new BurnedEvent { Unit = u.Id, Pos = Engine.Events.CopyPos(at) });
-            Damage(u, Content.Flames.Damage, 0, null, 99);
+            Damage(u, Content.Flames.Damage, 0, null, 99, guarded: false);
             CheckOutcome();
         }
 

@@ -233,8 +233,11 @@ namespace Bastion.Engine
         public override string T => "damaged";
         public string Unit { get; set; } = "";
         public int Amount { get; set; }
+        /// <summary>What the armour soaked.</summary>
         public int Mitigated { get; set; }
         public int Shred { get; set; }
+        /// <summary>0.14.23: what Defensa took off after the armour; null for none.</summary>
+        public int? Guarded { get; set; }
     }
 
     /// <summary>`by`: the unit whose attack or explosive dealt the killing blow.</summary>

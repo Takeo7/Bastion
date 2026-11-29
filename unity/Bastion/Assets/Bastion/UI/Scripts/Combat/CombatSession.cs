@@ -155,13 +155,14 @@ namespace Bastion.UI.Combat
                     break;
                 case PartnerPresenceMessage p when p.Slot != control.MySlot:
                     control.PartnerPicked(p.Unit, Color(p.Slot));
-                    control.Overlay?.ShowPartnerHover(control.State, p.Tile, Color(p.Slot));
+                    // (Not the tile under their pointer any more: Arturo, 29/11, cuadro 223, «cada jugador ve solo su propio
+                    // cursor»; their marks and arrows say where.)
                     break;
                 case PartnerPlanMessage plan:
                     control.PartnerPlan(plan.Slot, plan.Unit, plan.Tile);
                     break;
                 case PartnerPingMessage ping:
-                    control.OnPing(ping.Slot, ping.Tile, ping.Kind);
+                    control.OnPing(ping.Slot, ping.Tile, ping.Kind, ping.To);
                     break;
                 case RejectedMessage rejected:
                     Hud?.Toast(rejected.Message);

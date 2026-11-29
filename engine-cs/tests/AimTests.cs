@@ -61,7 +61,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(0, p.Crit);
         }
 
-        [Fact(DisplayName = "hit chance (XCOM 2 formula) › hunkering adds defense and dodge (grazes)")]
+        [Fact(DisplayName = "hit chance (XCOM 2 formula) › hunkering adds defense (esquiva) and a quarter off the damage (defensa), no grazes")]
         public void HunkeringAddsDefenseAndDodge()
         {
             var s = Open();
@@ -70,7 +70,9 @@ namespace Bastion.Engine.Tests
             var target = AddUnit(s, "s1", TemplateIds.Specialist, 1, 10, extra: (u) => u.Hunkered = true);
             var p = Aim.PreviewShot(s, shooter, target)!;
             Assert.Equal(-30, p.Mods.Find((m) => m.Label == "Cubriéndose")?.Value);
-            Assert.True(p.Graze > 0);
+            // No grazes since the 0.14.23: Defensa takes a percent off the damage (Characteristics.GuardOf).
+            Assert.Equal(0, p.Graze);
+            Assert.Equal(Content.HunkerDodge, Characteristics.GuardOf(target));
         }
 
         // ------------------------------------------------------------ rolls

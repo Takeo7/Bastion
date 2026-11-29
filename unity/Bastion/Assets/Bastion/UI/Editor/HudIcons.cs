@@ -94,6 +94,9 @@ namespace Bastion.UI.EditorTools
             // (14 px) a bold arrow of ours (… flecha … 30), where Dark Fantasy's was a «/» by the separators.
             ("weapon:crossbow", "w-ballesta"), ("weapon:bow", "ICON_DarkFantasy_Inventory_Bows_01_Clean"),
             ("arrows", "ICON_DarkFantasy_Inventory_Arrows_02_Clean"), ("stat:arrows", "i-flecha-ficha"),
+            // The blades worn, on their tiles (Arturo, 29/11, cuadro 223; Arte's choice): the knife's and the machete's own
+            // outlines, lying as the guns'; the katana, the machete's for now (Synty has none).
+            ("weapon:knife", Knife), ("weapon:machete", "ICON_SM_Wep_Machete_01_Military_Clean"), ("weapon:katana", "ICON_SM_Wep_Machete_01_Military_Clean"),
             ("weapon:pan", Pan), ("weapon:bat", Bat), ("weapon:crowbar", Crowbar), ("weapon:chainsaw", Chainsaw),
             ("slash", Blades), ("takedown", Dagger), ("overwatchMelee", Blade), ("stone", Rock), ("overwatch", Target),
             ("hunker", Helmet), ("hide", Hood), ("pry", Crowbar), ("reload", Reload), ("grenade", Explosives), ("missiles", Explosives),

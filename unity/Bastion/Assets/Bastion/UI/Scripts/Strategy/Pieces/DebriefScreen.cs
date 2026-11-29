@@ -64,10 +64,13 @@ namespace Bastion.UI.Strategy
             haulList.EnableInClassList("debrief-haul-list--big", v.Haul.Exists(h => h.Big));
             haulList.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             plate.Add(haulList);
-            var haul = Ui.El("debrief-haul", haulList.contentContainer);
+            // Two sections (Arturo, 29/11, cuadro 223): the supplies and the rounds over, the things under, each with how many.
+            var stock = v.Haul.Exists(h => h.Stock) ? Ui.El("debrief-haul debrief-haul--stock", haulList.contentContainer) : null;
+            var haul = v.Haul.Exists(h => !h.Stock) ? Ui.El("debrief-haul", haulList.contentContainer) : null;
+            if (stock != null && haul != null) haul.AddToClassList("debrief-haul--under");
             foreach (var h in v.Haul)
             {
-                var tile = Ui.El("haul well", haul);
+                var tile = Ui.El("haul well", h.Stock ? stock : haul);
                 tile.EnableInClassList("haul--big", h.Big);
                 tile.EnableInClassList("haul--better", h.Better);
                 // Arte's picture of a run's find; else the HUD's icon.

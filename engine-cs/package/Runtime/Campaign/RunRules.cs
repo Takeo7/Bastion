@@ -118,11 +118,11 @@ namespace Bastion.Engine
             return by == slot || !connected.Contains(by);
         }
 
-        /// <summary>A soldier's most health in a run: its bars and board (Bars.FighterStatsOf) and its vest.</summary>
+        /// <summary>A soldier's most health in a run: its points and board (Characteristics.FighterOf) and its vest.</summary>
         public static int MaxHp(CampaignSoldier s)
         {
             var vest = s.Kit?.Vest?.Type != null && Content.Vests.TryGetValue(s.Kit.Vest.Type, out var def) ? def.Hp : 0;
-            return Bars.FighterStatsOf(s.Skills, s.Growth, s.Board).MaxHp + vest;
+            return Characteristics.FighterOf(s.Stats, s.Board).MaxHp + vest;
         }
 
         /// <summary>A soldier's armour from its kit: the heavy vest's.</summary>
@@ -208,24 +208,24 @@ namespace Bastion.Engine
         public static CampaignSoldier NewSoldier(CampaignState c, int owner, Rng rng, bool join = true)
         {
             var s = Campaign.RunsRecruit(c, owner, rng, join);
+            // Its bars of a recruit (Bars.RecruitSkills), points now (0.14.23): one of each kind a bar.
+            Characteristics.FromBars(s);
             s.Kit = NewKit(c);
             Trained(c, s, rng);
             return s;
         }
 
         /// <summary>
-        /// Entrenamiento (Arturo, cuadros 164 and 165): whoever joins comes with a bar more a level, in a line at random with
-        /// its growth (Bars.OneMoreBar), a point each for the board. A survivor who joins, once their own bars are theirs
-        /// (RunFights.Rescued).
+        /// Entrenamiento (Arturo, cuadros 164 and 165): whoever joins comes with a bar more a level; since the 0.14.23, what a
+        /// bar is now (contract § 8): a skill point and a characteristic point a level. A survivor who joins, once their own
+        /// are theirs (RunFights.Rescued).
         /// </summary>
         public static void Trained(CampaignState c, CampaignSoldier s, Rng rng)
         {
-            for (var k = 0; k < Level(c, UpgradeIds.Training); k++)
-            {
-                var more = Bars.OneMoreBar(s.Skills, s.Growth, rng);
-                s.Skills = more.Skills;
-                s.Growth = more.Growth;
-            }
+            Characteristics.FromBars(s);
+            var levels = Level(c, UpgradeIds.Training);
+            s.SkillPoints += levels;
+            s.StatPoints = (s.StatPoints ?? 0) + levels;
         }
 
         /// <summary>Motor afinado (cuadro 165): the turn the horde comes from, by level (MissionState.HordeFrom).</summary>

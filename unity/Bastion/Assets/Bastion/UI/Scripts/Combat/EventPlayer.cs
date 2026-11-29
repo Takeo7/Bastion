@@ -2307,6 +2307,8 @@ namespace Bastion.UI.Combat
                         Float(chest - Vector3.up * 0.45f, $"BLINDAJE −{d.Mitigated}", "info");
                         control.Sfx.Impact("armor", chest);
                     }
+                    // What the defence took off the blow (0.14.23: a percent of the damage, after the armour; no grazes).
+                    if ((d.Guarded ?? 0) > 0) Float(chest - Vector3.up * (d.Mitigated > 0 ? 0.9f : 0.45f), $"DEFENSA −{d.Guarded}", "info");
                     if (d.Shred > 0) Float(chest + Vector3.up * 0.45f, "BLINDAJE DAÑADO", "warn");
                     if (crit && Cam()) rig.Shake(0.18f * Board.Tile, 0.3f);
                     // (La Camilla's downed as one who dies: the stagger is GoDown's, the blow's reaction let go; 0.14.11.)

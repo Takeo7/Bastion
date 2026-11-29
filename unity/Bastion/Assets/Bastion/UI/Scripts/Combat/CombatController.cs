@@ -526,7 +526,7 @@ namespace Bastion.UI.Combat
             if (CameraRig.Logging && u != null && Rig != null)
                 Debug.Log($"[cámara] al soldado {u.Id}: {(Hud == null || !Hud.FollowsTurn ? "no, «Cámara al soldado» apagado" : Time.unscaledTime - Rig.TakenAt < TurnCameraQuiet ? $"no, el jugador la movió hace {Time.unscaledTime - Rig.TakenAt:0.0} s" : "va")}");
             if (u == null || !u.Alive || Hud == null || !Hud.FollowsTurn || Rig == null || Time.unscaledTime - Rig.TakenAt < TurnCameraQuiet) return;
-            SetLevel(u.Pos.Z);
+            SetLevel(StoreyOf(u));
             Rig.Focus(FeetOf(u.Id) ?? Board.TileToWorld(State, u.Pos));
             if (u.Id == picked && Commands(u)) Arrive(u.Id);
         }
@@ -635,15 +635,21 @@ namespace Bastion.UI.Combat
         void FollowLevel()
         {
             var u = Unit();
-            var key = u != null ? $"{u.Id}@{u.Pos.Z}" : null;
+            var key = u != null ? $"{u.Id}@{StoreyOf(u)}" : null;
             if (key == levelFor) return;
             levelFor = key;
             if (u == null) return;
-            Level = Mathf.Clamp(u.Pos.Z, 0, MaxLevel);
+            Level = Mathf.Clamp(StoreyOf(u), 0, MaxLevel);
             if (MaxLevel > 0 && MapView.Current != null) MapView.Current.ShowLevel(Level);
         }
 
         string levelFor;
+
+        /// <summary>
+        /// The storey `u` is seen with (Arte's Cutaway.StoreyOf; Arturo, 29/11): its own, and on the top tile of a flight of
+        /// stairs the one it climbs to, which the cut then shows.
+        /// </summary>
+        int StoreyOf(Unit u) => Bastion.Client.Map.Cutaway.StoreyOf(State, u.Pos);
 
         // ------------------------------------------------------- refresh
 
@@ -891,7 +897,15 @@ namespace Bastion.UI.Combat
         Pos PlaceUnder(Vector2 at)
         {
             var ray = Rig.Camera.ScreenPointToRay(at);
-            return Board.RayToStep(State, ray, Level, out var step) ? step : Board.RayToPlace(State, ray, Level, out var p) ? p : null;
+            if (Board.RayToStep(State, ray, Level, out var step)) return step;
+            // Open air on the storey in view (past a building's edge, a roof's): what is seen there is the storey below, down
+            // to the street, and that is the place (Arturo, 29/11: the jump ordered on the street's tile, the storey kept).
+            for (var z = Level; z >= 0; z--)
+            {
+                if (!Board.RayToPlace(State, ray, z, out var p)) continue;
+                if (z == 0 || Grid.KindAt(State, p) != null) return p;
+            }
+            return null;
         }
 
         /// <summary>
@@ -902,6 +916,15 @@ namespace Bastion.UI.Combat
         bool Soft(int x, int y, int z) => Grid.UnitAt(State, new Pos { X = x, Y = y, Z = z }) != null;
 
         /// <summary>The pointer on `place`, as if it were there (for captures; the real pointer takes over when it moves).</summary>
+        /// <summary>The labs: the pointer over ground tile `tile` on the screen; the place its ray finds (PlaceUnder) pointed at.</summary>
+        internal Pos LabPoint(Pos tile)
+        {
+            if (Rig == null || State == null) return null;
+            var place = PlaceUnder(Rig.Camera.WorldToScreenPoint(Board.TileToWorld(State, tile)));
+            Hover(place);
+            return place;
+        }
+
         public void Hover(Pos place)
         {
             hover = place;
@@ -996,6 +1019,7 @@ namespace Bastion.UI.Combat
             Bastion.Client.Units.SearchOutline.Width = Overhead ? MapOutline : 2;
             if (!sheeted) LootAllKey();
             BesideTick();
+            if (sheeted && markFrom != null) MarkDrop();
             if (sheeted || !GameInput.HasPointer || Rig == null) return;
             // With the finger nothing hovers: the gestures say what it did.
             if (GameInput.Touch)
@@ -1006,6 +1030,8 @@ namespace Bastion.UI.Combat
             var at = GameInput.Point;
             if (GameInput.PointMoved != Vector2.zero) hoverHeld = false;
             var overHud = Hud != null && Hud.Over(at);
+            // A mark pressed and not let go yet: its arrow follows the pointer, and it is sent as the button comes up.
+            if (markFrom != null) MarkDrag(Overhead ? GroundUnderPointer() : hover, !GameInput.Held(GameInput.Button.Primary) && !GameInput.Held(GameInput.Button.Middle));
             // Any click or the wheel in the game lets «TU TURNO» go and does what it does (Arturo, 23/10 #8: aiming, it
             // stayed in the middle); one on the stamp itself only lets it go (Banner, with its sound).
             if (Hud != null && (GameInput.Pressed(GameInput.Button.Primary) || GameInput.Pressed(GameInput.Button.Secondary) || GameInput.Pressed(GameInput.Button.Middle) || GameInput.Wheel.y != 0) && !Hud.OverBanner(at))
@@ -1020,7 +1046,7 @@ namespace Bastion.UI.Combat
                 var marking = GameInput.Shift && !GameInput.SystemHeld;
                 if (!overHud && (Hud == null || !Hud.MenuOpen) && (GameInput.Pressed(GameInput.Button.Primary) || GameInput.Pressed(GameInput.Button.Middle)) && Board.RayToPlace(State, Rig.Camera.ScreenPointToRay(at), 0, out var down))
                 {
-                    if (marking || GameInput.Pressed(GameInput.Button.Middle)) Ping(down);
+                    if (marking || GameInput.Pressed(GameInput.Button.Middle)) MarkBegin(down);
                     else OverheadClick(down);
                 }
                 // Shift or Alt and the wheel, the floor, as in the view (U17: without them the wheel brings it closer, the
@@ -1052,10 +1078,10 @@ namespace Bastion.UI.Combat
             // Shift and the click, or the wheel's click, mark the tile for both (playtest 19/10 #14); Shift or Alt and the wheel, the floor.
             if (!overHud && GameInput.Pressed(GameInput.Button.Primary))
             {
-                if (shift) Ping();
+                if (shift) MarkBegin(hover);
                 else Click(at);
             }
-            if (!overHud && GameInput.Pressed(GameInput.Button.Middle)) Ping();
+            if (!overHud && GameInput.Pressed(GameInput.Button.Middle)) MarkBegin(hover);
             // Shift turns the wheel sideways on a Mac (game.ts: deltaY || deltaX); a trackpad sends a burst of these, one floor a gesture.
             var scroll = GameInput.Wheel;
             var wheel = scroll.y != 0 ? scroll.y : scroll.x;
@@ -1082,6 +1108,14 @@ namespace Bastion.UI.Combat
         void FingerOnMap()
         {
             bool tapped = GameInput.Tapped, held = GameInput.LongPressed, letGo = GameInput.LongReleased;
+            // A mark held on the ground: its arrow follows the finger, and it is sent as the finger comes up (Arturo, 29/11).
+            if (markFrom != null)
+            {
+                var now = GameInput.FingerNow;
+                var under = Overhead ? Board.RayToPlace(State, Rig.Camera.ScreenPointToRay(now), 0, out var q) ? q : null : PlaceUnder(now);
+                MarkDrag(under, letGo);
+                if (letGo) return;
+            }
             if (!tapped && !held && !letGo) return;
             var at = GameInput.FingerAt;
             if (Hud != null && (tapped || held))
@@ -1095,7 +1129,7 @@ namespace Bastion.UI.Combat
             {
                 if ((tapped || held) && Board.RayToPlace(State, Rig.Camera.ScreenPointToRay(at), 0, out var down))
                 {
-                    if (held) Ping(down);
+                    if (held) MarkBegin(down);
                     else OverheadClick(down);
                 }
                 return;
@@ -1124,7 +1158,7 @@ namespace Bastion.UI.Combat
                     Point(unit.Pos);
                 }
                 else if (unit != null && unit.Team == Teams.Xcom && Commands(unit)) OpenSheet(unit.Id);
-                else if (place != null) Ping(place);
+                else if (place != null) MarkBegin(place);
                 if (GameInput.Logging) Debug.Log($"[dedo] largo en {Where(place)}: {(unit != null ? unit.Team == Teams.Alien ? $"la vista de {unit.Id}" : $"la hoja de {unit.Id}" : "marca")}");
                 return;
             }

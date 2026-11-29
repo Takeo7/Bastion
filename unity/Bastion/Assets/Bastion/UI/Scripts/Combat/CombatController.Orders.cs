@@ -793,7 +793,7 @@ namespace Bastion.UI.Combat
             if (u == null || !u.Alive) return;
             var changed = u.Id != picked && Commands(u);
             if (changed) Pick(u.Id, false);
-            SetLevel(u.Pos.Z);
+            SetLevel(StoreyOf(u));
             if (Rig != null)
             {
                 Rig.TakeControl();
@@ -814,7 +814,7 @@ namespace Bastion.UI.Combat
                 Toast($"Todavía no hay nada que ver: {PlayerName(State.Command)} no ha movido a nadie.");
                 return;
             }
-            SetLevel(u.Pos.Z);
+            SetLevel(StoreyOf(u));
             if (Rig != null)
             {
                 Rig.TakeControl();
@@ -1082,7 +1082,7 @@ namespace Bastion.UI.Combat
             var u = UnitById(Shown, id);
             // Inside La Lata (T24): where it got in, by La Lata.
             if (u == null || (!(u.Alive || u.Aboard == true)) || (u.Evacuated && u.Aboard != true)) return;
-            SetLevel(u.Pos.Z);
+            SetLevel(StoreyOf(u));
             // From the map above, the camera comes down there.
             if (Overhead) OverheadClick(u.Pos);
             else if (Rig != null)

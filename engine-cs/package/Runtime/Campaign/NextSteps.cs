@@ -27,7 +27,9 @@ namespace Bastion.Engine
             var shared = c.Players.Count > 1;
             NextStep Step(string view, string label, string tone, int? count = null, NextStepGo? go = null) => new NextStep { View = view, Label = label, Tone = tone, Count = count, Go = go };
 
-            if (c.Proposal != null && c.Proposal.By != slot) steps.Add(Step(BaseViews.Hub, $"{partnerName} propone {c.Proposal.Text}", NextStepTones.Urgent));
+            // The partner's, first or second (SecondProposal: two ways pending, one each).
+            var theirs = c.Proposal != null && c.Proposal.By != slot ? c.Proposal : c.SecondProposal != null && c.SecondProposal.By != slot ? c.SecondProposal : null;
+            if (theirs != null) steps.Add(Step(BaseViews.Hub, $"{partnerName} propone {theirs.Text}", NextStepTones.Urgent));
             var @event = EventDef(c);
             if (@event != null) steps.Add(Step(BaseViews.Hub, $"Decidid: {@event.Title}", NextStepTones.Urgent));
 

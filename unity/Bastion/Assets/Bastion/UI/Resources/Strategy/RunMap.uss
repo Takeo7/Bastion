@@ -962,3 +962,55 @@
 .kit-tile {
     flex-shrink: 0;
 }
+
+/* (Arturo, 29/11) A kit tile's name, only under the pointer. */
+.kit-tile__name {
+    opacity: 0;
+}
+
+.kit-tile:hover .kit-tile__name {
+    opacity: 1;
+}
+
+/* A stop proposed with two (Arturo, 29/11, cuadro 223): whose it is and the keys to answer, beside the stop. */
+.runmap-vote {
+    position: absolute;
+    padding: 7px 9px 8px;
+    border-width: 2px;
+    background-color: #101213;
+    align-items: flex-start;
+}
+
+.runmap-vote__whose {
+    font-size: 13px;
+    letter-spacing: 0.4px;
+}
+
+.runmap-vote__clock {
+    font-size: 11px;
+    color: #a9aea6;
+    margin-top: 1px;
+    white-space: nowrap;
+}
+
+.runmap-vote__row {
+    flex-direction: row;
+    margin-top: 6px;
+}
+
+.runmap-vote__row Button {
+    height: 28px;
+    font-size: 13px;
+    margin: 0 6px 0 0;
+    padding: 0 10px;
+}
+
+/* (Cuadro 224) A kit tile's name takes no room: over the tile's top, on a dark band, only under the pointer. */
+.kit-tile__name {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 14px;
+    padding: 0 4px;
+    background-color: rgba(8, 9, 10, 0.86);
+}

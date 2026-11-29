@@ -212,7 +212,7 @@ namespace Bastion.Engine
             foreach (var v in S.Units.Where((u) => u.Alive && u.Aboard != true && !u.Evacuated && Near(u.Pos)).ToList())
             {
                 if (Over) break;
-                if (v.Alive) Damage(v, Setup.ChargesDamage, 0, null, v.Armor);
+                if (v.Alive) Damage(v, Setup.ChargesDamage, 0, null, v.Armor, guarded: false);
             }
             var done = new HashSet<int>();
             var r = (int)Math.Ceiling(Setup.ChargesRadius);

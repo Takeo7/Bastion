@@ -173,6 +173,70 @@ namespace Bastion.Engine.Tests
             Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo"));
         }
 
+        /// <summary>Ana and Pepe out on a run, on the map: the first row's nodes, as both heard them.</summary>
+        private static List<string> OnTheMap(Host host, MemoryEnd ana, MemoryEnd pepe)
+        {
+            host.Say(ana, new { t = "newCampaign" });
+            host.Say(ana, Ccmd(new { type = "startRun" }));
+            host.Say(pepe, Ccmd(new { type = "vote", accept = true }));
+            var row = RowOf(CampaignSent(ana), 1);
+            Assert.True(row.Count >= 2);
+            return row;
+        }
+
+        /// <summary>
+        /// 0.14.23: a way each (SecondProposal): each has answered the other's with their own, so the room says yes for nobody
+        /// when the 30 s go by, and both hear the wait is over. One taken back, the other's is alone: its 30 s again, whole.
+        /// </summary>
+        [Fact]
+        public void TwoWaysPendingWaitForTheirPlayers()
+        {
+            using var host = new Host();
+            var ana = host.Join("Ana");
+            var pepe = host.Join("Pepe");
+            var row = OnTheMap(host, ana, pepe);
+            host.Say(ana, Ccmd(new { type = "chooseNode", node = row[0] }));
+            Assert.Equal(30_000, (long)pepe.Take("deadline").Last()["ms"]!);
+            host.Advance(20_000);
+            host.Say(pepe, Ccmd(new { type = "chooseNode", node = row[1] }));
+            Assert.Null(ana.Take("deadline").Last()["ms"]);
+            host.Advance(60_000);
+            var c = host.Saved();
+            Assert.Equal((RunPhases.Choose, 0, 1), (c.Run!.Phase, c.Proposal!.By, c.SecondProposal!.By));
+            host.Say(pepe, Ccmd(new { type = "withdraw" }));
+            Assert.Equal(30_000, (long)pepe.Take("deadline").Last()["ms"]!);
+            host.Advance(29_999);
+            Assert.Equal(RunPhases.Choose, host.Saved().Run!.Phase);
+            host.Advance(1);
+            c = host.Saved();
+            Assert.Equal((row[0], RunPhases.Fight), (c.Run!.At, c.Run.Phase));
+            Assert.Contains(host.Log, (l) => l.StartsWith("[campaña] Propuesta sin respuesta de Pepe"));
+        }
+
+        /// <summary>0.14.23: with a way each, the one who goes doesn't answer: 30 s after, the way of whoever stays goes.</summary>
+        [Fact]
+        public void WithAWayEachTheOneWhoStaysHasTheirs()
+        {
+            using var host = new Host();
+            var ana = host.Join("Ana");
+            var pepe = host.Join("Pepe");
+            var row = OnTheMap(host, ana, pepe);
+            host.Say(ana, Ccmd(new { type = "chooseNode", node = row[0] }));
+            host.Say(pepe, Ccmd(new { type = "chooseNode", node = row[1] }));
+            ana.Close("dormido");
+            host.Room.Pump();
+            Assert.Equal(30_000, (long)pepe.Take("deadline").Last()["ms"]!);
+            host.Advance(29_999);
+            Assert.Equal(RunPhases.Choose, host.Saved().Run!.Phase);
+            host.Advance(1);
+            var c = host.Saved();
+            Assert.Equal((row[1], RunPhases.Fight), (c.Run!.At, c.Run.Phase));
+            Assert.Null(c.Proposal);
+            Assert.Null(c.SecondProposal);
+            Assert.Contains(host.Log, (l) => l.StartsWith("[campaña] Propuesta sin respuesta de Ana"));
+            Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo"));
+        }
+
         [Fact]
         public void ARunGoesHomeFromARefugeOnly()
         {
@@ -321,6 +385,25 @@ namespace Bastion.Engine.Tests
             host.Say(ana, Ccmd(new { type = "useGear", gear = "g999", soldier }));
             Assert.NotEmpty((string?)ana.Take("rejected").Single()["message"]!);
             Assert.Contains(host.Log, (l) => l.StartsWith("[campaña] Ana (puesto 1): «useGear» rechazada: ") && l.Contains($" · {(string)first["name"]!} ({soldier}), de 1, vivo,"));
+        }
+
+        /// <summary>
+        /// 0.14.23: a characteristic point through the room, to one of the characteristics only; the soldier's line in red.log
+        /// says the skill points as Characteristics counts them.
+        /// </summary>
+        [Fact]
+        public void APointGoesOnlyToACharacteristic()
+        {
+            using var host = new Host();
+            var ana = host.Join("Ana");
+            host.Say(ana, new { t = "newCampaign" });
+            var soldier = (string)CampaignSent(ana)["soldiers"]![0]!["id"]!;
+            host.Say(ana, Ccmd(new { type = "spendStat", soldier, stat = "vuelo" }));
+            Assert.Equal("Mensaje no válido.", (string?)ana.Take("error").Single()["message"]);
+            Assert.Single(host.Log, "[sala] Ana: mensaje no válido (ccmd spendStat)");
+            host.Say(ana, Ccmd(new { type = "unlock", soldier, cell = Board.BoardCells.Keys.First() }));
+            var s = host.Saved().Soldiers.Single((x) => x.Id == soldier);
+            Assert.Contains(host.Log, (l) => l.Contains($"{s.Name} ({soldier}), de 1, vivo, {Characteristics.SkillPointsLeft(s)} puntos"));
         }
 
         /// <summary>

@@ -66,6 +66,14 @@ namespace Bastion.Engine
                     if (result.Ok && m.Cell == CareCell && s?.Kit != null) s.Kit.Pack.H += 1;
                     return result;
                 }
+                // 0.14.23: a characteristic point, between stages as the board's (Characteristics).
+                case SpendStatCommand m:
+                    return Done(Characteristics.RaiseRefusal(c, slot, m.Soldier, m.Stat), () => Characteristics.Raise(c.Soldiers.First((x) => x.Id == m.Soldier), m.Stat));
+                case WithdrawCommand _ when c.SecondProposal != null:
+                    return Withdraw(c, slot);
+                // Cuadro 224 (Arturo, 29/11: «no se recluta no? Solo se consiguen en misiones»): soldiers come from the stops.
+                case RecruitCommand _:
+                    return CampaignResult.Failure(RunTexts.NoRecruiting);
                 case VoteCommand _:
                 case WithdrawCommand _:
                 case CustomizeCommand _:
@@ -119,6 +127,9 @@ namespace Bastion.Engine
                     foreach (var p in ctx.Connected) HandOver(c, p, ctx.Connected);
                     break;
                 case ChooseNodeAction a:
+                    // The way chosen: whatever other way was pending goes (SecondProposal; alone, one left from before).
+                    if (c.Proposal?.Action is ChooseNodeAction) c.Proposal = null;
+                    c.SecondProposal = null;
                     return CampaignResult.Success(ChooseNode(c, a.Node, ctx.Rng));
                 case EndRunAction _:
                     EndRun(c, ctx.Rng);
@@ -166,23 +177,56 @@ namespace Bastion.Engine
             if (error != null) return CampaignResult.Failure(error);
             var partnerHere = ctx.Connected.Any((s) => s != ctx.Slot) && c.Players.Count > 1;
             if (!partnerHere) return Apply(c, action, ctx);
-            if (c.Proposal != null) return CampaignResult.Failure(RunTexts.Pending);
+            if (c.Proposal != null)
+            {
+                // 0.14.23 (nota 4 of Producto's report): a way of one's own beside the other's way, one each (SecondProposal).
+                // The same one as the other's is a yes to it.
+                var theirs = c.Proposal.By != ctx.Slot ? c.Proposal : null;
+                if (action is ChooseNodeAction way && theirs?.Action is ChooseNodeAction other && c.SecondProposal == null)
+                {
+                    if (other.Node == way.Node) return Vote(c, new VoteCommand { Accept = true }, ctx);
+                    c.SecondProposal = new Proposal { By = ctx.Slot, Action = action, Text = ProposalText(c, action) };
+                    return CampaignResult.Success();
+                }
+                return CampaignResult.Failure(RunTexts.Pending);
+            }
             c.Proposal = new Proposal { By = ctx.Slot, Action = action, Text = ProposalText(c, action) };
+            return CampaignResult.Success();
+        }
+
+        /// <summary>The proposals pending of the run's way (ChooseNodeAction), one a player at most: both routes, for UI.</summary>
+        public static List<Proposal> WayProposals(CampaignState c)
+        {
+            return new[] { c.Proposal, c.SecondProposal }.Where((p) => p?.Action is ChooseNodeAction).Select((p) => p!).ToList();
+        }
+
+        /// <summary>One's own proposal withdrawn, with two pending: the other's stays, first.</summary>
+        private static CampaignResult Withdraw(CampaignState c, int slot)
+        {
+            if (c.Proposal?.By == slot) c.Proposal = c.SecondProposal;
+            else if (c.SecondProposal?.By != slot) return CampaignResult.Failure("No tienes ninguna propuesta pendiente.");
+            c.SecondProposal = null;
             return CampaignResult.Success();
         }
 
         /// <summary>The answer to a proposal of the runs, as Campaign's vote: what no longer goes through is dropped and said so.</summary>
         private static CampaignResult Vote(CampaignState c, VoteCommand m, CampaignContext ctx)
         {
-            var p = c.Proposal!;
+            // With two ways pending (SecondProposal), the vote is on the other's.
+            var p = c.Proposal!.By != ctx.Slot ? c.Proposal : c.SecondProposal ?? c.Proposal;
             // The lines as Campaign's vote says them.
             if (p.By == ctx.Slot) return CampaignResult.Failure("No puedes votar tu propia propuesta.");
-            c.Proposal = null;
             if (!m.Accept)
             {
+                // Only that one goes: one's own, if pending, takes its place.
+                c.Proposal = p == c.Proposal ? c.SecondProposal : c.Proposal;
+                c.SecondProposal = null;
                 Campaign.RunsLog(c, $"Propuesta rechazada: {p.Text}.", LogTones.Bad);
                 return CampaignResult.Success();
             }
+            // A yes: the first accepted goes, the other way with it.
+            c.Proposal = null;
+            c.SecondProposal = null;
             var action = (RunAction)p.Action;
             var error = Refusal(c, action, ctx.Connected);
             if (error != null)

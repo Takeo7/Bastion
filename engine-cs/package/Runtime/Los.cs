@@ -250,8 +250,11 @@ namespace Bastion.Engine
             return origins;
         }
 
-        /// <summary>Origin tile a viewer at `from` uses to see `to`, or null if there is no line of sight.</summary>
-        public static Pos? SightOrigin(GameState s, Pos from, Pos to, double range, double windowReach = WindowSightReach)
+        /// <summary>
+        /// Origin tile a viewer at `from` uses to see `to`, or null if there is no line of sight. Smoke stops it too
+        /// (SmokeBetween), unless the viewer sees through it (`throughSmoke`: Ojos en el humo).
+        /// </summary>
+        public static Pos? SightOrigin(GameState s, Pos from, Pos to, double range, double windowReach = WindowSightReach, bool throughSmoke = false)
         {
             if (Grid.Distance(from, to) > range) return null;
             var targets = PeekOrigins(s, to);
@@ -259,10 +262,91 @@ namespace Bastion.Engine
             {
                 foreach (var t in targets)
                 {
-                    if (LineClear(s, o, t, null, null, windowReach)) return o;
+                    if (LineClear(s, o, t, null, null, windowReach) && (throughSmoke || !SmokeBetween(s, o, t))) return o;
                 }
             }
             return null;
+        }
+
+        // ------------------------------------------------------------------ smoke
+
+        /// <summary>
+        /// Nota 2 del 29/11 (Arturo: «una zona de humo que bloquee la vision de un lado a otro y a quienes estan fuera de los
+        /// de dentro y los que estan dentro de los de fuera»): whether smoke stops the view between `a` and `b`. It does when
+        /// either stands in a cloud (InSmoke) or the line crosses one, walked as LineFlat walks it; never between places side
+        /// by side, so whoever is next to one still sees it and can hit it. A cloud counts for the line in the same space as
+        /// one of its ends (Grid.SameSpace). Throwing over it is not sight (CanSeeTile doesn't ask).
+        /// </summary>
+        public static bool SmokeBetween(GameState s, Pos a, Pos b)
+        {
+            if (s.Smoke == null || s.Smoke.Count == 0) return false;
+            if (Math.Abs(a.X - b.X) <= 1 && Math.Abs(a.Y - b.Y) <= 1) return false;
+            if (InSmoke(s, a) || InSmoke(s, b)) return true;
+            var near = s.Smoke.Where((c) => Grid.SameSpace(s, c.Pos, a) || Grid.SameSpace(s, c.Pos, b)).ToList();
+            if (near.Count == 0) return false;
+            bool Smoky(int x, int y)
+            {
+                foreach (var c in near) if (Js.Hypot(x - c.Pos.X, y - c.Pos.Y) <= c.Radius) return true;
+                return false;
+            }
+            var dx = b.X - a.X;
+            var dy = b.Y - a.Y;
+            var nx = Math.Abs(dx);
+            var ny = Math.Abs(dy);
+            var sx = Js.Sign(dx);
+            var sy = Js.Sign(dy);
+            var cx = a.X;
+            var cy = a.Y;
+            var ix = 0;
+            var iy = 0;
+            while (ix < nx || iy < ny)
+            {
+                var decision = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
+                if (decision == 0)
+                {
+                    if (Smoky(cx + sx, cy) && Smoky(cx, cy + sy)) return true;
+                    cx += sx;
+                    cy += sy;
+                    ix++;
+                    iy++;
+                }
+                else if (decision < 0)
+                {
+                    cx += sx;
+                    ix++;
+                }
+                else
+                {
+                    cy += sy;
+                    iy++;
+                }
+                if (cx == b.X && cy == b.Y) return false;
+                if (Smoky(cx, cy)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether `p` is in a smoke cloud: within its radius and in its space (as Aim's «Humo»).</summary>
+        public static bool InSmoke(GameState s, Pos p)
+        {
+            return s.Smoke != null && s.Smoke.Any((c) => Grid.Distance(c.Pos, p) <= c.Radius && Grid.SameSpace(s, c.Pos, p));
+        }
+
+        /// <summary>The clouds as a key, for what is kept while the map stays (TeamView).</summary>
+        private static string SmokeKey(GameState s)
+        {
+            return s.Smoke == null || s.Smoke.Count == 0 ? "" : string.Join(";", s.Smoke.Select((c) => $"{c.Pos.X},{c.Pos.Y},{c.Pos.Z},{c.Radius}"));
+        }
+
+        /// <summary>A viewer's mask with what smoke hides from it taken off (SmokeBetween from any of its origins).</summary>
+        private static void CutBySmoke(GameState s, bool[] mask, List<Pos> origins)
+        {
+            for (var i = 0; i < mask.Length; i++)
+            {
+                if (!mask[i]) continue;
+                var p = Grid.PosOf(s, i);
+                if (origins.All((o) => SmokeBetween(s, o, p))) mask[i] = false;
+            }
         }
 
         /// <summary>Tiles a unit sees by day: its kind's, plus Ojos del viento.</summary>
@@ -362,7 +446,7 @@ namespace Bastion.Engine
             var from = viewerPos ?? viewer.Pos;
             // Inside a building the squad has not found, nobody shows to it (Buildings; Ana, 31/10).
             if (viewer.Team == Teams.Xcom && target.Team != Teams.Xcom && Buildings.Hidden(s, target.Pos, new[] { from })) return false;
-            return InViewCone(viewer, target.Pos, from) && SightOrigin(s, from, target.Pos, SightTo(s, viewer, target.Pos) * ConcealShare(s, viewer, target, null, from), WindowReachOf(viewer.Team)) != null;
+            return InViewCone(viewer, target.Pos, from) && SightOrigin(s, from, target.Pos, SightTo(s, viewer, target.Pos) * ConcealShare(s, viewer, target, null, from), WindowReachOf(viewer.Team), viewer.Mods.SmokeSight > 0) != null;
         }
 
         /// <summary>
@@ -372,7 +456,7 @@ namespace Bastion.Engine
         /// </summary>
         public static bool SeesAround(GameState s, Unit viewer, Unit target)
         {
-            return SightOrigin(s, viewer.Pos, target.Pos, SightTo(s, viewer, target.Pos) * ConcealShare(s, viewer, target, null, viewer.Pos), WindowReachOf(viewer.Team)) != null;
+            return SightOrigin(s, viewer.Pos, target.Pos, SightTo(s, viewer, target.Pos) * ConcealShare(s, viewer, target, null, viewer.Pos), WindowReachOf(viewer.Team), viewer.Mods.SmokeSight > 0) != null;
         }
 
         /// <summary>How much of its sight `viewer` has on `target`: HIDE_SIGHT on an enemy hiding (Esconderse; Ana's #1 of 1/11).</summary>
@@ -519,7 +603,7 @@ namespace Bastion.Engine
         {
             // Across the whole map it costs some 10 ms, and it changes only as the viewers move or the map does (a door, a
             // wall blown through): the last one is kept for whatever else changes (the dead on their turn).
-            var map = $"{team}|{s.Width}x{s.Height}|{MapStamp(s)}|{s.Discovered?.Count ?? 0}";
+            var map = $"{team}|{s.Width}x{s.Height}|{MapStamp(s)}|{s.Discovered?.Count ?? 0}|{SmokeKey(s)}";
             var viewers = s.Units.Where((u) => IsViewer(u, team)).ToList();
             var key = $"{map}|{string.Join(";", viewers.Select((u) => $"{u.Id}@{u.Pos.X},{u.Pos.Y},{u.Pos.Z}"))}";
             if (lastView?.Key == key) return (bool[])lastView.Mask.Clone();
@@ -638,6 +722,19 @@ namespace Bastion.Engine
         {
             var area = s.Width * s.Height;
             var levels = Grid.LevelCount(s);
+            // With smoke, each viewer's own (smoke cuts each one's as it stands: CutBySmoke), and their union.
+            if (only == null && s.Smoke != null && s.Smoke.Count > 0)
+            {
+                var all = new bool[area * levels];
+                foreach (var u in s.Units)
+                {
+                    if (!IsViewer(u, team)) continue;
+                    var own = Visibility(s, team, reach, u, false);
+                    for (var i = 0; i < all.Length; i++) if (own[i]) all[i] = true;
+                }
+                if (veil && team == Teams.Xcom) Buildings.Veil(s, all);
+                return all;
+            }
             var mask = new bool[area * levels];
             var lit = s.Mission?.Night == true && reach == null ? LitMask(s) : null;
             // Worked out on every call: it is cheap next to the walks, and the state changes under it.
@@ -723,6 +820,8 @@ namespace Bastion.Engine
                     }
                 }
             }
+            // Smoke (nota 2 del 29/11): what a cloud stands in front of, off; not for who sees through it (Ojos en el humo).
+            if (only != null && s.Smoke != null && s.Smoke.Count > 0 && only.Mods.SmokeSight == 0 && looks.Count > 0) CutBySmoke(s, mask, looks[0].Origins);
             // An enemy a viewer sees as CanSee has it, peeking out from beside high cover (its own peeking places, which the
             // mask doesn't walk to): its place is seen too, so that what can be aimed at is drawn (UI's probe, Producto
             // 23/11: a Cazador shooting with no figure from beside a rock). Not with `reach` (teamView: a look that far).

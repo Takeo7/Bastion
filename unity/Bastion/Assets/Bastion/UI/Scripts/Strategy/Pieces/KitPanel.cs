@@ -76,8 +76,28 @@ namespace Bastion.UI.Strategy
         static readonly string[] TileOrder = { "primary", "pistol", "vest", "melee", "belt0", "belt1" };
         const int TileW = 3, TileH = 1;
 
-        public KitPanel(VisualElement parent, string classes, TooltipLayer tips, IStrategyHandlers handlers, GearBoard board, bool tiles = false)
+        /// <summary>
+        /// The characteristics (0.14.23, cuadros 222 and 224): in the base, always there, between the name and the board's
+        /// key (what is worn and the pack are under the stash, `carry`); on the map, where the plate has no room for both,
+        /// in place of what is worn while «Características» is pressed.
+        /// </summary>
+        readonly VisualElement stats;
+        readonly VisualElement worn;
+        readonly bool apart;
+        bool statsOpen;
+        KitView last;
+
+        /// <summary>The segments' colours, as the battle's lines: health, actions, movement, armour.</summary>
+        static readonly System.Collections.Generic.Dictionary<string, Color> UnitColours = new System.Collections.Generic.Dictionary<string, Color>
         {
+            ["hp"] = new Color32(0x8f, 0xd0, 0x5a, 0xff), ["ap"] = new Color32(0xf2, 0xc2, 0x30, 0xff),
+            ["move"] = new Color32(0x6f, 0xb7, 0xe6, 0xff), ["armor"] = new Color32(0xc9, 0xce, 0xd1, 0xff),
+        };
+
+        public KitPanel(VisualElement parent, string classes, TooltipLayer tips, IStrategyHandlers handlers, GearBoard board, bool tiles = false, VisualElement carry = null)
+        {
+            apart = carry != null;
+            tiles = tiles || apart;
             this.tiles = tiles;
             this.tips = tips;
             this.handlers = handlers;
@@ -97,10 +117,21 @@ namespace Bastion.UI.Strategy
             // Soldados' «Tablero de habilidades» between stages under the chosen one's name (U10, Arturo 18/11 cuadro 56:
             // «B»), and its points to spend.
             foot = Ui.El("skill-foot kit-board", body);
+            stats = Ui.El("kit-stats", body);
+            // What is worn and the pack: on this plate, or under the stash (the base's one view).
+            worn = carry ?? Ui.El("kit-worn", body);
+            var wornLeft = apart ? Ui.El("kit-worn__kit", worn) : worn;
+            var wornRight = apart ? Ui.El("kit-worn__pack", worn) : worn;
+            if (apart)
+            {
+                Ui.Text(StrategyText.Stats.Carried.ToUpperInvariant(), "stash-label muted font-title", wornLeft);
+                // (In the base the board's key closes the plate, under the characteristics.)
+                foot.PlaceInFront(stats);
+            }
             if (tiles)
             {
                 // (Each row its own element: left to wrap, two tiles could miss their row by a rounded pixel; 0.14.22.)
-                var grid = Ui.El("kit-tiles", body);
+                var grid = Ui.El("kit-tiles", wornLeft);
                 VisualElement tileRow = null;
                 for (var i = 0; i < TileOrder.Length; i++)
                 {
@@ -109,9 +140,11 @@ namespace Bastion.UI.Strategy
                     tileNames[i] = Ui.Text("", "kit-tile__name font-title", tile);
                     tileNames[i].pickingMode = PickingMode.Ignore;
                     holders[System.Array.IndexOf(Places, TileOrder[i])] = Ui.El("kit-tile__place", tile);
+                    // (Over its tile, with no room of its own: seen only under the pointer. Cuadro 224.)
+                    tileNames[i].BringToFront();
                 }
             }
-            var places = Ui.El("stash-places", body);
+            var places = Ui.El("stash-places", wornLeft);
             Ui.Show(places, !tiles);
             // The primary on its own; the melee weapon and the pistol; the vest and the belt's two.
             var row1 = Ui.El("stash-row", places);
@@ -126,8 +159,8 @@ namespace Bastion.UI.Strategy
             var beltRow = Ui.El("stash-row stash-row--tight", belt);
             if (!tiles) holders[4] = Ui.El("stash-place stash-place--tight", beltRow);
             if (!tiles) holders[5] = Ui.El("stash-place stash-place--tight", beltRow);
-            Ui.Text(GearText.Pack, "stash-label muted font-title", body);
-            pack = Ui.El("stash-pack", body);
+            Ui.Text(GearText.Pack, "stash-label muted font-title", wornRight);
+            pack = Ui.El("stash-pack", wornRight);
             note = Ui.Text("", "stash-note muted", body);
         }
 
@@ -137,6 +170,9 @@ namespace Bastion.UI.Strategy
             head.text = (title ?? "").ToUpperInvariant();
             Ui.Show(head, !string.IsNullOrEmpty(title));
             Chooser(soldiers);
+            last = kit;
+            Ui.Show(worn, kit != null && (apart || !statsOpen));
+            Stats(kit);
             Ui.Show(name, kit != null);
             Ui.Show(line, kit != null && !string.IsNullOrEmpty(kit.Line));
             foreach (var h in holders) Ui.Show(h, false);
@@ -148,7 +184,7 @@ namespace Bastion.UI.Strategy
                 return;
             }
             name.text = (kit.Name ?? "").ToUpperInvariant();
-            line.text = kit.Line ?? "";
+            line.text = string.IsNullOrEmpty(kit.Rank) ? kit.Line ?? "" : $"{kit.Rank} · {kit.Line}";
             for (var i = 0; i < Places.Length; i++)
             {
                 var s = kit.Slots.FirstOrDefault(p => p.Slot == Places[i]);
@@ -178,6 +214,85 @@ namespace Bastion.UI.Strategy
                 open.EnableInClassList("skill-board--pulse", kit.BoardPulse);
                 foot.Add(open);
                 if (!string.IsNullOrEmpty(kit.BoardPoints)) Ui.Text(kit.BoardPoints, "skill-foot__points font-title", foot);
+            }
+            // On the map: «Características» in place of what is worn, and back; its points to spend beside it.
+            if (!apart && kit.Stats != null && kit.Stats.Count > 0)
+            {
+                Ui.Show(foot, true);
+                foot.AddToClassList("skill-foot--two");
+                var row = Ui.El("skill-foot__row", foot);
+                var key = new Button(() =>
+                {
+                    statsOpen = !statsOpen;
+                    Set(lastSoldiers, last, head.text);
+                }) { text = (statsOpen ? StrategyText.Stats.Hide : StrategyText.Stats.Show).ToUpperInvariant(), name = "kit-stats-key" };
+                Ui.AddClasses(key, "skill-board font-title");
+                key.EnableInClassList("skill-board--pulse", kit.StatLeft > 0 && !statsOpen);
+                row.Add(key);
+                if (!statsOpen && !string.IsNullOrEmpty(kit.StatPoints)) Ui.Text(kit.StatPoints, "skill-foot__points font-title", row);
+            }
+        }
+
+        /// <summary>
+        /// The characteristics' rows: those in units as pieces (health, actions, movement, armour), then the head with the
+        /// points left, then those in a percent, each a bar up to where points can take it, what the board's tiles, the gear
+        /// and the rank add in green, and dotted what one more point would give (cuadro 224: «la B»). «+» spends a point.
+        /// </summary>
+        void Stats(KitView kit)
+        {
+            stats.Clear();
+            var on = kit?.Stats != null && kit.Stats.Count > 0 && (apart || statsOpen);
+            Ui.Show(stats, on);
+            if (!on) return;
+            var soldier = kit.Soldier;
+            VisualElement Plus(VisualElement row, StatRowView r)
+            {
+                if (!r.Raise) return Ui.El("kstat__noplus", row);
+                var id = r.Id;
+                var plus = new Button(() => handlers.OnSpendStat(soldier, id)) { text = "+", name = "kstat-plus-" + id };
+                Ui.AddClasses(plus, "kstat__plus font-title");
+                row.Add(plus);
+                return plus;
+            }
+            foreach (var r in kit.Stats.Where(x => x.Units))
+            {
+                var row = Ui.El("kstat-unit", stats);
+                Ui.Text((r.Name ?? "").ToUpperInvariant(), "kstat-unit__name font-title", row);
+                var segs = Ui.El("kstat-unit__segs", row);
+                var colour = UnitColours.TryGetValue(r.Id, out var c) ? c : Color.white;
+                for (var i = 0; i < Mathf.Clamp(r.Value, 0, 24); i++) Ui.El("kstat-unit__seg", segs).style.backgroundColor = colour;
+                Ui.Text(r.Value.ToString(), "kstat-unit__value font-title", row);
+                Plus(row, r);
+                tips.Attach(row, r.Tip);
+            }
+            var head = Ui.El("kstat-head", stats);
+            Ui.Text(StrategyText.Stats.Head.ToUpperInvariant(), "kstat-head__name font-title", head);
+            if (!string.IsNullOrEmpty(kit.StatPoints)) Ui.Text(kit.StatPoints, "kstat-head__points font-title", head);
+            foreach (var r in kit.Stats.Where(x => !x.Units))
+            {
+                var box = Ui.El("kstat", stats);
+                var top = Ui.El("kstat__top", box);
+                Ui.Text(r.Name ?? "", "kstat__name", top);
+                if (r.Extra != 0) Ui.Text((r.Extra > 0 ? "+" : "") + r.Extra, "kstat__extra", top);
+                var value = Ui.El("kstat__value", top);
+                Ui.Text(r.Id == "will" ? r.Value.ToString() : r.Value + " %", "kstat__figure font-title", value);
+                // (Past where points take it, with tiles or gear: no «de 85», which would read as a mistake. Lore, 29/11.)
+                if (r.Value <= r.End) Ui.Text(StrategyText.Stats.Of(r.End), "kstat__of", value);
+                var low = Ui.El("kstat__low", box);
+                var bar = Ui.El("kstat__bar", low);
+                float Part(int n) => 100f * Mathf.Clamp(n, 0, r.End) / r.End;
+                var extra = Mathf.Clamp(r.Extra, 0, r.Value);
+                Ui.El("kstat__fill", bar).style.width = Length.Percent(Part(r.Value - extra));
+                if (extra > 0) Ui.El("kstat__fill kstat__fill--extra", bar).style.width = Length.Percent(Part(r.Value) - Part(r.Value - extra));
+                if (r.Next is int next && next > r.Value && r.Value < r.End)
+                {
+                    // What one more point gives, as short strokes (a dotted stretch).
+                    var more = Ui.El("kstat__next", bar);
+                    more.style.width = Length.Percent(Part(next) - Part(r.Value));
+                    for (var i = 0; i < 12; i++) Ui.El("kstat__dot", more);
+                }
+                Plus(low, r);
+                tips.Attach(box, r.Tip);
             }
         }
 

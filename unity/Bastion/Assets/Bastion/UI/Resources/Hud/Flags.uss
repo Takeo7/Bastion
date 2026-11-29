@@ -517,3 +517,13 @@
 .uflag__ap .pip--on {
     background-color: #f2a030;
 }
+
+/* The arrow at the screen's edge towards the partner's mark off it (Arturo, 29/11; UnitFlags.EdgeArrow). */
+.pin-edge {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 30px;
+    height: 30px;
+    color: #ffffff;
+}

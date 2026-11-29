@@ -36,9 +36,15 @@ namespace Bastion.UI.Strategy
                 {
                     Id = s.Id, Name = FirstName(s), On = s == pick, Mine = own, Theirs = s.Owner != Slot,
                     Color = own ? null : PlayerColor(s.Owner), Tip = own ? null : StrategyText.Stash.Whose(PlayerName(s.Owner)),
+                    // Points to spend, of skill or of characteristic (one's own alone): Soldados' «▲» on the bust.
+                    Points = s.Owner == Slot && (Campaign.CanSpendPoints(c, s) || (s.StatPoints ?? 0) > 0), PointsTip = StrategyText.Stats.PointsMark,
                 });
             }
-            if (pick != null) v.Kit = Kit(pick, mine.Contains(pick));
+            if (pick != null)
+            {
+                v.Kit = Kit(pick, mine.Contains(pick));
+                BoardKey(v.Kit, pick);
+            }
             return v;
         }
 
@@ -73,13 +79,16 @@ namespace Bastion.UI.Strategy
         {
             var k = s.Kit;
             var max = Runs.MaxHp(s);
-            var hp = State.Run != null && State.Run.Hp.TryGetValue(s.Id, out var left) ? left : max;
+            // (No more than the most it can have: a game saved before the 0.14.23 keeps the health its vest gave, 7 of 5.)
+            var hp = System.Math.Min(max, State.Run != null && State.Run.Hp.TryGetValue(s.Id, out var left) ? left : max);
             var v = new KitView
             {
                 Soldier = s.Id, Name = s.Name, Line = StrategyText.Stash.Health(hp, max), Mine = mine,
                 Pack = Grid(k.Pack, s.Id, KitSlots.Pack, mine, 0, Against(State, s)),
                 Note = mine ? null : StrategyText.Stash.Theirs(PlayerName(s.Owner)),
+                Rank = Bars.Veterancy[Bars.VeterancyRank(Bars.Spent(s.Board))] is VeterancyDef rank ? Female(s) ? rank.Female : rank.Name : null,
             };
+            Sheet(v, s);
             foreach (var slot in KitSlots.All)
             {
                 if (slot == KitSlots.Pack) continue;
@@ -88,6 +97,39 @@ namespace Bastion.UI.Strategy
                 v.Slots.Add(new GearSlotView { Owner = s.Id, Slot = slot, Label = GearText.SlotLabel(slot), W = w, H = h, Gear = g != null ? Item(g, Against(State, s)) : null, Mine = mine });
             }
             return v;
+        }
+
+        /// <summary>
+        /// The characteristics of `s` on its kit's plate (0.14.23, cuadros 222 and 224): the engine's sheet, each row with
+        /// what one more point would give; «+» on one's own while points are left and the engine lets it.
+        /// </summary>
+        void Sheet(KitView v, CampaignSoldier s)
+        {
+            var c = State;
+            var left = s.Owner == Slot ? s.StatPoints ?? 0 : 0;
+            v.StatLeft = left;
+            v.StatPoints = left > 0 ? StrategyText.Stats.Left(left) : null;
+            v.Stats = new List<StatRowView>();
+            foreach (var r in Characteristics.SheetOf(c, s))
+            {
+                var end = r.Units ? r.Max : r.Ceiling ?? r.Max;
+                v.Stats.Add(new StatRowView
+                {
+                    Id = r.Id, Name = r.Name, Units = r.Units, Value = r.Value, Extra = r.Value - r.Base - r.FromPoints, End = System.Math.Max(1, end), Next = r.Next,
+                    Raise = left > 0 && r.Next != null && Characteristics.RaiseRefusal(c, Slot, s.Id, r.Id) == null,
+                    Tip = StrategyText.Stats.Tip(r.Name, Lore.StatText.Help.TryGetValue(r.Id, out var help) ? help : null, r.Base, r.Points, r.FromPoints, r.Value - r.Base - r.FromPoints, r.Next, r.Next != null ? r.Ceiling : null),
+                });
+            }
+        }
+
+        /// <summary>Soldados' «Tablero de habilidades» on a kit's plate: on one's own, its points and pressing for them (U10).</summary>
+        void BoardKey(KitView v, CampaignSoldier pick)
+        {
+            var own = pick.Owner == Slot;
+            var points = own ? Characteristics.SkillPointsLeft(pick) : 0;
+            v.Board = "Tablero de habilidades";
+            v.BoardPoints = points > 0 ? $"{points} {(points == 1 ? "punto" : "puntos")} por gastar" : null;
+            v.BoardPulse = own && Campaign.CanSpendPoints(State, pick);
         }
 
         /// <summary>A kit place's box in cells: the biggest that goes in it, lying across (the primary takes the machine gun's 4×2).</summary>

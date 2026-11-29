@@ -15,6 +15,8 @@ namespace Bastion.Engine
             public const string EnemySpeedAbout = "A qué velocidad se ve el turno enemigo: movimientos, apariciones y detecciones.";
             /// <summary>#7: the ping's line in Controles (an infinitive, like the rest); its keys go beside it.</summary>
             public const string PingControls = "Señalar un sitio unos segundos, para que lo veáis los dos";
+            /// <summary>The mark dragged (Arturo, 29/11): an arrow to where it is let go; its own line in Controles, keys beside it.</summary>
+            public const string PingArrowControls = "Señalar una dirección con una flecha, para que la veáis los dos";
             /// <summary>Playtest 19/10 #15: the camera goes by itself to whoever's turn it is (18 letters at most).</summary>
             public const string CameraFollow = "Cámara al soldado";
             public const string CameraFollowAbout = "Al cambiar el turno o el mando, la cámara va sola al soldado al que le toca, salvo si acabas de moverla tú.";

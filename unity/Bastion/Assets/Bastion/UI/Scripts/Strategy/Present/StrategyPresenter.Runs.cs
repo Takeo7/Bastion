@@ -171,7 +171,7 @@ namespace Bastion.UI.Strategy
             var lines = SkillIds.All.Select(id => (name: Bars.SkillDefs[id].Name, bars: Bars.BarsOf(s.Skills.TryGetValue(id, out var xp) ? xp : 0).Filled))
                 .Where(l => l.bars > 0).Select(l => $"{l.name} {l.bars}").ToList();
             v.Experience = lines.Count > 0 ? string.Join(" · ", lines) : null;
-            var points = Bars.PointsLeft(s.Skills, s.Board);
+            var points = Characteristics.SkillPointsLeft(s);
             v.Points = points > 0 ? $"{points} {(points == 1 ? "punto" : "puntos")} por gastar" : null;
             foreach (var id in s.Board)
                 if (Board.BoardCells.TryGetValue(id, out var cell) && (cell.Kind == CellKinds.Passive || cell.Kind == CellKinds.Active)) v.Abilities.Add(cell.Name);

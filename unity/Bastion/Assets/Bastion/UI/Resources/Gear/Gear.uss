@@ -636,3 +636,32 @@
     right: auto;
     left: 3px;
 }
+
+/* A worn weapon's white outline (Arturo, 29/11, cuadro 223): the key's own drawing, white, a little inside its tile. */
+.gear-item__pic--plain {
+    -unity-background-image-tint-color: #ffffff;
+    scale: 0.82 0.82;
+}
+
+/* The names of things, only under the pointer or picked (Arturo, 29/11: «mostrar el título de cada elemento solo al hacer
+   clic en él o al pasar el cursor por encima»); their room stays, so nothing moves as they come and go. */
+.runpack-tile__name,
+.gear-item__name {
+    opacity: 0;
+}
+
+.runpack-tile:hover .runpack-tile__name,
+.gear-item:hover .gear-item__name,
+.gear-item--picked .gear-item__name {
+    opacity: 1;
+}
+
+/* (Cuadro 224) The tiles' names take no room: over the tile's top, on a dark band, only under the pointer. */
+.runpack-tile__name {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 13px;
+    padding: 0 4px;
+    background-color: rgba(8, 9, 10, 0.86);
+}

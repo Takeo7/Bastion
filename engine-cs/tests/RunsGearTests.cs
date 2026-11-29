@@ -188,19 +188,22 @@ namespace Bastion.Engine.Tests
             var run = Start(c);
             var max = Runs.MaxHp(s);
             run.Hp[s.Id] = max - 3;
+            // Armour, not health, since the 0.14.23 (Arturo, nota 5): the damage stays as it was.
             Ok(c, Move(vest, s.Id, KitSlots.Vest));
-            Assert.Equal(max + 2, Runs.MaxHp(s));
-            Assert.Equal(max - 1, run.Hp[s.Id]);
+            Assert.Equal(max, Runs.MaxHp(s));
+            Assert.Equal(1, Runs.ArmorOf(s));
+            Assert.Equal(max - 3, run.Hp[s.Id]);
             Ok(c, Move(vest, s.Id, x: 2, y: 1));
+            Assert.Equal(0, Runs.ArmorOf(s));
             Assert.Equal(max - 3, run.Hp[s.Id]);
             // Never below 1.
             Ok(c, Move(vest, s.Id, KitSlots.Vest));
             run.Hp[s.Id] = 1;
             Ok(c, new DropGearCommand { Gear = vest.Id });
             Assert.Equal(1, run.Hp[s.Id]);
-            // The heavy one, armour too.
+            // The heavy one, more armour (0.14.23: 2, and no health).
             InSlot(c, s, KitSlots.Vest, GearKinds.Vest, VestIds.HeavyVest);
-            Assert.Equal((max + 4, 1), (Runs.MaxHp(s), Runs.ArmorOf(s)));
+            Assert.Equal((max, 2), (Runs.MaxHp(s), Runs.ArmorOf(s)));
         }
 
         // ------------------------------------------------------------------ split

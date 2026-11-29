@@ -14,9 +14,9 @@ namespace Bastion.Engine
         /// <summary>
         /// A campaign of runs: the stash, the kits, the upgrades and the node maps (H0). CampaignVersion stays for the one of
         /// before. 29 since N3 and N4 (17/11): no Superviviente stop, and the squad's seats from 2; 30 since T2 (18/11): no
-        /// «Arreglar la radio» (MigrateRuns).
+        /// «Arreglar la radio» (MigrateRuns); 31 since the 0.14.23: points, not bars (Characteristics.FromBars).
         /// </summary>
-        public const int RunsCampaignVersion = 30;
+        public const int RunsCampaignVersion = 31;
 
         /// <summary>The first campaign of runs, the 0.13.0's (SaveStore.FreshVersion): from it, MigrateRuns brings it up to date.</summary>
         public const int FirstRunsVersion = 28;
@@ -89,6 +89,21 @@ namespace Bastion.Engine
             if (c.Version < 30 && c.Stash != null && c.Run != null)
             {
                 foreach (var n in c.Run.Nodes.Where((n) => n.Kind == OldRadioStage)) n.Kind = NodeKinds.Normal;
+            }
+            // 0.14.23 (contract § 8): the bars gone; each filled one a skill point as it was and a characteristic point to spend.
+            if (c.Version < 31 && c.Stash != null)
+            {
+                foreach (var s in c.Soldiers) Characteristics.FromBars(s);
+                // The vests' health gone (+2 and +4 till then), and the bars': a run's health no more than its most now
+                // (Producto, 29/11: «7 de 5 de salud»).
+                if (c.Run != null)
+                {
+                    foreach (var id in c.Run.Hp.Keys.ToList())
+                    {
+                        var s = c.Soldiers.FirstOrDefault((x) => x.Id == id);
+                        if (s != null) c.Run.Hp[id] = Math.Max(1, Math.Min(c.Run.Hp[id], Runs.MaxHp(s)));
+                    }
+                }
             }
             c.Version = RunsCampaignVersion;
             return c;

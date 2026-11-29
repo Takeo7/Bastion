@@ -421,7 +421,8 @@ namespace Bastion.Client.Units
         /// <summary>Plays `clip` once in the idle's place (a variation), eased in and out; its seconds.</summary>
         public float Vary(AnimationClip clip)
         {
-            if (clip == null) return 0;
+            // (Its graph gone, as Step: a figure of the editor's stills, made before play began.)
+            if (clip == null || !graph.IsValid()) return 0;
             if (variation.clip.IsValid())
             {
                 graph.Disconnect(motions, CampInput(2));

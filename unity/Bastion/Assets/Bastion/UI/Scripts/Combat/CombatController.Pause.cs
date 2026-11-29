@@ -27,7 +27,7 @@ namespace Bastion.UI.Combat
         void PauseTick()
         {
             // Till the end has been seen, not only decided: La Lata leaving after the last order pauses too (Ana, Arturo 01/11 #4).
-            var mine = Hud != null && Hud.MenuOpen && (Shown ?? State).Outcome == null;
+            var mine = Hud != null && Hud.MenuOpen && (Shown ?? State).Outcome == null && MenuPauses();
             if (mine != pauseSent)
             {
                 pauseSent = mine;
@@ -48,6 +48,19 @@ namespace Bastion.UI.Combat
                 Halt?.Invoke(paused);
             }
             Hud?.SetPause(!mine && partner != null ? HudText.Menu.PartnerPaused(partner.Name) : null, HudText.Menu.PartnerPausedSub);
+        }
+
+        /// <summary>
+        /// Whether this player's menu stops the mission now (Arturo, 29/11, cuadro 223: «si un jugador pulsa Esc durante el
+        /// turno del otro, el turno en curso debe continuar»): alone, always; with the partner here, only while this player
+        /// holds the command. In the partner's turn and in the enemy's it goes on under the menu.
+        /// </summary>
+        bool MenuPauses()
+        {
+            var v = Shown ?? State;
+            if (v == null || PartnerHere() == null) return true;
+            if (v.ActiveTeam != Teams.Xcom) return false;
+            return v.Command == null || v.Command == MySlot || !Players.Any(p => p.Slot == v.Command && p.Connected);
         }
 
         /// <summary>Whether `c` waits for the pause to end (all orders but the answer to the partner's call to evacuate).</summary>

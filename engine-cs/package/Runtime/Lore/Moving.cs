@@ -9,8 +9,7 @@ namespace Bastion.Engine
         /// <summary>
         /// The movement apart from the actions (docs/PRUEBA-2026-11-05-ARTURO.md #14): points a turn, a tile each and
         /// never a diagonal (Arturo, 7/11), spent in stretches before and after acting; running is all of it at once, in one stretch
-        /// (Paths.IsRun; Arturo, 6/11), and the stretch that spends it all, at once or after others, teaches Forma física
-        /// (Paths.SpendsAll); whatever ends the turn spends what is left. A soldier stays in play while it has anything left, or
+        /// (Paths.IsRun; Arturo, 6/11); whatever ends the turn spends what is left. A soldier stays in play while it has anything left, or
         /// till its turn is ended (DoneCommand; Arturo, 7/11). The help's title and its rules, a line each,
         /// as NightText.
         /// </summary>
@@ -29,7 +28,6 @@ namespace Bastion.Engine
                 // Cuadros 189 and 195 (Arturo, 28/11: the steps are tiles, for the dead too; Flights.CanStopAt); cuadro 196: whatever
                 // is done by hand to one on a step, only along the flight (Aim.InMeleeReach, Paths.StepBetween).
                 "En la escalera, cada peldaño es una casilla: se puede parar en él y disparar desde él, sin cobertura. Se entra solo por el pie o por el rellano. A quien está en un peldaño solo se le golpea, se le cura o se le pasa algo a lo largo de la escalera, nunca por encima de la barandilla. Y la cierra: nadie pasa por su lado, sea soldado o muerto.",
-                "Forma física se llena con el tramo que gasta todo el movimiento, de una vez o tras otros tramos.",
                 "Solo Vigilancia (también la de cuerpo a cuerpo), Nadie pasa, Cubrirse y Esconderse acaban el turno, y gastan también el movimiento que quede.",
                 "Un soldado sigue en juego mientras le queden acciones o movimiento. Para dejarlo antes, termina su turno: pierde lo que le quede.",
                 "Entre dos jugadores, se juega un soldado cada vez: el mando pasa al otro cuando el tuyo ya no tiene nada o terminas su turno.",

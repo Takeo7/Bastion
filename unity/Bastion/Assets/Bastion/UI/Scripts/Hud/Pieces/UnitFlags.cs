@@ -38,6 +38,9 @@ namespace Bastion.UI.Hud
             public float Lift;
             /// <summary>A said line's: who says it, beside whose flag it stands, and who hears it, on the other side.</summary>
             public string Speaker, Listener;
+            /// <summary>A partner's mark: the arrow at the screen's edge while its foot (Foot) is off the screen.</summary>
+            public VisualElement Pointer;
+            public Vector3 Foot;
         }
 
         readonly Func<string, Sprite> icon;
@@ -158,7 +161,59 @@ namespace Bastion.UI.Hud
         /// A tag that stays over a point a while and fades at the end (overlays.ts pingTag: whose ping it is, 4 s), on a
         /// plate of `color`.
         /// </summary>
-        public void Pin(Vector3 world, string text, string color, float seconds) => Plate(world, text, color, seconds, null, null);
+        public void Pin(Vector3 world, string text, string color, float seconds, bool edge = false, Vector3? foot = null)
+        {
+            Plate(world, text, color, seconds, null, null);
+            if (!edge) return;
+            // The partner's mark (Arturo, 29/11): while its foot is off the screen, a small arrow at the screen's edge
+            // towards it, in their colour, their name beside it.
+            var f = pins[pins.Count - 1];
+            f.Foot = foot ?? world;
+            f.Pointer = new EdgeArrow();
+            if (ColorUtility.TryParseHtmlString(color, out var c)) f.Pointer.style.color = c;
+            f.Pointer.style.visibility = Visibility.Hidden;
+            layer.Add(f.Pointer);
+        }
+
+        /// <summary>How far from the screen's edges the arrow to a mark off it keeps: clear of the turn's strip, the busts, the bar and the backpack.</summary>
+        const float EdgeTop = 64, EdgeSide = 96, EdgeRight = 56, EdgeBottom = 150;
+
+        /// <summary>
+        /// A pin with an arrow (Pin's `edge`): its foot on screen, the arrow hidden and the name over the point as ever; off
+        /// it (or behind the camera), the arrow on the screen's edge, turned towards the point, and the name inside of it.
+        /// </summary>
+        bool AtEdge(Floating f, IPanel panel, Camera camera)
+        {
+            var screen = panel.visualTree.layout.size;
+            if (float.IsNaN(screen.x)) return false;
+            var vp = camera.WorldToViewportPoint(f.Foot);
+            // Behind the camera the projection is mirrored: turned back, it says the side it is on.
+            if (vp.z < 0) vp = new Vector3(1 - vp.x, 1 - vp.y, vp.z);
+            var p = new Vector2(vp.x * screen.x, (1 - vp.y) * screen.y);
+            float x0 = EdgeSide, x1 = screen.x - EdgeRight, y0 = EdgeTop, y1 = screen.y - EdgeBottom;
+            if (vp.z > 0 && p.x >= 0 && p.x <= screen.x && p.y >= 0 && p.y <= screen.y)
+            {
+                f.Pointer.style.visibility = Visibility.Hidden;
+                return false;
+            }
+            // From the middle of that room towards the point, to where the line leaves the room.
+            var mid = new Vector2((x0 + x1) / 2, (y0 + y1) / 2);
+            var d = p - mid;
+            if (d.sqrMagnitude < 1) d = Vector2.up;
+            var k = Mathf.Min(d.x != 0 ? ((d.x > 0 ? x1 : x0) - mid.x) / d.x : float.MaxValue, d.y != 0 ? ((d.y > 0 ? y1 : y0) - mid.y) / d.y : float.MaxValue);
+            var at = mid + d * k;
+            d.Normalize();
+            const float Size = 30;
+            f.Pointer.style.visibility = Visibility.Visible;
+            f.Pointer.style.translate = new Translate(at.x - Size / 2, at.y - Size / 2);
+            f.Pointer.style.rotate = new Rotate(new Angle(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg + 90, AngleUnit.Degree));
+            var w = float.IsNaN(f.Label.layout.width) ? 0 : f.Label.layout.width;
+            var h = float.IsNaN(f.Label.layout.height) ? 0 : f.Label.layout.height;
+            var name = at - d * (Size / 2 + 6 + Mathf.Abs(d.x) * w / 2 + Mathf.Abs(d.y) * h / 2);
+            f.Label.style.visibility = Visibility.Visible;
+            f.Label.style.translate = new Translate(name.x - w / 2, name.y - h / 2);
+            return true;
+        }
 
         /// <summary>
         /// A line `speaker` says to `listener` (Rescate's «¿Te vienes?» and its answer), on a plate of `color`, `seconds`:
@@ -441,11 +496,14 @@ namespace Bastion.UI.Hud
                 if (t >= 1)
                 {
                     f.Label.RemoveFromHierarchy();
+                    f.Pointer?.RemoveFromHierarchy();
                     pins.RemoveAt(i);
                     continue;
                 }
-                if (!Beside(f, wide)) Place(f.Label, panel, camera, f.World, f.Lift, 1f);
+                if (f.Pointer != null && AtEdge(f, panel, camera)) { }
+                else if (!Beside(f, wide)) Place(f.Label, panel, camera, f.World, f.Lift, 1f);
                 f.Label.style.opacity = t < 0.75f ? 1f : 1f - (t - 0.75f) / 0.25f;
+                if (f.Pointer != null) f.Pointer.style.opacity = f.Label.style.opacity;
             }
         }
 
@@ -733,6 +791,38 @@ namespace Bastion.UI.Hud
         /// The arrow over a soldier pointed at from the list (#11): pointing down, in the lit ring's warm light
         /// (Flags.uss .uflag__pointer) over a dark stroke, bobbing a few pixels.
         /// </summary>
+        /// <summary>The arrow at the screen's edge towards a mark off it: a filled head pointing up (turned by its style), dark-edged, in its `color`.</summary>
+        sealed class EdgeArrow : VisualElement
+        {
+            public EdgeArrow()
+            {
+                AddToClassList("pin-edge");
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += Draw;
+            }
+
+            void Draw(MeshGenerationContext ctx)
+            {
+                var r = contentRect;
+                if (r.width <= 0 || r.height <= 0) return;
+                var k = Mathf.Min(r.width, r.height) / 24;
+                Vector2 At(float x, float y) => new Vector2(r.x + x * k, r.y + y * k);
+                var p = ctx.painter2D;
+                p.lineJoin = LineJoin.Round;
+                p.fillColor = resolvedStyle.color;
+                p.strokeColor = new Color(0.04f, 0.05f, 0.05f, 0.9f);
+                p.lineWidth = 2.2f * k;
+                p.BeginPath();
+                p.MoveTo(At(12, 2));
+                p.LineTo(At(21.5f, 20));
+                p.LineTo(At(12, 15.5f));
+                p.LineTo(At(2.5f, 20));
+                p.ClosePath();
+                p.Fill();
+                p.Stroke();
+            }
+        }
+
         sealed class PointerArrow : VisualElement
         {
             public PointerArrow()

@@ -30,9 +30,9 @@ namespace Bastion.Engine
             // Cuadro 215 (Arturo, 29/11: «Una palabra cada una»): his sentences, with an example's figures; the names swapped
             // the same day («Esquiva es que te den menos y Defensa que te hagan la mitad de daño»): «Esquiva» is Unit.Defense.
             ["Esquiva"] = "Te dan menos veces. Con esquiva 10, −10 a la puntería de quien te ataca.",
-            ["Defensa"] = "Te duele menos. Con defensa 20, 20 % de recibir solo medio daño cuando te dan.",
+            // 0.14.23 (contract § 6): a percent off each blow, after the armour; no grazes, so no «Rozadura».
+            ["Defensa"] = "Te duele menos. Con defensa 20 %, cada golpe que te dan hace un 20 % menos de daño.",
             ["Blindaje"] = "Cada golpe te hace menos daño. Con blindaje 1, −1 de daño a cada golpe que te llega.",
-            ["Rozadura"] = "Un ataque que acierta, pero solo roza: hace la mitad de daño, como mínimo 1. Con más defensa, salen más.",
             // Arco y ballesta (cuadro 102): the kill with arrows nobody else sees (Rules.Attack, SilentKill), and their ammunition.
             ["Tiro callado"] = "Un tiro de arco o de ballesta que mata no rompe la ocultación ni despierta al grupo del muerto, si no os ve ningún otro enemigo. Es como el golpe silencioso, pero de lejos. Si no mata, o alguien os ve, es un tiro como otro.",
             ["Flechas"] = $"La munición del arco y la ballesta, {Content.ArrowsPile} en cada casilla de la mochila. El arco gasta una en cada tiro, y la ballesta, una al recargar. La que acierta se recupera al registrar el cuerpo; la que falla se pierde.",
@@ -68,10 +68,13 @@ namespace Bastion.Engine
             ["La Lata"] = "Lleva a la escuadra y la espera en la zona de evacuación. Moto, todoterreno, furgoneta y autobús: cada uno, más plazas.",
             ["Evacuar"] = "Al llegar a una casilla de " + Bus.Name + ", el soldado sube y está a salvo; en su turno puede bajar. " + Bus.Name + " sale cuando lo pide un jugador y lo acepta el otro, o sola cuando ya están todos dentro. Quien esté fuera se pierde. En una Limpieza, salir antes de acabar es retirarse: la parada se supera sin la recompensa.",
             ["Recluta"] = "Quien acaba de unirse al Bastion, con un cuchillo.",
-            ["Barras"] = "Seis: Disparo, Cuerpo a cuerpo, Lanzar, Curar, Registrar y Forma física. Se llenan haciendo eso mismo en los combates. Cada barra llena sube un poco su habilidad y da un punto para el tablero.",
+            // 0.14.23 (nota 5 de Arturo, 29/11; cuadros 221 and 222): points for what a stop whose objective was met gives, no
+            // bars (Characteristics, RunFights).
+            ["Puntos de habilidad"] = $"Para comprar casillas del tablero. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana {Characteristics.StopSkillPoints}; uno más si nadie os ha descubierto, y otro si la escuadra suma {Characteristics.KillsForBonus} bajas o más.",
+            ["Puntos de característica"] = $"Para subir la característica que elijas, fuera del combate. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana {Characteristics.StopStatPoints}, y {Characteristics.NoneFellBonus} más si no ha caído nadie. Cada punto en una característica sube menos que el anterior.",
             // Note 4 (Arturo, 28/11): a target, its rings dearer the further out (Board.CostOf: Gameplay's).
             ["Tablero"] = "Las habilidades de cada soldado, alrededor de su Instinto, como una diana. Se compran con puntos de habilidad, al lado de una que ya tenga. Cuestan más cuanto más lejos del centro: 1 punto en los dos primeros anillos, 2 en los tres siguientes y 3 en los dos últimos.",
-            ["Veteranía"] = "Cuenta los puntos gastados en el tablero: un rango cada cinco (Novato, Fogueado, Curtido, Veterano y Superviviente). Cada rango da +10 de voluntad, y desde Veterano hay una tercera acción por turno.",
+            ["Veteranía"] = $"Cuenta los puntos gastados en el tablero: un rango cada {Bars.RankStep} (Novato, Fogueado, Curtido, Veterano y Superviviente). Cada rango da +10 de voluntad, y desde Veterano hay una tercera acción por turno.",
         };
     }
 }

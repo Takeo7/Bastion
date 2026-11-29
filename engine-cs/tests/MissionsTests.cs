@@ -407,8 +407,8 @@ namespace Bastion.Engine.Tests
                     Assert.Equal(TemplateIds.Rookie, u.Template);
                     Assert.Contains(ItemIds.FragGrenade, u.Gear);
                     Assert.Contains(AbilityIds.Grenade, Abilities.AbilitiesOf(u));
-                    // Two to five bars in each of the six lines: Curtido at least.
-                    Assert.True(u.Rank >= 2);
+                    // Two to five bars in each of the six lines: Fogueado at least (a rank every 10 points since the 0.14.23).
+                    Assert.True(u.Rank >= 1);
                 }
             }
             Assert.Equal(new[] { FoundWeaponIds.AssaultRifle, FoundWeaponIds.MachineGun, FoundWeaponIds.PrecisionRifle, FoundWeaponIds.PumpShotgun }, kinds.OrderBy((k) => k, StringComparer.Ordinal));

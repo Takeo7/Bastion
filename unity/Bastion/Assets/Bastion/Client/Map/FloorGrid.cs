@@ -45,9 +45,10 @@ namespace Bastion.Client.Map
         /// <summary>MapView's, every frame: the grid kept to the map that stands and the storey in view, while it is on.</summary>
         internal static void Keep(MapView view)
         {
-            if (!shown || view == null || view.State == null)
+            if (!shown || view == null || view.State == null || !view.WithGrid)
             {
-                if (grid != null && grid.activeSelf && !shown) grid.SetActive(false);
+                // (Off too on a map that has none, the base's or the halt's, if it was drawn on it before: drawnOn.)
+                if (grid != null && grid.activeSelf && (!shown || (view != null && !view.WithGrid && drawnOn == view))) grid.SetActive(false);
                 return;
             }
             if (grid != null && drawnOn == view && ReferenceEquals(drawn, view.State) && drawnLevel == view.Level)

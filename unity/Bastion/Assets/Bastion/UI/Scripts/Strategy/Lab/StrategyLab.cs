@@ -149,6 +149,14 @@ namespace Bastion.UI.Strategy
             // BASTION_RUNS_ARRASTRE=id>owner/slot[@x,y][~][!]: a thing of a runs sample dragged there and held (! lets it go).
             if (shown && !string.IsNullOrEmpty(gearDrag) && pressAt >= 0 && Time.frameCount >= pressAt)
             {
+                // «elige=id»: a click on that thing (its orders open); «tira=id»: its Tirar pressed (the question).
+                if (gearDrag.StartsWith("elige=") || gearDrag.StartsWith("tira="))
+                {
+                    var id = gearDrag.Substring(gearDrag.IndexOf('=') + 1);
+                    Debug.Log($"[estrategia] {gearDrag}: {(gearDrag.StartsWith("elige=") ? root.Gear.TestPick(id) : root.Gear.TestThrow(id))} · {root.Gear.TestList()}");
+                    gearDrag = null;
+                    return;
+                }
                 var parts = gearDrag.Split('>');
                 var where = parts[1].TrimEnd('!', '~');
                 var release = parts[1].EndsWith("!");
@@ -750,6 +758,8 @@ namespace Bastion.UI.Strategy
         void Show(StrategyPresenter p, string chosen)
         {
             if (chosen != null) runsChosen = chosen;
+            // BASTION_RUNS_SOLDADO=c3: that soldier chosen to start with (the partner's, in the base's one view).
+            if (runsChosen == null && System.Environment.GetEnvironmentVariable("BASTION_RUNS_SOLDADO") is string first && first != "") runsChosen = first;
             var scene = series != null ? seriesScene : System.Environment.GetEnvironmentVariable("BASTION_RUNS_ESCENA");
             // «respondido»: the sample's event answered with its first option, by Anja, as the engine leaves it (H4).
             if (scene == "respondido" && p.State.Run?.Stop is Bastion.Engine.StopState stop && stop.Event != null)
@@ -767,16 +777,24 @@ namespace Bastion.UI.Strategy
                 c.LastReport = new Bastion.Engine.MissionReport
                 {
                     MissionName = "Limpieza · Pueblo", Victory = true,
-                    Squad = squad.Select(x => new Bastion.Engine.ReportSoldier { Id = x.Id, Name = x.Name, Owner = x.Owner, Status = x == gone ? "dead" : "ok", Kills = 2 }).ToList(),
+                    Squad = squad.Select(x => new Bastion.Engine.ReportSoldier { Id = x.Id, Name = x.Name, Owner = x.Owner, Status = x == gone ? "dead" : "ok", Kills = 2, SkillPoints = x == gone ? (int?)null : 3, StatPoints = x == gone ? (int?)null : 5 }).ToList(),
                     Run = new Bastion.Engine.RunReport
                     {
-                        Node = "n3-0", NodeKind = "elimination", Found = found, Reward = 60, RewardLost = 20,
+                        Node = "n3-0", NodeKind = "elimination", Found = found, Reward = 60, RewardLost = 20, Kills = 8, Bonuses = new List<string> { Bastion.Engine.StopBonuses.Kills },
                         Fallen = { new Bastion.Engine.RunFallen { Id = gone.Id, Name = gone.Name, Lost = gone.Kit?.Primary != null ? new List<Bastion.Engine.Gear> { gone.Kit.Primary } : new List<Bastion.Engine.Gear>() } },
                         Hp = squad.Where(x => x != gone).ToDictionary(x => x.Id, x => 3),
                     },
                 };
             }
-            var view = p.State.Run != null && (scene == null || scene == "respondido") ? "runmap" : scene == "parte" ? "debrief" : scene == "mejoras" ? "upgrades" : scene == "salir" ? "squad" : scene == "soldados" || scene == "personalizar" ? "barracks" : "stash";
+            // BASTION_RUNS_PROPONE=n3-0[:mia]: that stop proposed to the vote, by the partner or by this player (cuadro 223).
+            if (System.Environment.GetEnvironmentVariable("BASTION_RUNS_PROPONE") is string asked && asked != "" && p.State.Run != null)
+            {
+                var mine = asked.EndsWith(":mia");
+                p.State.Proposal = new Bastion.Engine.Proposal { By = mine ? p.Slot : 1 - p.Slot, Action = new Bastion.Engine.ChooseNodeAction { Node = asked.Split(':')[0] }, Text = "elegir la parada" };
+                // «n4-0:mia:n4-1»: and the other player's, on that other stop, at once (two proposals, 0.14.23).
+                if (asked.Split(':').Length > 2) p.State.SecondProposal = new Bastion.Engine.Proposal { By = mine ? 1 - p.Slot : p.Slot, Action = new Bastion.Engine.ChooseNodeAction { Node = asked.Split(':')[2] }, Text = "elegir la parada" };
+            }
+            var view = p.State.Run != null && (scene == null || scene == "respondido") ? "runmap" : scene == "parte" ? "debrief" : scene == "mejoras" ? "upgrades" : scene == "salir" ? "squad" : scene == "soldados" || scene == "personalizar" ? "barracks" : scene == "taller" ? "engineering" : "stash";
             root.SetTop(p.Top());
             root.SetNav(p.Nav(view));
             root.SetScreen(view);
@@ -825,7 +843,12 @@ namespace Bastion.UI.Strategy
             else if (view == "squad") root.SetSquad(p.RunSquad());
             else if (view == "barracks") root.SetSoldiers(p.Soldiers(pick));
             else if (view == "debrief") root.SetDebrief(p.Debrief());
-            else root.SetStash(p.StashScreen(runsChosen));
+            else
+            {
+                root.SetStash(p.StashScreen(runsChosen));
+                // «taller»: the Taller's plate where the kit's is (cuadro 165), over the base's one view.
+                if (view == "engineering") root.SetWorkshop(p.Workshop());
+            }
             // In Arte's scene «Base»: the runs' clearing as BaseController shows it, the tab's shot, and Soldados' soldier (with
             // the draft's look while customizing).
             if (Bastion.Client.Settlement.Instance is Bastion.Client.Settlement clearing)
@@ -1120,6 +1143,7 @@ namespace Bastion.UI.Strategy
         public void OnPick(string pick, string option) => Debug.Log($"[estrategia] pick {pick} {option}");
         public void OnBoard() => Debug.Log("[estrategia] board");
         public void OnBoardFor(string soldier) => Debug.Log($"[estrategia] board {soldier}");
+        public void OnSpendStat(string soldier, string stat) => Debug.Log($"[estrategia] spendStat {soldier} {stat}");
         public void OnCustomName(string name, string nickname) => Debug.Log($"[estrategia] name {name} «{nickname}»");
         public void OnCustomChoice(string group, string id, bool preview) => Debug.Log($"[estrategia] choice {group} {id} {preview}");
         public void OnCustomColor(string part, string color, bool preview) => Debug.Log($"[estrategia] color {part} {color} {preview}");

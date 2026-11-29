@@ -95,6 +95,8 @@ namespace Bastion.Engine
         public static string NoRoomToBuy(string name, bool trunk) => trunk ? $"No cabe en la mochila de {First(name)} ni en el baúl." : PackFull(name);
         public const string NoBeds = "No caben más soldados en el Bastion.";
         public const string Pending = "Ya hay una propuesta pendiente.";
+        /// <summary>Cuadro 224: no recruiting in a run (Gameplay's rule; Lore's words, 29/11).</summary>
+        public const string NoRecruiting = "En las expediciones no se recluta: los soldados nuevos se unen en las paradas.";
 
         public static string Missing(int supplies) => $"Faltan {supplies} §.";
         public static string Seats(int seats) => $"Solo salen {seats} soldados.";

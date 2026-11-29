@@ -126,7 +126,8 @@ namespace Bastion.UI.Strategy
             var v = new SoldiersView();
             foreach (var s in mine) v.Mine.Add(Tile(c, s, picked));
             foreach (var s in theirs) v.Partner.Add(Tile(c, s, picked));
-            v.Recruit = Recruit(c, mine.Count(s => s.Alive));
+            // (No «Reclutar»: cuadro 224.)
+            v.Recruit = null;
             v.MustWait = MustWait(c);
             var soldier = c.Soldiers.FirstOrDefault(s => s.Id == picked);
             if (soldier != null && pick.Draft != null && pick.Draft.Soldier == soldier.Id) v.Customizer = Customizer(soldier, pick.Draft);
@@ -362,7 +363,8 @@ namespace Bastion.UI.Strategy
                 Ap = ap, ApTip = $"{ap} acciones por turno",
                 Moves = moves, MovesTip = $"Movimiento: {moves} casillas por turno",
                 Note = !own && isMine && s.Alive ? $"{PlayerName(s.Owner)} no está: {(Female(s) ? "la" : "lo")} preparas tú hasta que vuelva." : null,
-                Customizable = isMine && s.Alive,
+                // Personalizar is out (Arturo, 29/11: «personalizar al soldado lo quitamos»): nothing opens it.
+                Customizable = false,
             };
             var (health, tone, tip) = Health(c, s, false);
             // Ready says nothing (Arturo, 14/11: no «Listo»); hurt or fallen, it does.
@@ -567,7 +569,7 @@ namespace Bastion.UI.Strategy
             {
                 Kicker = $"Tablero de habilidades · {name}", SoldierId = s.Id, Name = Appearances.DisplayName(s.Name, s.Nickname), Rank = name,
                 RankFilled = reward != null ? spent - def.From : Bars.RankStep, RankTotal = Bars.RankStep, Will = reward?.Short ?? "Rango máximo",
-                Points = Bars.PointsLeft(s.Skills, s.Board), Editable = editable,
+                Points = Characteristics.SkillPointsLeft(s), Editable = editable,
             };
             v.Board.AddRange(s.Board);
             if (c != null) BoardTotals(c, s, v);
@@ -657,7 +659,7 @@ namespace Bastion.UI.Strategy
         /// </summary>
         static SkillsView Experience(CampaignSoldier s, bool mine)
         {
-            var points = Bars.PointsLeft(s.Skills, s.Board);
+            var points = Characteristics.SkillPointsLeft(s);
             var spent = Bars.Spent(s.Board);
             var rank = Bars.VeterancyRank(spent);
             var def = Bars.Veterancy[rank];

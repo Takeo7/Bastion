@@ -370,6 +370,14 @@ namespace Bastion.Engine
         public string Ware { get; set; } = "";
     }
 
+    /// <summary>0.14.23 (Characteristics): a characteristic point of `soldier` into `stat` (StatIds), out of a fight.</summary>
+    public sealed class SpendStatCommand : CampaignCommand
+    {
+        public override string Type => "spendStat";
+        public string Soldier { get; set; } = "";
+        public string Stat { get; set; } = "";
+    }
+
     /// <summary>Chatarrero (cuadros 164 and 165): at the base, a gear of the stash offered for § (Content.ScrapPrice), into the stash.</summary>
     public sealed class ScrapGearCommand : CampaignCommand
     {

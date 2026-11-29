@@ -268,10 +268,10 @@ namespace Bastion.Engine
             }
             else
             {
-                origin = Los.SightOrigin(s, from, target.Pos, Los.SightTo(s, shooter, target.Pos), Los.WindowReachOf(shooter.Team));
+                origin = Los.SightOrigin(s, from, target.Pos, Los.SightTo(s, shooter, target.Pos), Los.WindowReachOf(shooter.Team), shooter.Mods.SmokeSight > 0);
                 if (origin == null && primary && Content.HasSquadsight(shooter) && TeamSees(s, shooter.Team, target))
                 {
-                    origin = Los.SightOrigin(s, from, target.Pos, double.PositiveInfinity, Los.WindowReachOf(shooter.Team));
+                    origin = Los.SightOrigin(s, from, target.Pos, double.PositiveInfinity, Los.WindowReachOf(shooter.Team), shooter.Mods.SmokeSight > 0);
                     squadsight = origin != null;
                 }
             }
@@ -320,6 +320,8 @@ namespace Bastion.Engine
             if (def.Weapon == AbilityWeapons.Secondary && sm.PistolAim != 0) mods.Add(new Modifier { Label = "Pistolero", Value = sm.PistolAim });
             var close = !weapon.Melee && dist <= 4;
             if (close && sm.CloseRangeAim != 0) mods.Add(new Modifier { Label = "Quemarropa", Value = sm.CloseRangeAim });
+            // «Contener el aliento» (it was «Sin rozaduras»; no grazes left since the 0.14.23, contract § 6): aim with the long weapon.
+            if (primary && !weapon.Melee && Content.HasPerk(shooter, PerkIds.Serenity)) mods.Add(new Modifier { Label = SerenityLabel, Value = SerenityAim });
             if (squadsight)
             {
                 var beyond = (int)Math.Max(0, Math.Floor(dist - Los.SightTo(s, shooter, target.Pos)));
@@ -367,9 +369,8 @@ namespace Bastion.Engine
             }
             var crit = Clamp(critMods.Sum((m) => m.Value), 0, 100);
 
-            var dodge = tt.Dodge + target.Mods.Dodge + (target.Hunkered ? Content.HunkerDodge : 0);
-            var serene = primary && !weapon.Melee && Content.HasPerk(shooter, PerkIds.Serenity);
-            var graze = hit < 100 && !serene ? (int)Js.Round((dodge / 100.0) * hit) : 0;
+            // No grazes since the 0.14.23 (Arturo, nota 5): Defensa (Dodge) takes a percent off the damage instead (Rules.Damage).
+            var graze = 0;
 
             var coverTile = cover > 0 ? Cover.CoverTileAgainst(s, target.Pos, origin) : null;
             return new ShotPreview
@@ -427,9 +428,13 @@ namespace Bastion.Engine
             };
         }
 
+        /// <summary>«Contener el aliento»'s aim with the long weapon (0.14.23), under the cell's name.</summary>
+        public const int SerenityAim = 10;
+        private static string SerenityLabel => Board.Cells.FirstOrDefault((c) => c.Perk == PerkIds.Serenity)?.Name ?? "";
+
         /// <summary>
         /// What a hit of `raw` does to `u`: Ruptura adds to it, then armour (less what
-        /// the attack pierces) soaks up to its value.
+        /// the attack pierces) soaks up to its value. Defensa comes after (RangeOn, Rules.Damage).
         /// </summary>
         public static DamageTaken DamageTakenBy(Unit u, int raw, int pierce = 0)
         {
@@ -441,12 +446,16 @@ namespace Bastion.Engine
         public static DamageRange RangeOn(Unit? target, DamageRange range, int pierce = 0)
         {
             if (target == null) return range;
-            int Dealt(int raw)
+            // Defensa (0.14.23): its percent off what the armour lets through, the part short of a whole point at random.
+            var guard = Characteristics.GuardOf(target);
+            int Dealt(int raw, bool low)
             {
                 var d = DamageTakenBy(target, raw, pierce);
-                return d.Total - d.Mitigated;
+                var left = d.Total - d.Mitigated;
+                var cut = left * guard / 100.0;
+                return left - (int)(low ? Math.Ceiling(cut) : Math.Floor(cut));
             }
-            return new DamageRange { Min = Dealt(range.Min), Max = Dealt(range.Max) };
+            return new DamageRange { Min = Dealt(range.Min, true), Max = Dealt(range.Max, false) };
         }
 
         /// <summary>

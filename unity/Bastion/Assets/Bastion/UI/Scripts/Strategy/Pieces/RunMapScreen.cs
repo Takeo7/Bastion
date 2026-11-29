@@ -57,6 +57,16 @@ namespace Bastion.UI.Strategy
         /// <summary>The squad's tabs and kits on the right (their busts: StrategyRoot).</summary>
         public KitPanel Kits => squad;
         readonly VisualElement card;
+        /// <summary>
+        /// A stop proposed with two (Arturo, 29/11, cuadro 223): beside it, whose it is and the keys to answer (Aceptar and
+        /// Rechazar; Retirar for one's own), with what is left of the clock. No plate in the middle of the screen.
+        /// </summary>
+        /// (Two at once, one a player: a plate each, each in its player's colour. 0.14.23.)
+        readonly VisualElement[] votes = new VisualElement[2];
+        Label voteClock;
+        string voteKey;
+        /// <summary>The ways to the stops proposed, as drawn: each in its proposer's colour over the grey.</summary>
+        readonly List<(List<Vector2> line, int row, string colour)> proposedWays = new List<(List<Vector2>, int, string)>();
         /// <summary>La Lata's trunk (cuadro 165), under the kit: its head and its grid.</summary>
         readonly VisualElement trunk;
         readonly Label trunkHead;
@@ -109,6 +119,11 @@ namespace Bastion.UI.Strategy
             marks = Ui.El("runmap-marks", field);
             marks.pickingMode = PickingMode.Ignore;
             card = Ui.El("panel runmap-card", field);
+            for (var i = 0; i < votes.Length; i++)
+            {
+                votes[i] = Ui.El("panel runmap-vote", field);
+                Ui.Show(votes[i], false);
+            }
             scroll.RegisterCallback<GeometryChangedEvent>(_ => Lay());
             // (The panel's width decides the map's room: laid out again when it is known or changes.)
             scroll.schedule.Execute(Lay).Every(250);
@@ -167,7 +182,7 @@ namespace Bastion.UI.Strategy
             stop.Set(v.Stop);
             field.EnableInClassList("runmap-field--under", v.Stop != null);
             // The map anew only if it changed (the kits change more often).
-            var k = v.Run + Ui.Key(v.Nodes) + Ui.Key(v.Links) + v.AtStart + v.Start + v.Proposed;
+            var k = v.Run + Ui.Key(v.Nodes) + Ui.Key(v.Links) + v.AtStart + v.Start + Ui.Key(v.Proposals);
             if (k != key)
             {
                 key = k;
@@ -187,6 +202,7 @@ namespace Bastion.UI.Strategy
                 Lay();
             }
             ShowCard();
+            ShowVote();
         }
 
         // ------------------------------------------------------------ the plan (stops and ways, in the mockup's pixels)
@@ -554,6 +570,7 @@ namespace Bastion.UI.Strategy
                 at[place.Key] = OnScreen(place.Value);
             }
             Draw(view);
+            ShowVote();
             stop?.Refit();
         }
 
@@ -564,12 +581,83 @@ namespace Bastion.UI.Strategy
         /// <summary>The stops' places in the mockup's pixels (the ways are planned there).</summary>
         readonly Dictionary<string, Vector2> unit = new Dictionary<string, Vector2>();
 
+        /// <summary>The proposal's clock, as the plate had it («Sin respuesta, se acepta sola en 0:30»).</summary>
+        public void TickVote(string text)
+        {
+            if (voteClock == null) return;
+            voteClock.text = text ?? "";
+            Ui.Show(voteClock, !string.IsNullOrEmpty(text));
+        }
+
+        /// <summary>
+        /// The keys of the stop proposed, on a small plate just over it.
+        /// </summary>
+        void ShowVote()
+        {
+            var list = view != null && view.Stop == null ? view.Proposals.Where(x => at.ContainsKey(x.Node)).Take(votes.Length).ToList() : new List<RunProposalView>();
+            for (var i = 0; i < votes.Length; i++) Ui.Show(votes[i], i < list.Count);
+            if (list.Count == 0)
+            {
+                voteKey = null;
+                voteClock = null;
+                return;
+            }
+            var k = Ui.Key(list);
+            if (k != voteKey)
+            {
+                voteKey = k;
+                voteClock = null;
+                for (var i = 0; i < list.Count; i++)
+                {
+                    var x = list[i];
+                    var vote = votes[i];
+                    vote.Clear();
+                    var colour = Ui.Hex(x.Color, Marker);
+                    vote.style.borderLeftColor = vote.style.borderRightColor = vote.style.borderTopColor = vote.style.borderBottomColor = colour;
+                    var whose = Ui.Text((x.Line ?? "").ToUpperInvariant(), "runmap-vote__whose font-title", vote);
+                    whose.style.color = colour;
+                    // The clock, on the one alone: with two open, neither is taken by the clock (Producto, 29/11).
+                    if (list.Count == 1)
+                    {
+                        voteClock = Ui.Text("", "runmap-vote__clock", vote);
+                        Ui.Show(voteClock, false);
+                    }
+                    var row = Ui.El("runmap-vote__row", vote);
+                    if (x.Mine) row.Add(new Button(handlers.OnWithdraw) { text = StrategyText.Proposal.Withdraw.ToUpperInvariant() });
+                    else
+                    {
+                        // (A vote is always on the other's: the engine's VoteCommand.)
+                        var yes = new Button(() => handlers.OnVote(true)) { text = StrategyText.Proposal.Accept.ToUpperInvariant() };
+                        yes.AddToClassList("btn-primary");
+                        row.Add(yes);
+                        var no = new Button(() => handlers.OnVote(false)) { text = StrategyText.Proposal.Reject.ToUpperInvariant() };
+                        no.AddToClassList("strat-btn-bad");
+                        row.Add(no);
+                    }
+                    foreach (var b in row.Children()) b.AddToClassList("font-title");
+                }
+            }
+            for (var i = 0; i < list.Count; i++)
+            {
+                // Over the stop, centred on it (the way comes to it from below, and its card stands to one side): its foot a
+                // little above the lit ring.
+                var node = view.Nodes.FirstOrDefault(n => n.Id == list[i].Node);
+                var p = at[list[i].Node];
+                var gap = (node != null && node.Hidden ? DiscSide : SymbolSide * 0.78f) * scale / 2 + 14;
+                votes[i].style.left = p.x;
+                votes[i].style.top = p.y - gap;
+                votes[i].style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+                votes[i].BringToFront();
+            }
+        }
+
         Vector2 OnScreen(Vector2 p) => new Vector2(origin.x + p.x * fit.x, origin.y + p.y * fit.y);
 
         void Draw(RunMapView v)
         {
             marks.Clear();
             marks.Add(card);
+            proposedWays.Clear();
             rising.Clear();
             var byId = v.Nodes.ToDictionary(n => n.Id);
             ways.Clear();
@@ -577,7 +665,11 @@ namespace Bastion.UI.Strategy
             var rowOf = v.Nodes.ToDictionary(n => n.Id, n => n.Row);
             var roads = Plan.Roads(v.Run, unit, rowOf, links.Select(l => (l.From ?? "start", l.To)).ToList());
             for (var i = 0; i < links.Count; i++)
+            {
                 ways.Add((roads[i].Select(OnScreen).ToList(), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
+                // The way that would be taken to the stop proposed: the one open now that ends there.
+                if (links[i].Open && v.Proposals.Find(x => x.Node == links[i].To) is RunProposalView asked) proposedWays.Add((ways[ways.Count - 1].line, byId[links[i].To].Row, asked.Color));
+            }
             // The far ones under, then the ones open now, the way done on top.
             ways.Sort((x, y) => x.kind.CompareTo(y.kind));
 
@@ -758,7 +850,8 @@ namespace Bastion.UI.Strategy
         {
             if (view == null) return null;
             RunNodeView By(string id) => id == null ? null : view.Nodes.FirstOrDefault(n => n.Id == id);
-            return By(hovered) ?? By(picked) ?? By(view.Proposed) ?? (view.Nodes.Any(n => n.Open) ? null : view.Nodes.FirstOrDefault(n => n.At));
+            // (Not the stop proposed by itself any more: its keys are beside it, ShowVote; its card, under the pointer as any other's.)
+            return By(hovered) ?? By(picked) ?? (view.Nodes.Any(n => n.Open) ? null : view.Nodes.FirstOrDefault(n => n.At));
         }
 
         /// <summary>
@@ -783,12 +876,13 @@ namespace Bastion.UI.Strategy
             if (!string.IsNullOrEmpty(n.Place)) Ui.Text(n.Place, "rcard__place font-title", card);
             foreach (var note in n.Notes) Ui.Text(note, "rcard__body rcard__note", card);
             if (!string.IsNullOrEmpty(n.WarnLine)) Ui.Text(n.WarnLine, "rcard__warn", card);
-            if (n.Id == view.Proposed && !string.IsNullOrEmpty(view.ProposedLine))
+            var asking = view.Proposals.Find(x => x.Node == n.Id);
+            if (asking != null && !string.IsNullOrEmpty(asking.Line))
             {
-                var whose = Ui.Text(view.ProposedLine, "rcard__whose font-title", card);
-                whose.style.borderLeftColor = Ui.Hex(view.ProposedColor, Marker);
+                var whose = Ui.Text(asking.Line, "rcard__whose font-title", card);
+                whose.style.borderLeftColor = Ui.Hex(asking.Color, Marker);
             }
-            if (n.Open && n.Id != view.Proposed)
+            if (n.Open && asking == null)
             {
                 if (n.Why != null) Ui.Text(n.Why, "rcard__warn", card);
                 // Only the one marked goes (cuadro 135): under the pointer, a click marks it.
@@ -853,6 +947,17 @@ namespace Bastion.UI.Strategy
                 for (var i = 1; i < count; i++) g.LineTo(line[i]);
                 g.Stroke();
             }
+            // The way proposed, in the colour of whoever proposes it (cuadro 223), over the grey one.
+            foreach (var (line, row, colour) in proposedWays)
+            {
+                if (Up(row) < 1) continue;
+                g.strokeColor = Ui.Hex(colour, Marker);
+                g.lineWidth = Mathf.Max(3f, WayWidth * scale * 1.5f);
+                g.BeginPath();
+                g.MoveTo(line[0]);
+                for (var i = 1; i < line.Count; i++) g.LineTo(line[i]);
+                g.Stroke();
+            }
             foreach (var n in view.Nodes)
             {
                 if (!at.TryGetValue(n.Id, out var p) || Up(n.Row) < 1) continue;
@@ -865,10 +970,16 @@ namespace Bastion.UI.Strategy
                     g.Arc(p, r, 0, 360);
                     g.Stroke();
                 }
-                if (n.Id == view.Proposed)
+                if (view.Proposals.Find(x => x.Node == n.Id) is RunProposalView mark)
                 {
-                    g.strokeColor = Ui.Hex(view.ProposedColor, Marker);
-                    g.lineWidth = 2.2f;
+                    // Lit steadily in their colour: a disc under the symbol and a thick ring round it (no blinking).
+                    var lit = Ui.Hex(mark.Color, Marker);
+                    g.fillColor = new Color(lit.r, lit.g, lit.b, 0.28f);
+                    g.BeginPath();
+                    g.Arc(p, r + 4, 0, 360);
+                    g.Fill();
+                    g.strokeColor = lit;
+                    g.lineWidth = 3.2f;
                     g.BeginPath();
                     g.Arc(p, r + 4, 0, 360);
                     g.Stroke();

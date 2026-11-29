@@ -70,7 +70,8 @@ namespace Bastion.UI.Strategy
             var roster = c.Soldiers.Where(s => s.Owner == Slot && s.Alive).ToList();
             var spare = roster.Any(s => Campaign.SoldierReady(s) && !c.Squad.Contains(s.Id));
             var room = !siege && !spare && roster.Count < Campaign.SoldierCap(c) && Campaign.SquadPlace(c, Slot, Connected).Error == null;
-            var recruitable = room && Campaign.BedsFree(c) > 0;
+            // (Nobody is recruited any more: soldiers come from the stops alone. Arturo, 29/11, cuadro 224.)
+            var recruitable = false && room && Campaign.BedsFree(c) > 0;
             var cost = Campaign.RecruitCost(c);
             for (var i = 0; i < pads.Count; i++)
             {
@@ -477,11 +478,15 @@ namespace Bastion.UI.Strategy
                 v.Learned.Add(new LearnedView { Kind = "bar", Line = SkillIds.All.ToList().IndexOf(bar.Skill), Text = $"▲ {Lore.BarFillFloat(bar.Skill, sum, bar.From ?? 0)}", Tip = Lore.BarLine(e.Name, bar.Skill, bar.Growth, bar.From ?? 0) });
             }
             var points = (e.Bars ?? new List<BarFilled>()).Sum(b => b.Growth.Count);
+            // An expedition's stop with its objective met (0.14.23, cuadro 222): the points it gave, no bars; the skill's
+            // as ever («+2 Habilidades»), the characteristic's beside them.
+            points += e.SkillPoints ?? 0;
             if (points > 0) v.Learned.Add(new LearnedView { Kind = "point", Count = points });
+            if ((e.StatPoints ?? 0) > 0) v.Learned.Add(new LearnedView { Kind = "skill", Text = StrategyText.Stats.Earned(e.StatPoints.Value), Tip = StrategyText.Stats.EarnedTip });
             // In an expedition, one's own with a cell to learn now: its board from here (U10; Soldados' words).
             if (s != null && s.Alive && s.Owner == Slot && c.Run != null && Campaign.CanSpendPoints(c, s))
             {
-                var left = Bars.PointsLeft(s.Skills, s.Board);
+                var left = Characteristics.SkillPointsLeft(s);
                 v.Learn = $"{left} {(left == 1 ? "punto" : "puntos")} por gastar";
             }
             return v;

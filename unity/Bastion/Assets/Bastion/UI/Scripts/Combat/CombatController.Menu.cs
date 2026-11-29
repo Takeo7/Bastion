@@ -28,6 +28,8 @@ namespace Bastion.UI.Combat
             // Signalling (playtest 19/10 #14): Shift and a click, G, or the wheel's click.
             // (Cuadro 154: marking went from G to P; G is the floor's grid, O6.)
             ("Mayús + clic · P · clic con la rueda", Lore.SettingsText.PingControls),
+            // Dragged before letting go, an arrow (Arturo, 29/11; Lore's words).
+            ("Mayús + arrastrar · arrastrar con la rueda", Lore.SettingsText.PingArrowControls),
             ("G", "Poner o quitar la rejilla del suelo"),
             // Shift held, everything to search (U11; Lore's words, 18/11).
             ("Mantener Mayús", "Resaltar lo que queda por registrar; en claro, lo que el soldado elegido alcanza desde donde está"),
@@ -61,6 +63,7 @@ namespace Bastion.UI.Combat
             ("Un toque en un zombi", "Apuntarle"),
             ("Mantener el dedo en un zombi", "Lo que ve; al soltar, su ficha"),
             ("Mantener el dedo en el suelo", Lore.SettingsText.PingControls),
+            ("Mantener el dedo en el suelo y arrastrarlo", Lore.SettingsText.PingArrowControls),
             ("Mantener el dedo en un botón", "Su ayuda"),
             ("Los botones de la barra", "Usar una habilidad; si necesita objetivo, elegirlo y pulsar otra vez"),
             ("Las flechas del panel de tiro", "Otro objetivo"),
@@ -113,8 +116,9 @@ namespace Bastion.UI.Combat
                 // The main menu (#7): not once it is over, the report has its own way out; nor abandoning then.
                 Leave = !over,
                 // The mission waits while it is open (Arturo, 28/10), for both; the battle hidden under it (Ana).
-                PauseNote = over ? null : ActiveSlots().Count > 1 ? HudText.Menu.PausedBoth : HudText.Menu.PausedSolo,
-                Cover = !over,
+                // (With two, only in one's own turn: in the other's and the enemy's it goes on, seen under the menu. Cuadro 223.)
+                PauseNote = over || !MenuPauses() ? null : ActiveSlots().Count > 1 ? HudText.Menu.PausedBoth : HudText.Menu.PausedSolo,
+                Cover = !over && MenuPauses(),
                 // Not in an expedition's fights (cuadro 122, Arturo 22/11: La Lata is the way out, a retreat), but as a safety
                 // net when there is none (Gameplay, 23/11: Rules.AbandonAllowed: no La Lata, a save from before, or a soldier
                 // with no way to it), said why. A loose skirmish keeps it.

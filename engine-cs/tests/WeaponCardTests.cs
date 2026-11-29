@@ -150,8 +150,8 @@ namespace Bastion.Engine.Tests
         public void BaseWeaponAndBonusesAddUp()
         {
             var (c, _, soldier, u) = Launched(Cells);
-            soldier.Growth[SkillIds.Shooting] = 40;
-            soldier.Growth[SkillIds.Melee] = 30;
+            // Points, not bars, since the 0.14.23 (Characteristics).
+            soldier.Stats = new Dictionary<string, int> { [StatIds.Aim] = 4, [StatIds.Melee] = 3 };
             var scoped = Gears.NewGear(c, GearKinds.Weapon, FoundWeaponIds.AssaultRifle);
             scoped.Mods = new List<string> { WeaponModIds.Scope };
             var cards = new[]
@@ -171,7 +171,7 @@ namespace Bastion.Engine.Tests
             var tpl = Content.Templates[TemplateIds.Rookie];
             foreach (var card in cards.Take(4)) Assert.Equal((Bars.BaseAim, tpl.Crit), (card.BaseAim, card.BaseCrit));
             Assert.Equal(Content.Weapons[Content.FoundWeapons[FoundWeaponIds.AssaultRifle].Weapon].Aim + Content.ModAim, cards[0].Weapon.Aim);
-            Assert.Contains(cards[0].Bonuses, (b) => b.Label == Bars.SkillDefs[SkillIds.Shooting].Name && b.Aim > 0);
+            Assert.Contains(cards[0].Bonuses, (b) => b.Label == Characteristics.Defs[StatIds.Aim].Name && b.Aim > 0);
             // Without the names, the soldier's all in its base.
             Assert.Empty(cards[4].Bonuses);
             Assert.Equal(cards[4].Aim - cards[4].Weapon.Aim, cards[4].BaseAim);

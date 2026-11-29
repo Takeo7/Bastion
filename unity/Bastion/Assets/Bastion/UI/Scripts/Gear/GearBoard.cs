@@ -229,7 +229,11 @@ namespace Bastion.UI.Gear
                 // Lying across in its box, as big as fits.
                 var gw = Mathf.Min(v.Gear.W, v.W) * Cell;
                 var gh = Mathf.Min(v.Gear.H, v.H) * Cell;
+                // A weapon worn (Arturo, 29/11, cuadro 223): its white outline, the one on the key that fires it, not Arte's
+                // picture; main, side and hand weapon alike.
+                plain = v.Gear.Kind == "weapon" && (v.Slot == "primary" || v.Slot == "pistol" || v.Slot == "melee");
                 var el = Item(v.Gear, v.W * Cell, v.H * Cell, gw, gh, false, t);
+                plain = false;
                 el.style.left = 0;
                 el.style.top = 0;
                 box.Add(el);
@@ -247,11 +251,17 @@ namespace Bastion.UI.Gear
             t.Element = bin;
             if (throwing == null)
             {
-                Ui.Text(GearText.Bin, "gear-bin__label font-title", bin).pickingMode = PickingMode.Ignore;
+                // No «TIRAR» box to let things go on (Arturo, 29/11: «ya estan en los items»): a thing's own Tirar asks
+                // here, and with nothing asked there is nothing drawn.
+                bin.style.display = DisplayStyle.None;
                 return;
             }
             bin.AddToClassList("gear-bin--asking");
-            Ui.Text(GearText.ThrowAsk(throwing.The ?? throwing.Name?.ToLowerInvariant(), throwing.Count), "gear-bin__ask", bin);
+            // Lore's own question, by what it is and how many («¿Tirar 3 granadas? Se pierden.»); the labs' made-up things, as before.
+            string ask = null;
+            try { if (!string.IsNullOrEmpty(throwing.Kind)) ask = Bastion.Engine.Lore.ThrowAsk(throwing.Kind, throwing.Type, throwing.Count); }
+            catch (Exception) { ask = null; }
+            Ui.Text(string.IsNullOrEmpty(ask) ? GearText.ThrowAsk(throwing.The ?? throwing.Name?.ToLowerInvariant(), throwing.Count) : ask, "gear-bin__ask", bin);
             var row = Ui.El("gear-bin__row", bin);
             var id = throwing.Id;
             Button(row, GearText.Throw, "gear-order--danger", () =>
@@ -358,6 +368,9 @@ namespace Bastion.UI.Gear
             return el;
         }
 
+        /// <summary>The thing drawn next is a worn weapon: the HUD's white outline of it, if there is one (SetSlot).</summary>
+        bool plain;
+
         void Picture(VisualElement el, GearItemView g, float w, float h, float pw, float ph, bool turned)
         {
             var pic = Ui.El("gear-item__pic", el);
@@ -367,8 +380,15 @@ namespace Bastion.UI.Gear
             pic.style.left = (w - pw) / 2;
             pic.style.top = (h - ph) / 2;
             if (turned) pic.style.rotate = new StyleRotate(new Rotate(new Angle(90)));
-            var art = PictureOf?.Invoke(g.Kind, g.Type) as Texture2D;
-            if (art != null) pic.style.backgroundImage = new StyleBackground(art);
+            // (The blades have outlines of their own for this, «weapon:knife», «weapon:machete»: the key's is a small blade on end.)
+            var outline = !plain ? null : (!string.IsNullOrEmpty(g.Type) ? icon?.Invoke("weapon:" + g.Type) : null) ?? (!string.IsNullOrEmpty(g.Icon) ? icon?.Invoke(g.Icon) : null);
+            var art = outline != null ? null : PictureOf?.Invoke(g.Kind, g.Type) as Texture2D;
+            if (outline != null)
+            {
+                pic.AddToClassList("gear-item__pic--plain");
+                pic.style.backgroundImage = new StyleBackground(outline);
+            }
+            else if (art != null) pic.style.backgroundImage = new StyleBackground(art);
             else if (g.Icon != null && g.Icon.Length == 1)
             {
                 // A sign of the game's fonts: the supplies' «§», our crate.

@@ -637,7 +637,8 @@ namespace Bastion.Engine
                     var s = c.Soldiers.FirstOrDefault((x) => x.Id == m.Soldier);
                     // Only its own commander, the other here or not (Arturo, 18/10 #42).
                     if (s == null || s.Owner != slot || !s.Alive) return CampaignResult.Failure("Solo puedes elegir las habilidades de tus soldados.");
-                    var blocked = Bars.UnlockBlocker(s.Skills, s.Board, m.Cell);
+                    // A run's soldier by its points (0.14.23, Characteristics), one of before by its bars.
+                    var blocked = s.SkillPoints != null ? Bars.UnlockBlocker(s.SkillPoints.Value, s.Board, m.Cell, Characteristics.Texts.SkillPointsWon) : Bars.UnlockBlocker(s.Skills, s.Board, m.Cell);
                     if (blocked != null) return CampaignResult.Failure(blocked);
                     s.Board.Add(m.Cell);
                     Log(c, $"{s.Name} aprende {Board.BoardCells[m.Cell].Name}.", LogTones.Good);

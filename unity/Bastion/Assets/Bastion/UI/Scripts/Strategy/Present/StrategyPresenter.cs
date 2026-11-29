@@ -185,9 +185,10 @@ namespace Bastion.UI.Strategy
             // The runs' base (H2): Almacén, Soldados, Mejoras and Salir; on an expedition, its map alone (the base's tabs
             // come back with the squad).
             var v = new NavView { Hidden = view == BaseViews.Squad || view == BaseViews.Debrief || view == BaseViews.RunMap };
-            var promotions = c.Soldiers.Where(s => s.Owner == Slot && s.Alive && Campaign.CanSpendPoints(c, s)).ToList();
+            var promotions = c.Soldiers.Where(s => s.Owner == Slot && s.Alive && (Campaign.CanSpendPoints(c, s) || (s.StatPoints ?? 0) > 0)).ToList();
             var partner = Partner;
-            var tabs = new List<(string, string)> { (BaseViews.Stash, StrategyText.Stash.Head), (BaseViews.Barracks, "Soldados"), (BaseViews.Upgrades, StrategyText.Runs.UpgradesHead) };
+            // (Almacén and Soldados are one view, «Base»: Arturo, 29/11, cuadro 224. Soldados' own screen isn't reached any more.)
+            var tabs = new List<(string, string)> { (BaseViews.Stash, StrategyText.Stats.BaseTab), (BaseViews.Upgrades, StrategyText.Runs.UpgradesHead) };
             // The Taller and the Chatarrero's (cuadro 165), once one is bought: the 0.10.1's Armería's screen.
             if (HasWorkshop) tabs.Add((BaseViews.Engineering, WorkshopTab));
             tabs.Add((BaseViews.Squad, StrategyText.Runs.Start2));
@@ -195,10 +196,10 @@ namespace Bastion.UI.Strategy
             {
                 var tab = new TabView { Id = id, Label = label, On = view == id };
                 // Only one's own: a soldier's skills are its owner's alone, there or not (playtest 18/10 #42).
-                if (id == BaseViews.Barracks && promotions.Count > 0)
+                if (id == BaseViews.Stash && promotions.Count > 0)
                 {
                     tab.Count = $"▲{promotions.Count}";
-                    tab.Tip = string.Join(" · ", promotions.Select(s => $"{s.Name}: puntos por gastar en el tablero"));
+                    tab.Tip = string.Join(" · ", promotions.Select(s => $"{s.Name}: {StrategyText.Stats.PointsMark.ToLowerInvariant()}"));
                 }
                 if (partner != null && partner.Connected && partner.View == id)
                 {

@@ -43,7 +43,7 @@ namespace Bastion.UI.Strategy
         {
             /// <summary>The health in a run with its vest (Producto, 24/11), over the totals' line (Lore's yes, 24/11).</summary>
             public static string HpWithVest(int hp, int bare, int vest, string vestName) => $"Salud {hp}: {bare} + {vest} del {vestName.ToLowerInvariant()}";
-            public const string PointsTip = "Un punto de habilidad cada vez que se llena una barra";
+            public const string PointsTip = "Puntos de habilidad: " + Bastion.Engine.Characteristics.Texts.SkillPointsWon;
             /// <summary>The board's zones (note 4, 28/11; till Lore's words): a zone's price in the legend, a cell's on its card, and that the points left don't reach it.</summary>
             public static string Points(int n) => n == 1 ? "1 punto" : $"{n} puntos";
             public static string Cost(int n) => $"Cuesta {Points(n)}";
@@ -393,6 +393,34 @@ namespace Bastion.UI.Strategy
         }
 
         /// <summary>Almacén, the runs' base (16/11; Lore to confirm). The engine's reasons come as they are.</summary>
+        /// <summary>The characteristics (0.14.23, cuadros 222 and 224). UI's words till Lore's.</summary>
+        public static class Stats
+        {
+            public const string BaseTab = "Base";
+            public const string Head = "Características";
+            public const string PointsMark = "Puntos por gastar";
+            public const string Carried = "Equipado";
+            public const string Show = "Características";
+            public const string Hide = "Equipo";
+            public static string Earned(int n) => $"+{n} Características";
+            public const string EarnedTip = "Puntos de característica: se gastan en la Base o entre paradas, en la característica que elijas.";
+            public static string Left(int n) => $"{n} {(n == 1 ? "punto" : "puntos")} por gastar";
+            public static string Of(int end) => $" de {end}";
+            /// <summary>A row's help: where its figure comes from, and what one more point gives.</summary>
+            public static string Tip(string name, string help, int from, int points, int fromPoints, int extra, int? next, int? ceiling)
+            {
+                var parts = new System.Collections.Generic.List<string> { $"De base, {from}" };
+                if (points > 0) parts.Add($"{points} {(points == 1 ? "punto" : "puntos")}, +{fromPoints}");
+                if (extra != 0) parts.Add($"casillas, equipo y rango, {(extra > 0 ? "+" : "")}{extra}");
+                var line = $"{(string.IsNullOrEmpty(help) ? name + "." : help)}\n{string.Join("; ", parts)}.";
+                // (Lore, 29/11: health and movement go one by one, and a point may not raise them yet.)
+                if (next != null && next <= from + fromPoints + extra) line += "\nUn punto más aún no la sube: hacen falta más.";
+                else if (next != null) line += $"\nCon un punto más: {next}." + (ceiling != null ? $" Cada punto da menos que el anterior; con puntos nunca llega a {ceiling}." : "");
+                else if (string.IsNullOrEmpty(help)) line += "\nNo se sube con puntos.";
+                return line;
+            }
+        }
+
         public static class Stash
         {
             public const string Head = "Almacén";
@@ -448,7 +476,7 @@ namespace Bastion.UI.Strategy
             public const string Sidearm = "Arma corta.";
             public const string Melee = "Arma de cuerpo a cuerpo.";
             public static string Mounted(IList<string> mods) => $"Lleva {Ui.List(mods)}.";
-            public static string Vest(int hp, int armor) => armor > 0 ? $"+{hp} de salud y blindaje {armor}: resta {armor} de daño a cada golpe." : $"+{hp} de salud.";
+            public static string Vest(int hp, int armor) => hp > 0 && armor > 0 ? $"+{hp} de salud y blindaje {armor}: resta {armor} de daño a cada golpe." : armor > 0 ? $"Blindaje {armor}: resta {armor} de daño a cada golpe." : $"+{hp} de salud.";
             public const string MagsLine = "Recargar gasta uno. Valen para todas las armas.";
             public const string MedicineLine = "Cura 3 de salud, en combate o entre paradas.";
             public const string SuppliesLine = "Sirven para mejorar la base y para cambiar en el Trueque.";

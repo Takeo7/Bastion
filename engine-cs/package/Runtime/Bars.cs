@@ -200,15 +200,18 @@ namespace Bastion.Engine
 
         public static readonly IReadOnlyList<VeterancyDef> Veterancy = new[]
         {
-            new VeterancyDef { Name = "Novato", Female = "Novata", From = 0, Line = "Sin rango: menos de 5 puntos gastados en el tablero." },
-            new VeterancyDef { Name = "Fogueado", Female = "Fogueada", From = 5, Line = "+10 de voluntad." },
-            new VeterancyDef { Name = "Curtido", Female = "Curtida", From = 10, Line = "+20 de voluntad." },
-            new VeterancyDef { Name = "Veterano", Female = "Veterana", From = 15, Line = "+30 de voluntad y una tercera acción por turno." },
-            new VeterancyDef { Name = "Superviviente", Female = "Superviviente", From = 20, Line = "+40 de voluntad y una tercera acción por turno." },
+            new VeterancyDef { Name = "Novato", Female = "Novata", From = 0, Line = "Sin rango: menos de 10 puntos gastados en el tablero." },
+            new VeterancyDef { Name = "Fogueado", Female = "Fogueada", From = 10, Line = "+10 de voluntad." },
+            new VeterancyDef { Name = "Curtido", Female = "Curtida", From = 20, Line = "+20 de voluntad." },
+            new VeterancyDef { Name = "Veterano", Female = "Veterana", From = 30, Line = "+30 de voluntad y una tercera acción por turno." },
+            new VeterancyDef { Name = "Superviviente", Female = "Superviviente", From = 40, Line = "+40 de voluntad y una tercera acción por turno." },
         };
 
-        /// <summary>A rank more for every so many points spent on the board, and this much will with each (Arturo, 16/10).</summary>
-        public const int RankStep = 5;
+        /// <summary>
+        /// A rank more for every so many points spent on the board, and this much will with each (Arturo, 16/10). 5 till the
+        /// 0.14.22; 10 since the points come at every stop (cuadro 222: Veterano, the third action, with 30).
+        /// </summary>
+        public const int RankStep = 10;
         public const int WillPerRank = 10;
 
         public const int BaseHp = 5;
@@ -314,10 +317,18 @@ namespace Bastion.Engine
         /// </summary>
         public static FighterStats FighterStatsOf(Skills skills, Growth growth, IReadOnlyList<string> board, IReadOnlyList<string>? gear = null, Arms? arms = null)
         {
+            return Fighter(ModSourcesOf(growth, board, gear, arms), 0, board, gear, arms);
+        }
+
+        /// <summary>
+        /// FighterStatsOf from where its mods come from (`sources`, summed: the weapon's card names them, O7) and the health
+        /// they add (`hp`): the bars' (FighterStatsOf) or a run's points' (Characteristics.FighterOf).
+        /// </summary>
+        internal static FighterStats Fighter(List<ModSource> sources, int hp, IReadOnlyList<string> board, IReadOnlyList<string>? gear, Arms? arms)
+        {
             gear ??= new string[0];
-            // Its mods, the sum of where each comes from (ModSourcesOf: the weapon's card names them, O7).
-            var mods = ModSourcesOf(growth, board, gear, arms).Aggregate(Content.ZeroMods, (m, x) => Content.AddMods(m, x.Mods));
-            var maxHp = BaseHp;
+            var mods = sources.Aggregate(Content.ZeroMods, (m, x) => Content.AddMods(m, x.Mods));
+            var maxHp = BaseHp + hp;
             var armor = 0;
             var perks = new List<string>();
             var charges = new Dictionary<string, int>();
@@ -359,11 +370,12 @@ namespace Bastion.Engine
         /// thing on the belt with mods (its name), and Mano de machete with the machete (its cell's name). For the weapon's
         /// card (O7, Arturo 25/11: «el daño que voy a hacer, no el del arma»).
         /// </summary>
-        public static List<ModSource> ModSourcesOf(Growth growth, IReadOnlyList<string> board, IReadOnlyList<string>? gear = null, Arms? arms = null)
+        public static List<ModSource> ModSourcesOf(Growth? growth, IReadOnlyList<string> board, IReadOnlyList<string>? gear = null, Arms? arms = null)
         {
             var tpl = Content.Templates[TemplateIds.Rookie];
             var all = new List<ModSource> { new ModSource { Label = "", Base = true, Mods = new UnitMods { Aim = BaseAim - tpl.Aim } } };
-            foreach (var id in SkillIds.All) all.Add(new ModSource { Label = SkillDefs[id].Name, Mods = GrowthDeltaOf(id, 0, Of(growth, id)).Mods });
+            // A run's soldier has no bars (0.14.23): its points are Characteristics.SourcesOf's.
+            if (growth != null) foreach (var id in SkillIds.All) all.Add(new ModSource { Label = SkillDefs[id].Name, Mods = GrowthDeltaOf(id, 0, Of(growth, id)).Mods });
             var cells = board.Select((id) => Board.BoardCells.TryGetValue(id, out var c) ? c : null).Where((c) => c != null).Select((c) => c!).ToList();
             foreach (var c in cells) if (c.Mods != null) all.Add(new ModSource { Label = c.Name, Mods = c.Mods });
             foreach (var item in (gear ?? new string[0]).Select((id) => Content.Items[id])) if (item.Mods != null) all.Add(new ModSource { Label = item.Name, Mods = item.Mods });
@@ -390,10 +402,21 @@ namespace Bastion.Engine
         /// </summary>
         public static string? UnlockBlocker(Skills skills, IReadOnlyList<string> board, string id)
         {
+            return UnlockBlocker(TotalBars(skills), board, id, "se gana uno cada vez que se llena una barra");
+        }
+
+        /// <summary>
+        /// UnlockBlocker with the skill points `earned` in all (a run's soldier's, CampaignSoldier.SkillPoints: 0.14.23), and
+        /// how they are won, for the refusal («se gana uno cada vez que se llena una barra»).
+        /// </summary>
+        public static string? UnlockBlocker(int earned, IReadOnlyList<string> board, string id, string how)
+        {
             if (!Board.BoardCells.ContainsKey(id)) return "Esa casilla no existe.";
             if (id == Board.Core || board.Contains(id)) return "Ya la tiene.";
             if (!Board.WithinReach(board, id)) return "Tiene que estar al lado de una que ya tenga.";
-            if (PointsLeft(skills, board) < Board.CostOf(id)) return Board.CostOf(id) == 1 || PointsLeft(skills, board) == 0 ? "No le quedan puntos de habilidad: se gana uno cada vez que se llena una barra." : $"Le faltan puntos de habilidad: cuesta {Board.CostOf(id)} y le {(PointsLeft(skills, board) == 1 ? "queda" : "quedan")} {PointsLeft(skills, board)}. Se gana uno cada vez que se llena una barra.";
+            var left = Math.Max(0, earned - Spent(board));
+            var how_ = how.Length > 0 ? char.ToUpperInvariant(how[0]) + how.Substring(1) : how;
+            if (left < Board.CostOf(id)) return Board.CostOf(id) == 1 || left == 0 ? $"No le quedan puntos de habilidad: {how}." : $"Le faltan puntos de habilidad: cuesta {Board.CostOf(id)} y le {(left == 1 ? "queda" : "quedan")} {left}. {how_}.";
             return null;
         }
 

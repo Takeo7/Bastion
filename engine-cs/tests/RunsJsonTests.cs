@@ -17,7 +17,7 @@ namespace Bastion.Engine.Tests
         /// <summary>The runs' commands (Types/CampaignCommand.cs), by `type`.</summary>
         public static readonly IReadOnlyList<string> CommandTags = new[]
         {
-            "moveGear", "splitGear", "dropGear", "mount", "unmount", "useGear", "upgrade", "startRun", "chooseNode", "endRun", "answerStop", "buyWare", "sellGear", "workshop", "scrapGear", "leaveStop",
+            "moveGear", "splitGear", "dropGear", "mount", "unmount", "useGear", "upgrade", "startRun", "chooseNode", "endRun", "answerStop", "buyWare", "sellGear", "workshop", "scrapGear", "leaveStop", "spendStat",
         };
 
         /// <summary>The runs' votes (Types/Runs.cs RunAction), by `type`.</summary>
@@ -46,6 +46,8 @@ namespace Bastion.Engine.Tests
                 new WorkshopCommand { Ware = "scope" },
                 new ScrapGearCommand { Gear = "g11" },
                 new LeaveStopCommand { Ready = false },
+                // 0.14.23: a characteristic point.
+                new SpendStatCommand { Soldier = "c1", Stat = "aim" },
             };
             Assert.Equal(CommandTags, commands.Select((x) => x.Type));
             foreach (var cmd in commands)

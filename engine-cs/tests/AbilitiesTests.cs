@@ -360,7 +360,8 @@ namespace Bastion.Engine.Tests
                 u.Gear = new List<string> { ItemIds.SmokeGrenade };
                 u.Charges = new Dictionary<string, int> { [ChargeIds.Grenade] = 1, [ChargeIds.Smoke] = 1 };
             });
-            var a = AddUnit(s, "a1", TemplateIds.Trooper, 10, 2);
+            // Beside the one inside: from further, the smoke hides it (nota 2 del 29/11, SmokeSightTests).
+            var a = AddUnit(s, "a1", TemplateIds.Trooper, 5, 5);
             var ally = AddUnit(s, "s2", TemplateIds.Specialist, 4, 4);
             Run(s, Use("s1", AbilityIds.Smoke, tile: P(4, 4)));
             Has(Aim.PreviewShot(s, a, ally)!.Mods, "Humo", -20);

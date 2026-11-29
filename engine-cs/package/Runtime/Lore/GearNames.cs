@@ -111,6 +111,17 @@ namespace Bastion.Engine
         }
 
         /// <summary>
+        /// Before throwing a gear away, the whole pile (UI's «Tirar», Arturo 29/11): «¿Tirar la granada? Se pierde.», «¿Tirar
+        /// 3 granadas? Se pierden.», «¿Tirar los tapones? Se pierden.» The verb goes with what is thrown, not with the count alone.
+        /// </summary>
+        public static string ThrowAsk(string kind, string? type, int count = 1)
+        {
+            var the = GearThe(kind, type, count);
+            var many = count > 1 || the.StartsWith("los ") || the.StartsWith("las ");
+            return $"¿Tirar {the}? {(many ? "Se pierden." : "Se pierde.")}";
+        }
+
+        /// <summary>
         /// A gear brought into a sentence for the first time («Anja encuentra…»), with «un»/«una»: «una granada», «un fusil de
         /// cerrojo», «unos tapones», «2 granadas». The supplies, with their figure: «117 §»; La llave's key, the one there is.
         /// </summary>
@@ -192,7 +203,7 @@ namespace Bastion.Engine
                     what = "Donde cae, arde un cuadrado de 3×3 casillas durante 2 turnos.";
                     break;
                 case ItemIds.SmokeGrenade:
-                    what = "Humo durante 2 turnos: −20 a la puntería contra quien esté dentro.";
+                    what = "Humo durante 2 turnos. Nadie ve a través, ni desde fuera ni desde dentro, salvo a quien tiene al lado. Disparar a quien está dentro: −20 a la puntería.";
                     break;
                 case ItemIds.Flashbang:
                     what = "Desorienta a los enemigos de la zona: −20 de puntería. No hace daño.";

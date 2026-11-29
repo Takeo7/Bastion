@@ -241,6 +241,15 @@ namespace Bastion.Engine
         public Growth Growth { get; set; } = new Growth();
         /// <summary>The cells unlocked on the hex board (board.ts), in the order they were bought; the core isn't listed.</summary>
         public List<string> Board { get; set; } = new List<string>(); // CellId
+        /// <summary>
+        /// 0.14.23 (Characteristics): the skill points earned in all, spent on the board or not (Characteristics.SkillPointsLeft).
+        /// Null for a soldier of before the points, whose bars give them (Characteristics.FromBars).
+        /// </summary>
+        public int? SkillPoints { get; set; }
+        /// <summary>0.14.23: the characteristic points to spend. Null: none (a campaign of before doesn't write it).</summary>
+        public int? StatPoints { get; set; }
+        /// <summary>0.14.23: the characteristic points spent, by StatIds. Null or missing: none.</summary>
+        public Dictionary<string, int>? Stats { get; set; }
         public int WoundedDays { get; set; }
         public bool Alive { get; set; }
         /// <summary>Campaign day of the mission the soldier fell in (the Camposanto lists it).</summary>
@@ -498,6 +507,9 @@ namespace Bastion.Engine
         public Skills? Learned { get; set; }
         public Deeds? Deeds { get; set; }
         public List<BarFilled>? Bars { get; set; }
+        /// <summary>0.14.23, a run's stop with its objective met: the skill and characteristic points it earned (with RunReport.Bonuses').</summary>
+        public int? SkillPoints { get; set; }
+        public int? StatPoints { get; set; }
     }
 
     public sealed class MissionReport
@@ -695,6 +707,12 @@ namespace Bastion.Engine
         public bool[] AdvanceReady { get; set; } = new bool[2]; // [boolean, boolean]: by Slot.
         public bool[] LaunchReady { get; set; } = new bool[2]; // [boolean, boolean]: by Slot.
         public Proposal? Proposal { get; set; }
+        /// <summary>
+        /// 0.14.23 (Producto's report of 29/11, nota 4): in a run, the other player's way while the first's (Proposal, a
+        /// node too) is pending, one each, so that both routes show. The first the other accepts goes, and both go with it
+        /// (Runs.Vote). Never set without Proposal: the first gone, this one takes its place.
+        /// </summary>
+        public Proposal? SecondProposal { get; set; }
         public List<LogEntry> Log { get; set; } = new List<LogEntry>();
         public MissionReport? LastReport { get; set; }
         public string? Outcome { get; set; } // Outcomes

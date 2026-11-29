@@ -122,7 +122,7 @@ namespace Bastion.Engine.Tests
 
         // ------------------------------------------------------------ veterancy (Arturo, 16/10)
 
-        [Fact(DisplayName = "veterancy (Arturo, 16/10) › a rank for every 5 points spent on the board, with its names")]
+        [Fact(DisplayName = "veterancy (Arturo, 16/10) › a rank for every 10 points spent on the board (5 till the 0.14.22), with its names")]
         public void ARankForEveryFivePoints()
         {
             Assert.Equal(6, Bars.TotalBars(BarsFilled((SkillIds.Shooting, 3), (SkillIds.Melee, 2), (SkillIds.Fitness, 1))));
@@ -138,24 +138,24 @@ namespace Bastion.Engine.Tests
                 "Veterano",
                 "Superviviente",
                 "Superviviente",
-            }, new[] { 0, 4, 5, 9, 10, 14, 15, 19, 20, 40 }.Select((v) => Bars.Veterancy[Bars.VeterancyRank(v)].Name));
+            }, new[] { 0, 9, 10, 19, 20, 29, 30, 39, 40, 80 }.Select((v) => Bars.Veterancy[Bars.VeterancyRank(v)].Name));
         }
 
         [Fact(DisplayName = "veterancy (Arturo, 16/10) › each rank gives 10 of will, and a Veterano the third action; bars not spent count for nothing")]
         public void EachRankGivesWill()
         {
             Assert.Equal(new[] { 40, 50, 80 }, new[] { 0, 1, 4 }.Select(Bars.VeteranWill));
-            var skills = BarsFilled((SkillIds.Shooting, 5), (SkillIds.Melee, 5), (SkillIds.Fitness, 5), (SkillIds.Medicine, 5));
+            var skills = BarsFilled((SkillIds.Shooting, 8), (SkillIds.Melee, 8), (SkillIds.Fitness, 8), (SkillIds.Medicine, 8));
             Assert.Equal(0, Bars.FighterStatsOf(skills, Bars.NoGrowth(), new string[0]).Rank);
             Assert.Equal(40, Bars.FighterStatsOf(skills, Bars.NoGrowth(), new string[0]).Will);
             var board = Bars.RandomBoard(skills, new Rng(2));
-            // By the points spent (nota 4, 0.14.19: a cell costs 1 to 3 by its ring), not the cells.
-            Assert.InRange(Bars.Spent(board), 18, 20);
-            var under = Enumerable.Range(0, board.Count).Last((n) => Bars.Spent(board.Take(n).ToList()) < 15);
-            var fourteen = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(under).ToList());
-            Assert.Equal((2, 60), (fourteen.Rank, fourteen.Will));
-            var fifteen = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(under + 1).ToList());
-            Assert.Equal((3, 70), (fifteen.Rank, fifteen.Will));
+            // By the points spent (nota 4, 0.14.19: a cell costs 1 to 3 by its ring), not the cells; Veterano with 30 (cuadro 222).
+            Assert.InRange(Bars.Spent(board), 30, 32);
+            var under = Enumerable.Range(0, board.Count).Last((n) => Bars.Spent(board.Take(n).ToList()) < 30);
+            var below = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(under).ToList());
+            Assert.Equal((2, 60), (below.Rank, below.Will));
+            var thirty = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(under + 1).ToList());
+            Assert.Equal((3, 70), (thirty.Rank, thirty.Will));
             Assert.Equal(3, Content.ApPerTurnOf(new Unit { Team = Teams.Xcom, Rank = 3 }));
         }
 
@@ -267,7 +267,9 @@ namespace Bastion.Engine.Tests
             var st = Bars.FighterStatsOf(Bars.NoSkills(), Bars.NoGrowth(), new[] { "steadyHand", "stamina", "vest", "implacable", "aimedShot", "bandolier", "bigKit", "restoration" });
             Assert.Equal(3, st.Mods.GunAim);
             Assert.Equal(6, st.MaxHp);
-            Assert.Equal(1, st.Armor);
+            // Duro de pelar: no armour from a cell since the 0.14.23, 10 % of Defensa.
+            Assert.Equal(0, st.Armor);
+            Assert.Equal(10, st.Mods.Dodge);
             Assert.Equal(new[] { PerkIds.Implacable, PerkIds.AimedShot, PerkIds.Restoration }, st.Perks);
             SameMap(new Dictionary<string, int> { [ChargeIds.Restoration] = 1 }, st.Charges);
             var carrying = Bars.FighterStatsOf(Bars.NoSkills(), Bars.NoGrowth(), new[] { "bandolier", "goodArm", "demolition" }, new[] { ItemIds.FragGrenade, ItemIds.FragGrenade });

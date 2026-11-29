@@ -162,13 +162,45 @@ namespace Bastion.UI.Combat
         /// P (G till cuadro 154): the tile under the pointer marked for both (playtest 18/10 #7), an enemy's in red; at most a few a second. From
         /// above (the map, M: Arturo, 02/11 A3), the ground's tile under the pointer, or `at`.
         /// </summary>
-        void Ping(Pos at = null)
+        void Ping(Pos at = null, Pos to = null)
         {
             var tile = at ?? (Overhead ? GroundUnderPointer() : hover);
             if (tile == null || Time.unscaledTime - lastPing < 0.4f) return;
             lastPing = Time.unscaledTime;
             var occupant = Grid.UnitAt(State, tile);
-            Send(new PingMessage { Tile = tile, Kind = occupant != null && occupant.Team == Teams.Alien && Visible(occupant) ? "enemy" : "point" });
+            if (to != null && to.X == tile.X && to.Y == tile.Y && to.Z == tile.Z) to = null;
+            Send(new PingMessage { Tile = tile, Kind = occupant != null && occupant.Team == Teams.Alien && Visible(occupant) ? "enemy" : "point", To = to });
+        }
+
+        /// <summary>
+        /// A mark begun and not let go yet (Arturo, 29/11: pressed and dragged, an arrow to where it is let go, to say a
+        /// direction): the tile it was pressed on. Let go on that same tile, the point alone.
+        /// </summary>
+        Pos markFrom;
+
+        void MarkBegin(Pos tile)
+        {
+            if (tile != null) markFrom = tile;
+        }
+
+        /// <summary>The mark being dragged: its arrow so far to `now` (this player's only), and once `up`, sent.</summary>
+        void MarkDrag(Pos now, bool up)
+        {
+            if (markFrom == null) return;
+            if (up)
+            {
+                Ping(markFrom, now);
+                MarkDrop();
+                return;
+            }
+            var colour = ColorUtility.TryParseHtmlString(PlayerColor(MySlot), out var c) ? (Color32)c : MoveOverlay.Hex(0xffffff);
+            AimMarks?.MarkDraft(Board.TileToWorld(Shown, markFrom, 0.08f * Board.Tile), Board.TileToWorld(Shown, now ?? markFrom, 0.08f * Board.Tile), colour);
+        }
+
+        void MarkDrop()
+        {
+            markFrom = null;
+            AimMarks?.MarkDraft(null, Vector3.zero, default);
         }
 
         /// <summary>The ground's tile under the pointer, from above (the map: the ground's storey, as a click there takes it).</summary>
@@ -183,17 +215,25 @@ namespace Bastion.UI.Combat
             if (Overhead) Ping(tile);
         }
 
+        /// <summary>A mark dragged from one tile to another, as Shift, the press on the first and letting go on the second (the labs: PackSteps «flecha=x/y>x/y»).</summary>
+        internal void MarkArrow(Pos from, Pos to) => Ping(from, to);
+
         /// <summary>A ping heard (one's own too, which the host sends back): its beam and rings, whose it is over it, and the partner's in the log.</summary>
-        public void OnPing(int slot, Pos tile, string kind)
+        public void OnPing(int slot, Pos tile, string kind, Pos to = null)
         {
             if (State == null) return;
+            // (The room only checks the storey of a mark's tiles: one off the map's plan is no arrow.)
+            if (to != null && (to.X < 0 || to.Y < 0 || to.X >= State.Width || to.Y >= State.Height)) to = null;
             var at = Board.TileToWorld(Shown, tile);
             var colour = PlayerColor(slot);
             var enemy = kind == "enemy";
-            AimMarks?.Ping(at, enemy ? MoveOverlay.Hex(0xff4a4a) : ColorUtility.TryParseHtmlString(colour, out var c) ? (Color32)c : MoveOverlay.Hex(0xffffff));
+            // Dragged (Arturo, 29/11): an arrow on the ground from the tile to where it was let go.
+            Vector3? end = to != null ? Board.TileToWorld(Shown, to, 0.08f * Board.Tile) : (Vector3?)null;
+            AimMarks?.Ping(at, enemy ? MoveOverlay.Hex(0xff4a4a) : ColorUtility.TryParseHtmlString(colour, out var c) ? (Color32)c : MoveOverlay.Hex(0xffffff), end);
             Sfx.Mark(at);
-            Hud?.Pin(Board.TileToWorld(Shown, tile, 2.9f * Board.Tile), PlayerName(slot), colour);
-            if (slot != MySlot) Hud?.Log($"{PlayerName(slot)} marca {(enemy ? "un enemigo" : "una posición")}", colour);
+            // The partner's, off this player's screen: a small arrow at the screen's edge towards it (UnitFlags.Plate).
+            Hud?.Pin(Board.TileToWorld(Shown, tile, 2.9f * Board.Tile), PlayerName(slot), colour, edge: slot != MySlot, foot: at);
+            if (slot != MySlot) Hud?.Log($"{PlayerName(slot)} marca {(enemy ? "un enemigo" : to != null ? "una dirección" : "una posición")}", colour);
         }
     }
 }

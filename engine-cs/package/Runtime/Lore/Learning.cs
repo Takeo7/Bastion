@@ -31,7 +31,11 @@ namespace Bastion.Engine
             [DeedIds.Dodge] = ("rozadura", "rozaduras", true),
         };
 
-        private static readonly string[] Numbers = { "", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez" };
+        /// <summary>
+        /// The words up to ten: a property, not a field, so that a static field of another part of Lore may call NumberWord
+        /// whatever order the parts are initialised in (29/11: Glossary's did, and Lore didn't start in Unity).
+        /// </summary>
+        private static string[] Numbers => new[] { "", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez" };
 
         /// <summary>`NUMBERS[n] ?? n`: the word up to ten, the figure after.</summary>
         private static string NumberWord(int n)
@@ -200,7 +204,8 @@ namespace Bastion.Engine
             ["lightningHands"] = "La pistola sale antes de que nadie se dé cuenta.",
             ["apRounds"] = "Todo chaleco tiene un hueco. Hay que saber dónde.",
             ["shredder"] = "Lo que no atraviesa, rompe.",
-            ["serenity"] = "Si da, da de verdad.",
+            // 0.14.23: «Sin rozaduras» is +10 of aim with the long weapon now (no grazes left), named «Contener el aliento».
+            ["serenity"] = "Suelta el aire despacio, y entonces aprieta.",
             ["coveringFire"] = "Mientras vigila, nadie toca a los suyos.",
             ["noEscape"] = "De cerca, ya no hay adónde huir.",
             ["steelNerves"] = "Ha oído gritar a un Chillón muchas veces.",
@@ -210,7 +215,7 @@ namespace Bastion.Engine
             ["hardHead"] = "Se ha llevado más golpes de los que cuenta.",
             ["sweep"] = "Un paso de más es un mordisco.",
             ["thrower"] = "Una piedra bien tirada llega a la otra acera.",
-            ["smokeEyes"] = "Sabe dónde estaban antes de que subiera el humo.",
+            ["smokeEyes"] = "Distingue siluetas donde los demás solo ven humo.",
             ["doubleCharge"] = "El doble de lo que hace falta, por si acaso.",
             ["crater"] = "Donde estalla, no queda nada en pie.",
             ["fog"] = "Para salir de un sitio sin que lo vean.",

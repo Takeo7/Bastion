@@ -411,3 +411,235 @@
 .upgrade__button:disabled .workshop__price--short .supplies-mark__value {
     color: #c8402e;
 }
+
+/* ================================================================ the base's one view (0.14.23, cuadro 224)
+   Under the stash, the chosen soldier's worn things (the six tiles) and, beside them, the pack. */
+.stash-carry {
+    flex-direction: row;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+}
+
+.kit-worn__kit {
+    margin-right: 18px;
+}
+
+.stash-carry .stash-label {
+    margin: 0 0 4px 0;
+}
+
+/* The characteristics: the ones in units as pieces. */
+.kit-stats {
+    margin-top: 8px;
+}
+
+.kstat-unit {
+    flex-direction: row;
+    align-items: center;
+    height: 19px;
+}
+
+.kstat-unit__name {
+    width: 78px;
+    font-size: 10.5px;
+    letter-spacing: 0.3px;
+    color: #9a9d98;
+}
+
+.kstat-unit__segs {
+    flex-grow: 1;
+    flex-direction: row;
+    height: 4px;
+}
+
+.kstat-unit__seg {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 4px;
+    margin-right: 3px;
+}
+
+.kstat-unit__value {
+    width: 22px;
+    font-size: 12px;
+    -unity-text-align: middle-right;
+}
+
+.kstat__plus,
+.kstat__noplus {
+    width: 18px;
+    height: 18px;
+    margin: 0 0 0 7px;
+    flex-shrink: 0;
+}
+
+.kstat__plus {
+    padding: 0;
+    font-size: 14px;
+    color: #11130f;
+    background-color: #8fd05a;
+    border-width: 1px;
+    border-color: #c5ef9c;
+    border-radius: 0;
+    -unity-text-align: middle-center;
+}
+
+.kstat__plus:hover {
+    background-color: #b4ea86;
+}
+
+.kstat-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin: 8px 0 4px 0;
+    padding-bottom: 3px;
+    border-bottom-width: 1px;
+    border-bottom-color: #4a4d4f;
+}
+
+.kstat-head__name {
+    font-size: 10.5px;
+    letter-spacing: 0.4px;
+    color: #9a9d98;
+}
+
+.kstat-head__points {
+    font-size: 13px;
+    color: #8fd05a;
+}
+
+/* The ones in a percent: the name and the figure («71 % de 85»), and under them the bar and «+». */
+.kstat {
+    margin-bottom: 2px;
+}
+
+.kstat__top {
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+.kstat__name {
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.kstat__extra {
+    margin-left: 6px;
+    font-size: 11px;
+    color: #8fd05a;
+}
+
+.kstat__value {
+    flex-direction: row;
+    align-items: flex-end;
+    margin-left: auto;
+}
+
+.kstat__figure {
+    font-size: 13px;
+}
+
+.kstat__of {
+    font-size: 11px;
+    color: #8d908b;
+}
+
+.kstat__low {
+    flex-direction: row;
+    align-items: center;
+    height: 18px;
+}
+
+.kstat__bar {
+    flex-grow: 1;
+    flex-direction: row;
+    height: 5px;
+    background-color: #3d4042;
+    overflow: hidden;
+}
+
+.kstat__fill {
+    height: 5px;
+    background-color: #ffffff;
+    flex-shrink: 0;
+}
+
+.kstat__fill--extra {
+    background-color: #8fd05a;
+}
+
+.kstat__next {
+    flex-direction: row;
+    height: 5px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.kstat__dot {
+    width: 2px;
+    height: 5px;
+    margin-right: 2px;
+    background-color: #8fd05a;
+    flex-shrink: 0;
+}
+
+/* On the map: the board's key and «Características», one under the other. */
+.skill-foot--two {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.skill-foot__row {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    margin-top: 6px;
+}
+
+/* (Seen in the base, 29/11.) Room for the board's key and its points on one line; the small words a little bigger. */
+.stash-right {
+    width: 330px;
+}
+
+.kstat-unit__name {
+    font-size: 11.5px;
+}
+
+.kstat__of {
+    font-size: 12px;
+}
+
+.kstat-head__name {
+    font-size: 11.5px;
+}
+
+/* (Seen on the map, 29/11: the board's points lay over its key.) One under the other, as the board's key and its points
+   were; «Características» with its points beside it. */
+.skill-foot--two {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.skill-foot__row {
+    width: auto;
+}
+
+.kit-board .skill-foot__row .skill-foot__points {
+    margin: 0 0 0 10px;
+    color: #8fd05a;
+}
+
+/* (Cuadro 224) In the base, the board's points on its key's line, at the right, as the characteristics' are. */
+.stash-right .kit-board {
+    flex-direction: row;
+    align-items: center;
+}
+
+.stash-right .kit-board .skill-foot__points {
+    margin: 0 0 0 auto;
+    color: #8fd05a;
+}

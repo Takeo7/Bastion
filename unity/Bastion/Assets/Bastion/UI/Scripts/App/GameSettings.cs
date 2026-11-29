@@ -678,7 +678,7 @@ namespace Bastion.UI.App
             {
                 Id = TintId,
                 Label = "Ropa con el color del jugador",
-                About = "Tiñe la ropa de los soldados con los colores de Personalizar y les pone el brazalete del color de su jugador.",
+                About = "Tiñe la ropa de cada soldado con el color de su jugador y le pone un brazalete de ese color.",
                 Choices = new System.Collections.Generic.List<string> { "No", "Sí" },
                 On = SquadTint ? 1 : 0,
                 Tail = true,

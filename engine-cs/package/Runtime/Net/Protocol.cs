@@ -196,6 +196,8 @@ namespace Bastion.Net
         public override string T => "ping";
         public Pos Tile { get; set; } = new Pos();
         public string Kind { get; set; } = "point"; // point | enemy
+        /// <summary>Dragged before letting go (Arturo, 29/11): an arrow from Tile to here, a direction; null, the point alone.</summary>
+        public Pos? To { get; set; }
     }
 
     /// <summary>A move planned without the command, shown to the partner; no tile withdraws it.</summary>
@@ -411,6 +413,7 @@ namespace Bastion.Net
         public int Slot { get; set; }
         public Pos Tile { get; set; } = new Pos();
         public string Kind { get; set; } = "point";
+        public Pos? To { get; set; }
     }
 
     public sealed class PartnerPlanMessage : ServerMessage

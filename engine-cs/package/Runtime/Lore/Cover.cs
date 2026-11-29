@@ -58,14 +58,40 @@ namespace Bastion.Engine
                 ? $"Te dan menos veces. −{n} a la puntería de quien te ataca."
                 : n < 0 ? $"Te dan más veces. +{-n} a la puntería de quien te ataca."
                 : "Sin esquiva propia: cuentan la cobertura y «Cubrirse».";
-            /// <summary>Dodge (the code's), shown as «Defensa» since 29/11: «Te duele menos. 20 % de recibir solo medio daño cuando te dan.»</summary>
+            /// <summary>
+            /// Dodge (the code's), shown as «Defensa» since 29/11; since the 0.14.23 (contract § 6) a percent off the damage of
+            /// each blow, no grazes: «Te duele menos. Cada golpe que te dan hace un 20 % menos de daño.»
+            /// </summary>
             public static string Dodge(int n) => n > 0
-                ? $"Te duele menos. {n} % de recibir solo medio daño cuando te dan."
-                : "Sin defensa: se gana con las barras de Forma física y en el tablero.";
+                ? $"Te duele menos. Cada golpe que te dan hace un {n} % menos de daño."
+                : "Sin defensa: se gana con los puntos de característica y en el tablero.";
             /// <summary>Armour in the same tone (cuadro 215): «Cada golpe te hace menos daño. −1 de daño a cada golpe que te llega.»</summary>
-            public static string Armor(int n) => n <= 0 ? "Sin blindaje." : $"Cada golpe te hace menos daño. −{n} de daño a cada golpe que te llega.";
-            /// <summary>The line under either: what they count against.</summary>
-            public const string Against = "Vale contra disparos, golpes y mordiscos. No contra explosiones, fuego ni caídas.";
+            public static string Armor(int n) => n <= 0 ? "Sin blindaje: lo dan los chalecos." : $"Cada golpe te hace menos daño. −{n} de daño a cada golpe que te llega.";
+            /// <summary>The line under either: what they count against (Rules.Damage's `guarded`: Defensa against blasts too).</summary>
+            public const string Against = "Valen contra disparos, golpes y mordiscos; la defensa, también contra explosiones. No contra el fuego ni las caídas.";
+        }
+
+        /// <summary>
+        /// 0.14.23 (nota 5 de Arturo, 29/11; cuadros 221, 222 and 224; Gameplay's CONTRATO-0.14.23.md): a run's soldier's
+        /// sheet, Characteristics.SheetOf's rows, a line each of what it does (their names are Characteristics.Defs'), by
+        /// StatIds and "ap" and "armor". Never the figure: the row has it.
+        /// </summary>
+        public static class StatText
+        {
+            public static readonly IReadOnlyDictionary<string, string> Help = new Dictionary<string, string>
+            {
+                [StatIds.Aim] = "Probabilidad de acertar un disparo, antes de restar la cobertura y la esquiva del blanco.",
+                [StatIds.Melee] = "Probabilidad de acertar un golpe cuerpo a cuerpo, antes de restar la esquiva del blanco.",
+                [StatIds.Crit] = "Probabilidad de que un ataque que acierta sea crítico: hace más daño.",
+                [StatIds.Evade] = "Te dan menos veces: resta su número a la puntería de quien te ataca.",
+                [StatIds.Guard] = $"Te duele menos: cada golpe que te dan hace ese % menos de daño, después del blindaje. También las explosiones; el fuego y las caídas, no. Como mucho, {Characteristics.GuardMax} %.",
+                [StatIds.Will] = "Protege del grito del Chillón: con más voluntad, es menos probable que te desoriente o te asuste.",
+                [StatIds.Luck] = "Cuando un registro encuentra algo, probabilidad de encontrar algo más.",
+                [StatIds.Hp] = "La salud más alta del soldado. Si llega a 0, cae.",
+                [StatIds.Move] = "Puntos de movimiento de cada turno: cada casilla cuesta uno. Moverse no gasta acciones.",
+                ["ap"] = $"Acciones de cada turno: {Content.ApPerTurn}, y {Content.ApPerTurn + 1} desde Veterano. No se suben con puntos.",
+                ["armor"] = "Resta su número al daño de cada golpe. Solo lo dan los chalecos: 1, y 2 el de placas.",
+            };
         }
     }
 }

@@ -524,7 +524,8 @@ namespace Bastion.Net
                 Persist();
             }
             idle[seat.Slot] = false;
-            CheckTurnClock();
+            // With two ways pending, the one who stays waits for the gone one's answer (Waited); and the turn's clock.
+            CheckWaits();
             After((seat.Away ? AwayGraceMs : ReconnectGraceMs) + 100, () => ResyncTurn());
         }
 
@@ -545,7 +546,7 @@ namespace Bastion.Net
                 case PresenceMessage m:
                     return (m.Unit == null || UnitId(m.Unit)) && (m.Tile == null || Spot(m.Tile));
                 case PingMessage m:
-                    return m.Tile != null && Spot(m.Tile) && (m.Kind == "point" || m.Kind == "enemy");
+                    return m.Tile != null && Spot(m.Tile) && (m.To == null || Spot(m.To)) && (m.Kind == "point" || m.Kind == "enemy");
                 case PlanMessage m:
                     return UnitId(m.Unit) && (m.Tile == null || Spot(m.Tile));
                 case ReportMessage m:
@@ -666,6 +667,9 @@ namespace Bastion.Net
                     return Has(Content.WorkshopWares, c.Ware);
                 case ScrapGearCommand c:
                     return Id(c.Gear);
+                // 0.14.23: a characteristic point (Characteristics.Raise), its soldier and one of the characteristics.
+                case SpendStatCommand c:
+                    return Id(c.Soldier) && StatIds.All.Contains(c.Stat);
                 default:
                     // levelUp, cancelMission, recruit, advance, launch, vote, withdraw; startRun, endRun, leaveStop: nothing
                     // past their types.
@@ -1032,7 +1036,7 @@ namespace Bastion.Net
                     break;
                 }
                 case PingMessage m:
-                    Broadcast(new PartnerPingMessage { Slot = seat.Slot, Tile = m.Tile, Kind = m.Kind });
+                    Broadcast(new PartnerPingMessage { Slot = seat.Slot, Tile = m.Tile, Kind = m.Kind, To = m.To });
                     break;
                 case SyncMessage _:
                     if (phase == RoomPhases.Mission && state != null) Send(seat.Socket!, new SnapshotMessage { State = state });
@@ -1333,7 +1337,7 @@ namespace Bastion.Net
         /// </summary>
         private void CheckWaits()
         {
-            var proposal = phase == RoomPhases.Base ? campaign?.Proposal : null;
+            var proposal = Waited();
             Watch(DeadlineKinds.Proposal, proposal != null ? Json.Write(proposal) : null);
             var on = phase == RoomPhases.Mission && state != null && state.Outcome == null;
             var call = on ? state!.EvacCall : null;
@@ -1461,10 +1465,24 @@ namespace Bastion.Net
             Broadcast(new DeadlineMessage { Kind = kind, Ms = ms });
         }
 
+        /// <summary>
+        /// The proposal on the base whose answer is waited for (and given, if it doesn't come): the one pending. With two ways
+        /// pending, one each (CampaignState.SecondProposal, 0.14.23), each player has answered the other's with their own, so
+        /// none while both are here; with one of them gone, that of whoever stays, which the gone one doesn't answer.
+        /// </summary>
+        private Proposal? Waited()
+        {
+            var c = phase == RoomPhases.Base ? campaign : null;
+            if (c?.Proposal == null || c.SecondProposal == null) return c?.Proposal;
+            var here = ConnectedSlots();
+            var staying = new[] { c.Proposal, c.SecondProposal }.Where((p) => here.Contains(p.By)).ToList();
+            return staying.Count == 1 ? staying[0] : null;
+        }
+
         /// <summary>Who is to answer a question of `kind`: the one who didn't ask.</summary>
         private int? Answerer(string kind)
         {
-            var by = kind == DeadlineKinds.Proposal ? campaign?.Proposal?.By : kind == DeadlineKinds.Evac ? state?.EvacCall?.By : state?.AbandonCall?.By;
+            var by = kind == DeadlineKinds.Proposal ? Waited()?.By : kind == DeadlineKinds.Evac ? state?.EvacCall?.By : state?.AbandonCall?.By;
             return by == null ? (int?)null : by == 0 ? 1 : 0;
         }
 
@@ -1488,10 +1506,12 @@ namespace Bastion.Net
             waits.Remove(kind);
             // Nobody here: it waits for whoever comes back (Join starts the clock again).
             if (kind == DeadlineKinds.Proposal && ConnectedSlots().Count == 0) return;
-            if (kind == DeadlineKinds.Proposal && campaign?.Proposal != null && campaignRules != null && phase == RoomPhases.Base)
+            var waited = kind == DeadlineKinds.Proposal ? Waited() : null;
+            if (waited != null && campaign != null && campaignRules != null)
             {
-                var partner = campaign.Proposal.By == 0 ? 1 : 0;
-                var text = campaign.Proposal.Text;
+                // The partner's yes (with two ways pending, the gone one's to the way of whoever stays: Runs.Vote).
+                var partner = waited.By == 0 ? 1 : 0;
+                var text = waited.Text;
                 // Who is really here: a mission chosen this way fills La Lata as without the partner, not with their soldiers.
                 var result = campaignRules.ExecuteCampaignCommand(campaign, new VoteCommand { Accept = true }, partner, ConnectedSlots(), rng);
                 say($"[room] Propuesta sin respuesta: sigue adelante{(result.Ok ? "" : $" ({result.Error})")}.");
@@ -1537,7 +1557,7 @@ namespace Bastion.Net
             var id = Field(cmd, "soldier");
             var s = id != null ? campaign?.Soldiers.Find((x) => x.Id == id) : null;
             if (s == null) return id != null ? $" · {id} no está en la campaña" : "";
-            return $" · {s.Name} ({s.Id}), de {s.Owner + 1}, {(s.Alive ? "vivo" : "caído")}, {Bars.PointsLeft(s.Skills, s.Board)} puntos, tablero [{string.Join(" ", s.Board)}] · conectados {string.Join(",", ConnectedSlots().Select((x) => x + 1))}";
+            return $" · {s.Name} ({s.Id}), de {s.Owner + 1}, {(s.Alive ? "vivo" : "caído")}, {Characteristics.SkillPointsLeft(s)} puntos, tablero [{string.Join(" ", s.Board)}] · conectados {string.Join(",", ConnectedSlots().Select((x) => x + 1))}";
         }
 
         /// <summary>A field of an order, by its name in the JSON (room.ts reads `'soldier' in cmd`), or null.</summary>

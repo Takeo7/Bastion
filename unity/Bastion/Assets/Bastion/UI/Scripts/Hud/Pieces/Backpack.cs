@@ -229,6 +229,8 @@ namespace Bastion.UI.Hud
                     name.pickingMode = PickingMode.Ignore;
                     var place = Ui.El("runpack-tile__place runpack-place--" + s.Slot, tile);
                     Gear.SetSlot(place, s);
+                    // (The name over its tile, with no room of its own: seen only under the pointer. Cuadro 224.)
+                    name.BringToFront();
                     // The rounds left, in the gun's own tile: a bullet and the number, red at none. The gun in hand is the
                     // main one, or the pistol with no main gun; the pistol beside a main gun has its own.
                     if (s.Gear != null && (slot == "primary" || slot == "pistol"))

@@ -37,6 +37,12 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 94633077cb697e2459685cb4deb95d79, type: 3}
   - Id: stat:arrows
     Sprite: {fileID: 21300000, guid: f53945c6ef044c0696f15d6c41b7c96c, type: 3}
+  - Id: weapon:knife
+    Sprite: {fileID: 21300000, guid: 47df44e4508aae6428f81cde563a519f, type: 3}
+  - Id: weapon:machete
+    Sprite: {fileID: 21300000, guid: 9e7797004b07f374ebcb87273dc651ee, type: 3}
+  - Id: weapon:katana
+    Sprite: {fileID: 21300000, guid: 9e7797004b07f374ebcb87273dc651ee, type: 3}
   - Id: weapon:pan
     Sprite: {fileID: 21300000, guid: 6dfd9f944c148704ea74e7cb66c48e07, type: 3}
   - Id: weapon:bat

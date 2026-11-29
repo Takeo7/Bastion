@@ -769,3 +769,19 @@
     white-space: normal;
     -unity-text-align: middle-center;
 }
+
+/* The haul's things, under its supplies and rounds (Arturo, 29/11): a thin rule between the two. */
+.debrief-haul--under {
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.14);
+    padding-top: 8px;
+}
+
+/* (Two sections: a row of each and the rule between them, without scrolling. 74 + 8 or 96 + 8, the rule's 9, 74 + 8.) */
+.debrief-haul-list {
+    max-height: 176px;
+}
+
+.debrief-haul-list--big {
+    max-height: 200px;
+}

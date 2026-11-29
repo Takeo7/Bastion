@@ -179,8 +179,9 @@ namespace Bastion.Engine.Tests
             Assert.True(u.Arms.Pistol);
             Assert.Equal(Runs.MaxHp(soldier), u.MaxHp);
             Assert.Equal(u.MaxHp, u.Hp);
-            Assert.Equal(Bars.FighterStatsOf(soldier.Skills, soldier.Growth, soldier.Board).MaxHp + 4, u.MaxHp);
-            Assert.True(u.Armor >= 1);
+            // The heavy vest, armour and no health since the 0.14.23.
+            Assert.Equal(Characteristics.FighterOf(soldier.Stats, soldier.Board).MaxHp, u.MaxHp);
+            Assert.True(u.Armor >= 2);
             Assert.Equal(4, u.Charges[ChargeIds.Grenade]);
             Assert.Equal(2, u.Charges[ChargeIds.Molotov]);
             Assert.Contains(ItemIds.Molotov, u.Gear);
@@ -415,12 +416,13 @@ namespace Bastion.Engine.Tests
             u.Kit.Primary = mg;
             var low = InPack(s, u, GearKinds.Weapon, FoundWeaponIds.AssaultRifle, 0, 2);
             Refused("La ametralladora no cabe donde estaba el fusil de asalto.", s, Item(u, ItemActions.Equip, low.Id));
-            // A vest: its health, keeping the damage.
+            // A vest: its armour, the damage as it was (no health since the 0.14.23).
             var vest = InPack(s, u, GearKinds.Vest, VestIds.Vest, 0, 0);
             var max = u.MaxHp;
+            var armor = u.Armor;
             u.Hp = max - 2;
             Assert.True(Exec(s, Item(u, ItemActions.Equip, vest.Id)).Ok);
-            Assert.Equal((max + 2, max), (u.MaxHp, u.Hp));
+            Assert.Equal((max, max - 2, armor + 1), (u.MaxHp, u.Hp, u.Armor));
             // The belt: an empty place, then its own pile.
             u.Ap = 2;
             var grenades = InPack(s, u, GearKinds.Item, ItemIds.FragGrenade, 3, 0, 2);

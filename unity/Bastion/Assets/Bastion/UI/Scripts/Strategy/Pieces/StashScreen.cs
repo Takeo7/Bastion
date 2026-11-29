@@ -41,8 +41,10 @@ namespace Bastion.UI.Strategy
             stash = Ui.El("stash-grid", left);
             hint = Ui.Text("", "stash-hint muted", left);
             bin = Ui.El("stash-bin", left);
+            // The chosen soldier's worn things and pack, under the stash (the base's one view: Arturo, 29/11, cuadro 224).
+            var carry = Ui.El("stash-carry", left);
             // (gear-anchor: a kit place's list opens to its left, over the scene; U4, cuadro 163.)
-            right = new KitPanel(view, "strat-side strat-side--right panel stash-right gear-anchor", tips, handlers, board) { Icon = icon };
+            right = new KitPanel(view, "strat-side strat-side--right panel stash-right gear-anchor", tips, handlers, board, true, carry) { Icon = icon };
             Show(false);
         }
 

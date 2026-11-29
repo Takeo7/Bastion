@@ -11,6 +11,9 @@ namespace Bastion.UI.Strategy
     /// </summary>
     public sealed partial class StrategyPresenter
     {
+        /// <summary>What a run's haul counts over its things (cuadro 223): the supplies, the magazines and the arrows.</summary>
+        static readonly string[] StockKinds = { GearKinds.Supplies, GearKinds.Mags, GearKinds.Arrows };
+
         DebriefView RunDebrief(CampaignState c, MissionReport report)
         {
             var run = report.Run;
@@ -27,15 +30,23 @@ namespace Bastion.UI.Strategy
                 // What of it came into the packs (Pruebas, 0.14.4: «+45» with none of it in, red.log «§ netos 0»); none, no
                 // crate, only the line of what stayed there.
                 var kept = reward - (run.RewardLost ?? 0);
-                if (kept > 0) v.Haul.Add(new HaulView { Kind = GearKinds.Supplies, Icon = "store:parts", Figure = $"+{kept}", Big = true, Tip = StrategyText.Runs.RewardTip(kept) });
+                if (kept > 0) v.Haul.Add(new HaulView { Kind = GearKinds.Supplies, Icon = "store:parts", Figure = $"+{kept}", Big = true, Stock = true, Tip = StrategyText.Runs.RewardTip(kept) });
                 if ((run.RewardLost ?? 0) > 0) v.Lines.Add(new DebriefLineView { Text = StrategyText.Runs.RewardLost(run.RewardLost.Value) });
             }
             // The supplies found in one tile, however many piles they came in (the pass of 16/11: «9» and «10» side by side).
             var supplies = run.Found.Where(g => g.Kind == GearKinds.Supplies).Sum(g => g.Count);
-            if (supplies > 0) v.Haul.Add(new HaulView { Kind = GearKinds.Supplies, Icon = GearIconOf(run.Found.First(g => g.Kind == GearKinds.Supplies)), Figure = supplies.ToString(), Tip = Lore.GearName(GearKinds.Supplies, null, supplies) });
+            if (supplies > 0) v.Haul.Add(new HaulView { Kind = GearKinds.Supplies, Icon = GearIconOf(run.Found.First(g => g.Kind == GearKinds.Supplies)), Figure = supplies.ToString(), Stock = true, Tip = Lore.GearName(GearKinds.Supplies, null, supplies) });
             foreach (var g in run.Found.Where(g => g.Kind != GearKinds.Supplies))
-                v.Haul.Add(new HaulView { Kind = g.Kind, Type = g.Type, Icon = GearIconOf(g), Figure = g.Count > 1 ? g.Count.ToString() : "", Better = g.Kind == GearKinds.Weapon, Tip = Lore.GearName(g.Kind, g.Type, g.Count) });
+                v.Haul.Add(new HaulView { Kind = g.Kind, Type = g.Type, Icon = GearIconOf(g), Figure = g.Count.ToString(), Stock = StockKinds.Contains(g.Kind), Better = g.Kind == GearKinds.Weapon, Tip = Lore.GearName(g.Kind, g.Type, g.Count) });
             if (v.Haul.Count == 0 && run.Ended != RunEnds.Wiped) v.Lines.Add(new DebriefLineView { Text = StrategyText.Runs.NothingFound });
+            // What the stop gave each one for its objective, and its bonuses (0.14.23, cuadro 222; the engine's words).
+            if (report.Squad.Any(e => (e.SkillPoints ?? 0) > 0 || (e.StatPoints ?? 0) > 0))
+                v.Lines.Add(new DebriefLineView { Text = Characteristics.Texts.Earned(Characteristics.StopSkillPoints, Characteristics.StopStatPoints) });
+            foreach (var bonus in run.Bonuses ?? new List<string>())
+            {
+                var line = bonus == StopBonuses.Kills ? Characteristics.Texts.Kills(run.Kills ?? Characteristics.KillsForBonus) : bonus == StopBonuses.Unseen ? Characteristics.Texts.Unseen : bonus == StopBonuses.NoneFell ? Characteristics.Texts.NoneFell : null;
+                if (line != null) v.Lines.Add(new DebriefLineView { Text = line });
+            }
             foreach (var f in run.Fallen)
             {
                 var lost = f.Lost.Select(g => Lore.GearThe(g.Kind, g.Type, g.Count)).ToList();

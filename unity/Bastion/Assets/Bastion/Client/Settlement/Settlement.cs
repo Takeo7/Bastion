@@ -108,6 +108,8 @@ namespace Bastion.Client
                 // La Lata is the settlement's own here (Park), not the evacuation's.
                 Map.WithLata = false;
                 Map.FitShadows = false;
+                // The tiles' grid is the battle's alone (Arturo, 29/11: not at the base, nor on the halt's road).
+                Map.WithGrid = false;
                 Map.transform.SetParent(transform, false);
             }
             built = Map.Build(state, this.prefabOf, this.materialOf);

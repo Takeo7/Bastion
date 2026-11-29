@@ -71,6 +71,8 @@ namespace Bastion.UI.Combat
             public float Life;
             public float Grow;
             public float Peak;
+            /// <summary>A mesh made for this one alone (a mark's arrow): gone with it.</summary>
+            public Mesh Own;
         }
 
         readonly List<Pulse> pulses = new List<Pulse>();
@@ -191,7 +193,7 @@ namespace Bastion.UI.Combat
         /// A ping (fx.ts ping; playtest 18/10 #7): a beam of light going up past the top of the screen, seen through
         /// whatever stands in front, and three rings spreading one after another at its foot; red on an enemy.
         /// </summary>
-        public void Ping(Vector3 at, Color32 colour)
+        public void Ping(Vector3 at, Color32 colour, Vector3? to = null)
         {
             if (beam == null)
             {
@@ -225,6 +227,52 @@ namespace Bastion.UI.Combat
             }
             Make(beam, at, 0, 3.5f, 0, 0.5f, true);
             for (var i = 0; i < 3; i++) Make(pingRing, at + Vector3.up * (0.06f * T), i * 0.45f, 1.1f, 1.6f, 0.9f, false);
+            // Dragged (Arturo, 29/11): an arrow on the ground to where it was let go, as long as the beam, seen through walls.
+            if (to != null)
+            {
+                build.Clear();
+                Arrow(build, at + Vector3.up * (0.08f * T), to.Value, MoveOverlay.Hex(0xffffff));
+                var mesh = build.Build(null);
+                Make(mesh, Vector3.zero, 0, 3.5f, 0, 0.95f, true).Own = mesh;
+            }
+        }
+
+        /// <summary>A flat arrow on the ground from `a` to `b`: a shaft from the edge of a's ring and a head whose tip is b.</summary>
+        static void Arrow(MeshBuilder build, Vector3 a, Vector3 b, Color32 colour)
+        {
+            var d = b - a;
+            var flat = new Vector3(d.x, 0, d.z);
+            if (flat.sqrMagnitude < 1e-6f) return;
+            var side = new Vector3(-flat.z, 0, flat.x).normalized;
+            var length = d.magnitude;
+            d /= length;
+            var head = Mathf.Min(0.62f * T, length * 0.5f);
+            var from = a + d * Mathf.Min(0.5f * T, length * 0.25f);
+            var neck = b - d * head;
+            build.Quad(from - side * (0.1f * T), neck - side * (0.1f * T), neck + side * (0.1f * T), from + side * (0.1f * T), colour);
+            build.Quad(neck - side * (0.36f * T), b, b, neck + side * (0.36f * T), colour);
+        }
+
+        MeshFilter draft;
+
+        /// <summary>
+        /// A mark being dragged, this player's alone until it is let go: a ring on the tile it was pressed on and the arrow
+        /// so far to `to`, in their colour. `from` null: gone.
+        /// </summary>
+        public void MarkDraft(Vector3? from, Vector3 to, Color32 colour)
+        {
+            if (from == null)
+            {
+                if (draft != null) draft.gameObject.SetActive(false);
+                return;
+            }
+            if (draft == null) draft = Layer("Señal (arrastrando)", 3111, true);
+            draft.gameObject.SetActive(true);
+            var c = new Color32(colour.r, colour.g, colour.b, 0xe0);
+            build.Clear();
+            build.Arc(from.Value, 0.42f * T, 0.55f * T, 0, Mathf.PI * 2, 32, c);
+            Arrow(build, from.Value, to, c);
+            draft.sharedMesh = build.Build(draft.sharedMesh);
         }
 
         /// <summary>
@@ -310,6 +358,7 @@ namespace Bastion.UI.Combat
                 {
                     Destroy(p.Shape.gameObject);
                     Destroy(p.Material);
+                    if (p.Own != null) Destroy(p.Own);
                     pulses.RemoveAt(i);
                     continue;
                 }

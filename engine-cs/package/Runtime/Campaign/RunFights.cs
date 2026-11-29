@@ -111,7 +111,7 @@ namespace Bastion.Engine
             var kit = s.Kit ?? new Kit();
             var arms = ArmsOf(kit);
             var belt = BeltOf(kit);
-            var stats = Bars.FighterStatsOf(s.Skills, s.Growth, s.Board, belt, arms);
+            var stats = Characteristics.FighterOf(s.Stats, s.Board, belt, arms);
             var traits = s.Traits.Select((t) => Quests.Traits[t]).ToList();
             var vest = kit.Vest?.Type != null && Content.Vests.TryGetValue(kit.Vest.Type, out var def) ? def : null;
             var max = stats.MaxHp + (vest?.Hp ?? 0);
@@ -139,7 +139,8 @@ namespace Bastion.Engine
                 Gear = belt.Distinct().ToList(),
                 Arms = arms,
                 Mags = kit.Pack.Items.Where((p) => p.Gear.Kind == GearKinds.Mags).Sum((p) => p.Gear.Count),
-                Lines = Bars.MissionLinesOf(s.Skills, s.Growth),
+                // No bars filling out there since the 0.14.23: the points come at the stop's end (ApplyFight).
+                Lines = null,
                 Pack = kit.Pack,
                 Kit = Gears.ClonePlaces(kit),
             };
@@ -176,7 +177,7 @@ namespace Bastion.Engine
         public static List<ModSource> SourcesOf(CampaignSoldier s, IKitPlaces? kit = null)
         {
             kit ??= s.Kit ?? new Kit();
-            var all = Bars.ModSourcesOf(s.Growth, s.Board, BeltOf(kit), ArmsOf(kit));
+            var all = Characteristics.SourcesOf(s.Stats, s.Board, BeltOf(kit), ArmsOf(kit));
             foreach (var trait in s.Traits.Select((id) => Quests.Traits[id])) if (trait.Aim != 0) all.Add(new ModSource { Label = trait.Name, Mods = new UnitMods { Aim = trait.Aim } });
             return all;
         }
@@ -584,9 +585,11 @@ namespace Bastion.Engine
             }
             var s = NewSoldier(c, owner.Value, rng);
             s.Name = vip.Name;
-            var lines = SurvivorLines(node);
-            s.Skills = lines.Skills;
-            s.Growth = lines.Growth;
+            // Their own bars (SurvivorLines), as points (0.14.23): a skill point and a characteristic point each, and Entrenamiento's.
+            var bars = Bars.TotalBars(SurvivorLines(node).Skills);
+            s.SkillPoints = bars;
+            s.StatPoints = bars;
+            s.Stats = new Dictionary<string, int>();
             Trained(c, s, rng);
             // As they looked on the map, in their player's colours.
             s.Appearance = Appearances.DefaultAppearance(owner.Value, null, vip.Appearance?.Sex ?? Campaign.SexOfPerson(vip.Name) ?? s.Appearance.Sex, Campaign.RunsSurvivorLook(vip.Name), s.Appearance.Wardrobe);
@@ -771,15 +774,10 @@ namespace Bastion.Engine
             s.Missions++;
             s.Kills += vip.Kills;
             var entry = new ReportSoldier { Id = s.Id, Name = s.Name, Owner = s.Owner, Status = vip.Hp < MaxHp(s) ? ReportStatuses.Wounded : ReportStatuses.Ok, WoundedDays = 0, Kills = vip.Kills };
-            var taught = Bars.Learn(s.Skills, s.Growth, vip.Deeds, rng, 0, vip.Lines);
-            foreach (var bar in taught.Bars) Campaign.RunsLog(c, Lore.BarLine(s.Name, bar.Skill, bar.Growth, bar.From ?? 0), LogTones.Good);
-            entry.Learned = taught.Gained;
+            // No points for the stop (0.14.23): they come with their own (Rescued).
             var deeds = new Deeds();
             foreach (var d in vip.Deeds ?? new Deeds()) deeds[d.Key] = d.Value;
             entry.Deeds = deeds;
-            entry.Bars = taught.Bars;
-            s.Skills = taught.Skills;
-            s.Growth = taught.Growth;
             report.Squad.Add(entry);
         }
 
@@ -856,6 +854,51 @@ namespace Bastion.Engine
         }
 
         /// <summary>
+        /// 0.14.23 (cuadros 221 and 222): a stop whose objective was met gives every soldier who fought it and lives (`standers`,
+        /// La Camilla's downed too) 2 skill points and 5 characteristic points; a skill point more if the squad killed 8 or more
+        /// (the alarms apart), another if it left unseen, and 2 characteristic points more if none of it fell. Into the debrief
+        /// and the log.
+        /// </summary>
+        private static void Earn(CampaignState c, GameState mission, List<(CampaignSoldier S, ReportSoldier Entry)> standers, RunReport report)
+        {
+            if (standers.Count == 0) return;
+            var squad = mission.Units.Where((u) => u.Team == Teams.Xcom && !string.IsNullOrEmpty(u.CampaignId)).ToList();
+            var kills = Math.Max(0, squad.Sum((u) => u.Kills) - mission.Units.Count((u) => u.Objective && !u.Alive));
+            var skill = Characteristics.StopSkillPoints;
+            var stat = Characteristics.StopStatPoints;
+            var bonuses = new List<string>();
+            if (kills >= Characteristics.KillsForBonus)
+            {
+                skill += Characteristics.KillsBonus;
+                bonuses.Add(StopBonuses.Kills);
+            }
+            if (mission.Concealed)
+            {
+                skill += Characteristics.UnseenBonus;
+                bonuses.Add(StopBonuses.Unseen);
+            }
+            if (!squad.Any(FellInFight))
+            {
+                stat += Characteristics.NoneFellBonus;
+                bonuses.Add(StopBonuses.NoneFell);
+            }
+            foreach (var (s, entry) in standers)
+            {
+                Characteristics.FromBars(s);
+                s.SkillPoints += skill;
+                s.StatPoints = (s.StatPoints ?? 0) + stat;
+                entry.SkillPoints = skill;
+                entry.StatPoints = stat;
+            }
+            report.Kills = kills;
+            report.Bonuses = bonuses.Count > 0 ? bonuses : null;
+            Campaign.RunsLog(c, Characteristics.Texts.Earned(Characteristics.StopSkillPoints, Characteristics.StopStatPoints), LogTones.Good);
+            if (bonuses.Contains(StopBonuses.Kills)) Campaign.RunsLog(c, Characteristics.Texts.Kills(kills), LogTones.Good);
+            if (bonuses.Contains(StopBonuses.Unseen)) Campaign.RunsLog(c, Characteristics.Texts.Unseen, LogTones.Good);
+            if (bonuses.Contains(StopBonuses.NoneFell)) Campaign.RunsLog(c, Characteristics.Texts.NoneFell, LogTones.Good);
+        }
+
+        /// <summary>
         /// A run's fight folded back into the run (the room's ApplyMissionResult for a run campaign), once: what each
         /// soldier comes back with and its health; the fallen dead for good, their gear lost unless another took it up; the
         /// bars, as missions of before taught them; a special won, its reward into the packs; and then the run: back to the
@@ -889,6 +932,7 @@ namespace Bastion.Engine
             }
             var fought = 0;
             var standing = 0;
+            var standers = new List<(CampaignSoldier S, ReportSoldier Entry)>();
             foreach (var u in mission.Units)
             {
                 var s = !string.IsNullOrEmpty(u.CampaignId) ? c.Soldiers.FirstOrDefault((x) => x.Id == u.CampaignId) : null;
@@ -919,17 +963,13 @@ namespace Bastion.Engine
                 var hp = Math.Max(1, Math.Min(MaxHp(s), u.Hp));
                 run.Hp[s.Id] = hp;
                 if (hp < MaxHp(s)) entry.Status = ReportStatuses.Wounded;
-                // What it did teaches it (docs/FASE10.md §3), as on the missions of before.
-                var taught = Bars.Learn(s.Skills, s.Growth, u.Deeds, rng, 0, u.Lines);
-                foreach (var bar in taught.Bars) Campaign.RunsLog(c, Lore.BarLine(s.Name, bar.Skill, bar.Growth, bar.From ?? 0), LogTones.Good);
-                entry.Learned = taught.Gained;
+                // What it did, for the debrief; it no longer fills bars (0.14.23): the points come below, with the objective met.
                 var deeds = new Deeds();
                 foreach (var d in u.Deeds ?? new Deeds()) deeds[d.Key] = d.Value;
                 entry.Deeds = deeds;
-                entry.Bars = taught.Bars;
-                s.Skills = taught.Skills;
-                s.Growth = taught.Growth;
+                standers.Add((s, entry));
             }
+            if (victory) Earn(c, mission, standers, report.Run!);
             run.Squad = run.Squad.Where((id) => c.Soldiers.Any((s) => s.Id == id && s.Alive)).ToList();
             c.Squad = c.Squad.Where((id) => c.Soldiers.Any((s) => s.Id == id && s.Alive)).ToList();
             var home = run.Squad.Select((id) => c.Soldiers.First((s) => s.Id == id)).Where((s) => s.Kit != null).ToList();

@@ -548,10 +548,10 @@ namespace Bastion.Engine
                 // The base's ten more (cuadros 164 and 165; Lore, 25/11, TEXTOS.md).
                 case UpgradeIds.Training:
                 {
-                    // Runs.Trained: a point a level, to a survivor who joins and to a recruit (Runs.NewSoldier). Never «barra»
-                    // here (Arturo, cuadro 166): the player sees «puntos por gastar».
+                    // Runs.Trained: a skill point and a characteristic point a level (0.14.23, contract § 8), to whoever joins
+                    // (Runs.NewSoldier). Never «barra» here (Arturo, cuadro 166): the player sees «puntos por gastar».
                     var points = Math.Max(1, level);
-                    return $"Quien se une al Bastion, un superviviente o un recluta, llega con {points} {(points == 1 ? "punto" : "puntos")} de habilidad por gastar.";
+                    return $"Quien se une al Bastion llega con {points} {(points == 1 ? "punto" : "puntos")} de habilidad y {points} de característica por gastar.";
                 }
                 case UpgradeIds.Route:
                     return "Desde un Trueque también se puede volver a la base, no solo desde un Refugio.";
