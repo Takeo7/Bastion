@@ -61,6 +61,7 @@ namespace Bastion.Engine.Tests
         {
             var c = Campaign.CreateRunsCampaign(Zero, new Rng(2));
             Assert.True(Runs.Begin(c, Zero, new Rng(3)));
+            Assert.True(Ok(c, new ChooseNodeCommand { Node = RunMap.Choices(c.Run!)[0].Id }).Launch);
             var s = new Bastion.Net.EngineCampaignRules().LaunchMission(c, new Rng(4))!.Value.state;
             Assert.Equal(Runs.Moto, s.Vehicle);
             var bike = s.Mission.EvacBus!.Tiles.Select((t) => Grid.KindAt(s, new Pos { X = t.X, Y = t.Y })).Where((k) => k != TileKinds.Floor).ToList();

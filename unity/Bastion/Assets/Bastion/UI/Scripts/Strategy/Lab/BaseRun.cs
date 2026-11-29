@@ -66,7 +66,9 @@ namespace Bastion.UI.Strategy
                     return;
                 }
                 Debug.Log("[base-run] nueva campaña");
-                net.Send(new NewCampaignMessage());
+                // (BASTION_DIRECTA=1: as the start screen's «Nueva partida», the expedition already out and La Lata at the map's
+                // foot: Straight, Runs.Begin.)
+                net.Send(new NewCampaignMessage { Straight = System.Environment.GetEnvironmentVariable("BASTION_DIRECTA") == "1" ? true : (bool?)null });
                 return;
             }
             if (phase == RoomPhases.Mission)

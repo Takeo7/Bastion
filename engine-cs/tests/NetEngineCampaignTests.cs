@@ -1349,8 +1349,10 @@ namespace Bastion.Engine.Tests
         /// and another begins from the lost one's base, at the level asked for, the lost one kept next to the save.
         /// </summary>
         /// <summary>
-        /// 0.14.20 (Pruebas, 29/11): «Nueva partida» from the base of a game lost goes straight into its first fight, as from
-        /// the menu (note 14: UI's BaseController sends Straight, the room takes it from there as from the lobby).
+        /// 0.14.20 (Pruebas, 29/11): «Nueva partida» from the base of a game lost goes out at once, as from the menu (note 14:
+        /// UI's BaseController sends Straight, the room takes it from there as from the lobby). Since the 0.14.21 (Arturo,
+        /// 29/11: «al primer nodo que es la lata abajo») that is the run's map, La Lata at its foot and the first stop to
+        /// choose (Runs.Begin), not a fight.
         /// </summary>
         [Fact]
         public void AnotherGameFromALostOnesBaseGoesStraightIn()
@@ -1371,10 +1373,12 @@ namespace Bastion.Engine.Tests
             Assert.Equal("base", host.Room.Summary().phase);
             Assert.Equal(Outcomes.Defeat, CampaignOf(ana).Outcome);
             host.Say(ana, new { t = "newCampaign", straight = true });
-            Assert.Equal("mission", host.Room.Summary().phase);
+            Assert.Equal("base", host.Room.Summary().phase);
             var c2 = CampaignOf(ana);
             Assert.Null(c2.Outcome);
             Assert.NotNull(c2.Run);
+            Assert.Equal(("choose", (string?)null), (c2.Run!.Phase, c2.Run.At));
+            Assert.Single(c2.Run.Squad);
             Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo") || l.StartsWith("[sala]"));
         }
 

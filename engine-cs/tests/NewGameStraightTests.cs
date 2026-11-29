@@ -10,17 +10,16 @@ using static Bastion.Engine.Tests.RunsHelpers;
 namespace Bastion.Engine.Tests
 {
     /// <summary>
-    /// 0.14.18 (nota 14 del 28/11, cuadro 202): «Nueva partida» goes straight into the first node, without «Elegir soldados»
-    /// nor «Partir» (Runs.Begin, NewCampaignMessage.Straight); alone, always one soldier (two before); of two, one each, as
-    /// before. A partner who comes once it is under way, with no half of a squad of one to be handed, has one of theirs in it.
+    /// Nota 14 del 28/11 (cuadro 202; Arturo, 29/11: «al primer nodo que es la lata abajo», 0.14.21): «Nueva partida» goes out
+    /// on its run at once, La Lata at the map's foot to choose the first stop, without «Elegir soldados» nor «Partir»
+    /// (Runs.Begin, NewCampaignMessage.Straight); one soldier a player. A partner who comes once it is under way, with no half
+    /// of a squad of one to be handed, has one of theirs in it.
     /// </summary>
     public class NewGameStraightTests
     {
-        private static RunNode At(CampaignState c) => RunMap.Node(c.Run!, c.Run!.At!)!;
-
         private static List<Unit> Out(GameState s) => s.Units.Where((u) => u.Team == Teams.Xcom && u.CampaignId != null).ToList();
 
-        [Fact(DisplayName = "nota 14: alone, out at once with one soldier, at the row-1 node with the most ways on, a fight")]
+        [Fact(DisplayName = "nota 14: alone, out at once with one soldier, La Lata at the map's foot; the first stop chosen there")]
         public void AloneOneSoldierStraightIn()
         {
             foreach (var seed in Enumerable.Range(1, 12))
@@ -28,12 +27,13 @@ namespace Bastion.Engine.Tests
                 var c = Campaign.CreateRunsCampaign(Zero, new Rng(seed));
                 Assert.True(Runs.Begin(c, Zero, new Rng(seed + 50)));
                 Assert.Single(c.Run!.Squad);
-                Assert.Equal((RunPhases.Fight, 1), (c.Run.Phase, At(c).Row));
-                var row1 = c.Run.Nodes.Where((n) => n.Row == 1).ToList();
-                Assert.Equal(row1.Max((n) => n.Next.Count), At(c).Next.Count);
-                Assert.Equal(row1.Where((n) => n.Next.Count == At(c).Next.Count).Min((n) => n.Col), At(c).Col);
+                // On the map, at its foot: nothing played, row 1 to choose from.
+                Assert.Equal((RunPhases.Choose, (string?)null, 0), (c.Run.Phase, c.Run.At, c.NodesPlayed ?? 0));
+                Assert.All(RunMap.Choices(c.Run), (n) => Assert.Equal(1, n.Row));
                 // None more at home (nota 10, 0.14.19).
                 Assert.Single(c.Soldiers, (s) => s.Alive);
+                var n1 = RunMap.Choices(c.Run)[0];
+                Assert.True(Ok(c, new ChooseNodeCommand { Node = n1.Id }).Launch);
                 var s0 = new EngineCampaignRules().LaunchMission(c, new Rng(seed))!.Value.state;
                 Assert.Single(Out(s0));
                 // Begun already: nothing more.
@@ -47,6 +47,9 @@ namespace Bastion.Engine.Tests
             var c = Campaign.CreateRunsCampaign(Both, new Rng(3));
             Assert.True(Runs.Begin(c, Both, new Rng(4)));
             Assert.Equal(new[] { 0, 1 }, c.Run!.Squad.Select((id) => c.Soldiers.Single((s) => s.Id == id).Owner).OrderBy((o) => o));
+            // The first stop by a vote, as any other.
+            Assert.Equal(RunPhases.Choose, c.Run.Phase);
+            Assert.True(Agree(c, new ChooseNodeCommand { Node = RunMap.Choices(c.Run)[0].Id }).Launch);
             var s = new EngineCampaignRules().LaunchMission(c, new Rng(5))!.Value.state;
             Assert.Equal(new int?[] { 0, 1 }, Out(s).Select((u) => u.Owner).OrderBy((o) => o));
         }
@@ -110,25 +113,25 @@ namespace Bastion.Engine.Tests
             }
         }
 
-        [Fact(DisplayName = "nota 14: the room's new game, straight, is in the first node's fight; without it, in the base as before")]
+        [Fact(DisplayName = "nota 14: the room's new game, straight, is on the map with its run under way; without it, in the base as before")]
         public void TheRoomGoesStraightIn()
         {
             using (var host = new Host())
             {
                 var ana = host.Join("Ana");
                 host.Say(ana, new { t = "newCampaign", straight = true });
-                Assert.Equal("mission", host.Room.Summary().phase);
+                Assert.Equal("base", host.Room.Summary().phase);
                 var c = host.Saved();
-                Assert.Equal((RunPhases.Fight, 1), (c.Run!.Phase, c.Run.Squad.Count));
-                Assert.NotEmpty(ana.Take("snapshot"));
+                Assert.Equal((RunPhases.Choose, (string?)null, 1), (c.Run!.Phase, c.Run.At, c.Run.Squad.Count));
+                Assert.Empty(ana.Take("snapshot"));
             }
             using (var host = new Host())
             {
                 var ana = host.Join("Ana");
                 var pepe = host.Join("Pepe");
                 host.Say(ana, new { t = "newCampaign", straight = true });
-                Assert.Equal("mission", host.Room.Summary().phase);
-                Assert.Equal(2, host.Saved().Run!.Squad.Count);
+                Assert.Equal("base", host.Room.Summary().phase);
+                Assert.Equal((RunPhases.Choose, 2), (host.Saved().Run!.Phase, host.Saved().Run!.Squad.Count));
             }
             using (var host = new Host())
             {

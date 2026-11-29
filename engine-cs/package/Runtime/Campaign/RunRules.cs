@@ -151,10 +151,12 @@ namespace Bastion.Engine
         }
 
         /// <summary>
-        /// 0.14.18 (nota 14 del 28/11, cuadro 202: «Nueva partida» straight into the first node, without «Elegir soldados» nor
-        /// «Partir»; alone, always one soldier): the squad of a game just begun, one a player here (FirstSquad), out on its
-        /// run at once and at a node of row 1, the one with the most ways on (the leftmost of those). True when that is a
-        /// fight for the room to launch, as row 1's always are; false, nothing done (a run already on, or nobody to go).
+        /// Nota 14 del 28/11 (cuadro 202: «Nueva partida» without «Elegir soldados» nor «Partir»; alone, one soldier), as Arturo
+        /// put it right on 29/11 (0.14.21: «que no vaya al primer saqueo de primeras si no al primer nodo que es la lata
+        /// abajo»): the squad of a game just begun, one a player here (FirstSquad), out on its run at once, La Lata at the
+        /// map's foot, where the first stop is chosen as any other (ChooseNodeCommand; of two, by a vote). True when it went
+        /// out; false, nothing done (a run already on, a game over, or nobody to go). Till the 0.14.20 it chose row 1's node
+        /// itself and the room launched its fight.
         /// </summary>
         public static bool Begin(CampaignState c, IReadOnlyList<int> connected, Rng rng)
         {
@@ -164,8 +166,7 @@ namespace Bastion.Engine
             c.Squad = squad;
             if (StartRunRefusal(c, connected) != null) return false;
             StartRun(c, rng);
-            var first = RunMap.Choices(c.Run!).Where((n) => ChooseNodeRefusal(c, n.Id) == null).OrderByDescending((n) => n.Next.Count).ThenBy((n) => n.Col).FirstOrDefault();
-            return first != null && ChooseNode(c, first.Id, rng);
+            return true;
         }
 
         /// <summary>The squad a game begins with (nota 14): the first living soldier of each player here, alone one.</summary>

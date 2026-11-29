@@ -19,6 +19,8 @@ namespace Bastion.UI.Strategy
             var ways = 0;
             var bad = new List<string>();
             var calmed = 0;
+            var over = 0;
+            var overBefore = 0;
             for (var chapter = 1; chapter <= 3; chapter++)
                 for (var seed = 1; seed <= seeds; seed++)
                 {
@@ -40,8 +42,10 @@ namespace Bastion.UI.Strategy
                     ways += links.Count;
                     if (RunMapScreen.Plan.Crossed(at, links, first).Count > 0) calmed++;
                     if (crossed.Count > 0) bad.Add($"{run} ({crossed.Count})");
+                    over += RunMapScreen.Plan.Over(at, links, roads);
+                    overBefore += RunMapScreen.Plan.Over(at, links, first);
                 }
-            Debug.Log($"[mapa] {maps} mapas (capítulos 1 a 3, semillas 1 a {seeds}), {ways} caminos: {bad.Count} mapas con caminos que se cruzan{(bad.Count > 0 ? ": " + string.Join(", ", bad.Take(20)) : "")}; {calmed} mapas se cruzarían con el vagar sin límite.");
+            Debug.Log($"[mapa] {maps} mapas (capítulos 1 a 3, semillas 1 a {seeds}), {ways} caminos: {bad.Count} mapas con caminos que se cruzan{(bad.Count > 0 ? ": " + string.Join(", ", bad.Take(20)) : "")}; {calmed} mapas se cruzarían con el vagar sin límite. Caminos que pasan por encima de una parada que no es suya: {over} (sin apartarlos, {overBefore}).");
         }
     }
 }

@@ -923,15 +923,10 @@ namespace Bastion.Net
                     campaignRules.OpeningMission(campaign);
                     say($"[room] Nueva campaña con {campaign.Players.Count} jugador(es).");
                     store.Log($"[campaña] Nueva partida, nivel {Levels.Of(campaign).Id}, con {campaign.Players.Count} jugador(es).");
-                    // 0.14.18 (nota 14, cuadro 202): a game of runs goes straight into its first node, one soldier a player
-                    // (Runs.Begin), without the base's «Elegir soldados» nor «Partir».
-                    if (m.Straight == true && Campaign.IsRuns(campaign) && Runs.Begin(campaign, ConnectedSlots(), rng))
-                    {
-                        mode = "campaign";
-                        LaunchCampaignMission();
-                        Persist();
-                        break;
-                    }
+                    // Nota 14 (cuadros 202; Arturo, 29/11): a game of runs goes out on its run at once, one soldier a player, La
+                    // Lata at the map's foot to choose the first stop (Runs.Begin), without the base's «Elegir soldados» nor
+                    // «Partir»; into the base's map as ever (EnterBase).
+                    if (m.Straight == true && Campaign.IsRuns(campaign)) Runs.Begin(campaign, ConnectedSlots(), rng);
                     EnterBase();
                     break;
                 }

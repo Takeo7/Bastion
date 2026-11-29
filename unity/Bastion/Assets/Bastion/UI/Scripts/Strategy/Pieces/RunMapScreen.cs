@@ -86,7 +86,6 @@ namespace Bastion.UI.Strategy
         static float RowAt(int row) => RowFirst + row * RowGap;
         string key;
         bool shown;
-        bool placed;
         RunMapView view;
 
         public RunMapScreen(VisualElement view, TooltipLayer tips, Func<string, Sprite> icon, IStrategyHandlers handlers, GearBoard board)
@@ -111,6 +110,8 @@ namespace Bastion.UI.Strategy
             marks.pickingMode = PickingMode.Ignore;
             card = Ui.El("panel runmap-card", field);
             scroll.RegisterCallback<GeometryChangedEvent>(_ => Lay());
+            // (The panel's width decides the map's room: laid out again when it is known or changes.)
+            scroll.schedule.Execute(Lay).Every(250);
             var top = Ui.El("runmap-top", plate);
             top.pickingMode = PickingMode.Ignore;
             head = Ui.Text("", "runmap-head font-title", top);
@@ -138,7 +139,6 @@ namespace Bastion.UI.Strategy
             shown = on;
             Ui.Show(backdrop, on);
             Ui.Show(side, on && view != null);
-            if (!on) placed = false;
         }
 
         public void Set(RunMapView v)
@@ -184,7 +184,6 @@ namespace Bastion.UI.Strategy
                 }
                 else if (!Building) buildAt = -1;
                 laidFor = Vector2.zero;
-                placed = false;
                 Lay();
             }
             ShowCard();
@@ -256,7 +255,7 @@ namespace Bastion.UI.Strategy
             /// bends (18 to 35) by turns; then the mockup's rule: a clip of up to 3 px keeps the corner, else a quadratic
             /// curve cut `clip` before and after it, no more than 36 % of either segment.
             /// </summary>
-            public static List<Vector2> Road(string run, Vector2 a, Vector2 b, string id, float most, float calm)
+            public static List<Vector2> Road(string run, Vector2 a, Vector2 b, string id, float most, float calm, IReadOnlyList<Vector2> others = null)
             {
                 var length = Vector2.Distance(a, b);
                 var guides = new List<(Vector2 p, float clip)> { (a, 0) };
@@ -275,6 +274,22 @@ namespace Bastion.UI.Strategy
                         guides.Add((Vector2.Lerp(a, b, t) + normal * aside, sharp ? 2 + Mathf.Floor(Chance(run, id + "c" + g) * 3) : 18 + Chance(run, id + "c" + g) * 17));
                     }
                 }
+                // Clear of the stops that aren't its own (Arturo's capture of the 0.14.20: a long way ran under another
+                // stop's symbol and read as going to it): a guide nearer than Clear to one is pushed off it, to the side it
+                // already is on; and bent there softly, not in a corner.
+                if (others != null)
+                    for (var g = 1; g < guides.Count; g++)
+                        foreach (var o in others)
+                        {
+                            var away = guides[g].p - o;
+                            var d = away.magnitude;
+                            if (d >= Clear) continue;
+                            var normal = length > 1 ? new Vector2(-(b.y - a.y), b.x - a.x) / length : Vector2.right;
+                            var way = d > 1 ? away / d : normal;
+                            // (Sideways of the way, not along it: along it the guide would only slide past the stop.)
+                            var aside = Vector2.Dot(way, normal) >= 0 ? normal : -normal;
+                            guides[g] = (guides[g].p + aside * (Clear - d), Mathf.Max(guides[g].clip, 24));
+                        }
                 guides.Add((b, 0));
                 var line = new List<Vector2> { a };
                 for (var i = 1; i < guides.Count - 1; i++)
@@ -302,6 +317,32 @@ namespace Bastion.UI.Strategy
                 return line;
             }
 
+            /// <summary>How far a way keeps from a stop that isn't one of its ends (the mockup's pixels: a symbol and a little).</summary>
+            public const float Clear = 70;
+
+            /// <summary>The ways that pass over a stop that isn't one of their ends (within a symbol's half of it): how many.</summary>
+            public static int Over(Dictionary<string, Vector2> at, List<(string from, string to)> links, List<List<Vector2>> roads)
+            {
+                var count = 0;
+                for (var i = 0; i < roads.Count; i++)
+                {
+                    var over = false;
+                    foreach (var o in at)
+                    {
+                        if (o.Key == links[i].from || o.Key == links[i].to) continue;
+                        for (var k = 1; k < roads[i].Count && !over; k++)
+                        {
+                            var p = roads[i][k - 1];
+                            var q = roads[i][k];
+                            var t = (q - p).sqrMagnitude > 0 ? Mathf.Clamp01(Vector2.Dot(o.Value - p, q - p) / (q - p).sqrMagnitude) : 0;
+                            over = Vector2.Distance(o.Value, p + (q - p) * t) < SymbolSide * 0.5f;
+                        }
+                    }
+                    if (over) count++;
+                }
+                return count;
+            }
+
             /// <summary>
             /// Every way of `links` (from, to; «start» the base), in their order. A way wanders no more than a fifth of the
             /// room to the nearest stop of its ends' rows; and where two ways still cross, both are made again calmer (half
@@ -317,12 +358,19 @@ namespace Bastion.UI.Strategy
                         if (o.Value == row && o.Key != id && at.ContainsKey(o.Key)) near = Mathf.Min(near, Mathf.Abs(at[o.Key].x - at[id].x));
                     return near;
                 }
+                List<Vector2> Others(int i)
+                {
+                    var list = new List<Vector2>();
+                    foreach (var o in at)
+                        if (o.Key != links[i].from && o.Key != links[i].to) list.Add(o.Value);
+                    return list;
+                }
                 var calm = new float[links.Count];
                 var roads = new List<List<Vector2>>();
                 for (var i = 0; i < links.Count; i++)
                 {
                     calm[i] = 1;
-                    roads.Add(Road(run, at[links[i].from], at[links[i].to], links[i].from + ">" + links[i].to, Mathf.Min(RoomOf(links[i].from), RoomOf(links[i].to)) * 0.2f, 1));
+                    roads.Add(Road(run, at[links[i].from], at[links[i].to], links[i].from + ">" + links[i].to, Mathf.Min(RoomOf(links[i].from), RoomOf(links[i].to)) * 0.2f, 1, Others(i)));
                 }
                 for (var round = 0; round < 5; round++)
                 {
@@ -331,7 +379,7 @@ namespace Bastion.UI.Strategy
                     foreach (var i in crossed)
                     {
                         calm[i] = round >= 3 ? 0 : calm[i] / 2;
-                        roads[i] = Road(run, at[links[i].from], at[links[i].to], links[i].from + ">" + links[i].to, Mathf.Min(RoomOf(links[i].from), RoomOf(links[i].to)) * 0.2f, calm[i]);
+                        roads[i] = Road(run, at[links[i].from], at[links[i].to], links[i].from + ">" + links[i].to, Mathf.Min(RoomOf(links[i].from), RoomOf(links[i].to)) * 0.2f, calm[i], Others(i));
                     }
                 }
                 return roads;
@@ -476,31 +524,41 @@ namespace Bastion.UI.Strategy
         {
             var size = scroll.contentViewport.layout.size;
             if (view == null || float.IsNaN(size.x) || size.x <= 0 || size.y <= 0) return;
-            if (size != laidFor)
+            // The room left of the squad's panel (fixed at the right): the map never runs under it.
+            var panel = side.resolvedStyle.display != DisplayStyle.None && !float.IsNaN(side.layout.width) && side.layout.width > 1 ? side.layout.width + 24 : 0;
+            var room = new Vector2(Mathf.Max(200, size.x - panel), size.y);
+            if (room == laidFor) return;
+            laidFor = room;
+            // The whole map on the screen at any size, from the base to the boss (Arturo, 29/11: «el mapa se ve zoomeado, que
+            // ocupe toda la pantalla todo el rato»): no scrolling. The stops' box (the mockup's, with a symbol's room round
+            // it) is fitted to the room on each axis by itself, so that a wide window spreads the columns and a low one
+            // brings the rows together; the symbols, the discs and the ways' width go by the rows' gap, no bigger than the
+            // mockup's nor so small that they can't be told apart.
+            field.style.width = size.x;
+            field.style.height = size.y;
+            fit = new Vector2((room.x - 2 * Edge) / (Right - Left + 2 * Around), (room.y - HeadRoom - Edge) / (Foot - Top + 2 * Around));
+            origin = new Vector2(Edge - (Left - Around) * fit.x, HeadRoom - (Top - Around) * fit.y);
+            scale = Mathf.Clamp(Mathf.Min(fit.y * 1.5f, fit.x), 0.3f, 1f);
+            var rows = Math.Max(1, view.Nodes.Count > 0 ? view.Nodes.Max(n => n.Row) : RunMap.Rows);
+            unit.Clear();
+            at.Clear();
+            foreach (var place in Plan.Places(view.Run, view.Nodes.Select(n => (n.Id, n.Row, n.Col, n.Cols)), rows, Foot, view.Links.Select(l => (l.From ?? "start", l.To)).ToList()))
             {
-                laidFor = size;
-                scale = size.x / SheetW;
-                field.style.width = size.x;
-                field.style.height = Mathf.Max(size.y, SheetH * scale);
-                var rows = Math.Max(1, view.Nodes.Count > 0 ? view.Nodes.Max(n => n.Row) : RunMap.Rows);
-                var step = (Foot - Top) / rows;
-                // (Taller than the mockup's sheet only on a window taller than it is wide: the rows keep their places from the foot.)
-                var foot = field.style.height.value.value / scale - (SheetH - Foot);
-                at.Clear();
-                foreach (var place in Plan.Places(view.Run, view.Nodes.Select(n => (n.Id, n.Row, n.Col, n.Cols)), rows, foot, view.Links.Select(l => (l.From ?? "start", l.To)).ToList())) at[place.Key] = place.Value * scale;
-                Draw(view);
-                stop?.Refit();
-                placed = false;
+                unit[place.Key] = place.Value;
+                at[place.Key] = OnScreen(place.Value);
             }
-            if (placed) return;
-            // Open at the foot with the base in sight; half way, with the squad's stop in the lower part of the window.
-            placed = true;
-            var here = view.AtStart ? "start" : view.Nodes.FirstOrDefault(n => n.At)?.Id ?? "start";
-            var most = Mathf.Max(0, field.style.height.value.value - size.y);
-            var want = at.TryGetValue(here, out var p) ? Mathf.Clamp(p.y - size.y * 0.72f, 0, most) : most;
-            if (here == "start") want = most;
-            scroll.schedule.Execute(() => scroll.scrollOffset = new Vector2(0, want));
+            Draw(view);
+            stop?.Refit();
         }
+
+        /// <summary>The sheet's margin, the room the title takes at the top (screen pixels), and the room round the stops' box (the mockup's pixels: a symbol's).</summary>
+        const float Edge = 14, HeadRoom = 46, Around = 90;
+        /// <summary>Screen pixels per mockup's pixel on each axis, and where the mockup's origin falls: OnScreen.</summary>
+        Vector2 fit = Vector2.one, origin;
+        /// <summary>The stops' places in the mockup's pixels (the ways are planned there).</summary>
+        readonly Dictionary<string, Vector2> unit = new Dictionary<string, Vector2>();
+
+        Vector2 OnScreen(Vector2 p) => new Vector2(origin.x + p.x * fit.x, origin.y + p.y * fit.y);
 
         void Draw(RunMapView v)
         {
@@ -510,11 +568,10 @@ namespace Bastion.UI.Strategy
             var byId = v.Nodes.ToDictionary(n => n.Id);
             ways.Clear();
             var links = v.Links.Where(l => at.ContainsKey(l.From ?? "start") && at.ContainsKey(l.To)).ToList();
-            var places = at.ToDictionary(x => x.Key, x => x.Value / scale);
             var rowOf = v.Nodes.ToDictionary(n => n.Id, n => n.Row);
-            var roads = Plan.Roads(v.Run, places, rowOf, links.Select(l => (l.From ?? "start", l.To)).ToList());
+            var roads = Plan.Roads(v.Run, unit, rowOf, links.Select(l => (l.From ?? "start", l.To)).ToList());
             for (var i = 0; i < links.Count; i++)
-                ways.Add((roads[i].Select(x => x * scale).ToList(), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
+                ways.Add((roads[i].Select(OnScreen).ToList(), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
             // The far ones under, then the ones open now, the way done on top.
             ways.Sort((x, y) => x.kind.CompareTo(y.kind));
 
@@ -742,7 +799,7 @@ namespace Bastion.UI.Strategy
             // at lets the pointer through, so that leaving its stop isn't coming onto it.
             var p = at[n.Id];
             var gap = (n.Hidden ? DiscSide : SymbolSide * 0.7f) * scale / 2 + 12;
-            var leftwards = p.x > (Left + Right) / 2 * scale;
+            var leftwards = p.x > laidFor.x / 2;
             card.style.left = leftwards ? StyleKeyword.Auto : p.x + gap;
             card.style.right = leftwards ? field.layout.width - p.x + gap : StyleKeyword.Auto;
             card.style.top = Mathf.Max(4, p.y - 26);

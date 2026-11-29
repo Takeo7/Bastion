@@ -112,9 +112,9 @@ namespace Bastion.Net
         /// </summary>
         public string? Level { get; set; }
         /// <summary>
-        /// 0.14.18 (nota 14 del 28/11, cuadro 202): a game of runs goes straight into its first node, one soldier a player
-        /// (Runs.Begin), without the base's «Elegir soldados» nor «Partir». The game's start screen sends it; null, into the
-        /// base, as before.
+        /// Nota 14 del 28/11 (cuadro 202; Arturo, 29/11): a game of runs goes out on its run at once, one soldier a player, La
+        /// Lata at the map's foot to choose the first stop (Runs.Begin), without the base's «Elegir soldados» nor «Partir». The
+        /// game's start screen sends it; null, into the base with no run, as before.
         /// </summary>
         public bool? Straight { get; set; }
     }
