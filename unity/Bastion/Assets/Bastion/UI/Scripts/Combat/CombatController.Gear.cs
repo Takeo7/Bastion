@@ -37,7 +37,7 @@ namespace Bastion.UI.Combat
             // The belt as it stands, its uses left (RunPack.BeltLeft).
             var belt = RunPack.BeltLeft(u);
             for (var i = 0; i < 2; i++)
-                view.Kit.Add(new GearSlotView { Owner = u.Id, Slot = i == 0 ? KitSlots.Belt0 : KitSlots.Belt1, Label = "", W = 1, H = 1, Gear = i < belt.Length && belt[i] != null ? StrategyPresenter.Item(belt[i]) : null, Mine = live });
+                view.Kit.Add(new GearSlotView { Owner = u.Id, Slot = i == 0 ? KitSlots.Belt0 : KitSlots.Belt1, Label = "", W = Backpack.Always ? 3 : 1, H = 1, Gear = i < belt.Length && belt[i] != null ? StrategyPresenter.Item(belt[i]) : null, Mine = live });
             // What lies at its feet, and what a fallen comrade beside left (G16, U12: from beside its body, as Registrar).
             var underfoot = RunPack.FloorInReach(v, u);
             if (underfoot.Count > 0)
@@ -76,6 +76,9 @@ namespace Bastion.UI.Combat
         /// <summary>A kit place's box in combat, in cells of 40 points (smaller than the base's: the panel is narrow).</summary>
         static (int, int) Box(string slot)
         {
+            // With the mouse every place is a tile as big as the others (Arturo, cuadro 210 of 29/11: each of its own size
+            // «no se entiende bien»; Backpack lays them three rows of two).
+            if (Backpack.Always) return (3, 1);
             switch (slot)
             {
                 case KitSlots.Primary: return (4, 1);

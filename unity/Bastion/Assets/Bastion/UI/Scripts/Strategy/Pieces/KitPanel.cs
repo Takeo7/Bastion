@@ -65,8 +65,20 @@ namespace Bastion.UI.Strategy
             FoldChanged?.Invoke(folded);
         }
 
-        public KitPanel(VisualElement parent, string classes, TooltipLayer tips, IStrategyHandlers handlers, GearBoard board)
+        /// <summary>
+        /// What is worn as six tiles alike in three rows of two, each under the name of what it holds (cuadro 210, as the
+        /// combat's inventory; the expedition's map, cuadro 211): the main weapon and the second; the vest and the hand
+        /// weapon; the belt's two. Else the places of the Almacén, each of its own size.
+        /// </summary>
+        readonly bool tiles;
+        readonly Label[] tileNames = new Label[6];
+        /// <summary>The tiles' order, and a tile's box in the board's cells.</summary>
+        static readonly string[] TileOrder = { "primary", "pistol", "vest", "melee", "belt0", "belt1" };
+        const int TileW = 3, TileH = 1;
+
+        public KitPanel(VisualElement parent, string classes, TooltipLayer tips, IStrategyHandlers handlers, GearBoard board, bool tiles = false)
         {
+            this.tiles = tiles;
             this.tips = tips;
             this.handlers = handlers;
             this.board = board;
@@ -85,20 +97,32 @@ namespace Bastion.UI.Strategy
             // Soldados' «Tablero de habilidades» between stages under the chosen one's name (U10, Arturo 18/11 cuadro 56:
             // «B»), and its points to spend.
             foot = Ui.El("skill-foot kit-board", body);
+            if (tiles)
+            {
+                var grid = Ui.El("kit-tiles", body);
+                for (var i = 0; i < TileOrder.Length; i++)
+                {
+                    var tile = Ui.El("kit-tile", grid);
+                    tileNames[i] = Ui.Text("", "kit-tile__name font-title", tile);
+                    tileNames[i].pickingMode = PickingMode.Ignore;
+                    holders[System.Array.IndexOf(Places, TileOrder[i])] = Ui.El("kit-tile__place", tile);
+                }
+            }
             var places = Ui.El("stash-places", body);
+            Ui.Show(places, !tiles);
             // The primary on its own; the melee weapon and the pistol; the vest and the belt's two.
             var row1 = Ui.El("stash-row", places);
-            holders[0] = Ui.El("stash-place", row1);
+            if (!tiles) holders[0] = Ui.El("stash-place", row1);
             var row2 = Ui.El("stash-row", places);
-            holders[1] = Ui.El("stash-place", row2);
-            holders[2] = Ui.El("stash-place", row2);
+            if (!tiles) holders[1] = Ui.El("stash-place", row2);
+            if (!tiles) holders[2] = Ui.El("stash-place", row2);
             var row3 = Ui.El("stash-row", places);
-            holders[3] = Ui.El("stash-place", row3);
+            if (!tiles) holders[3] = Ui.El("stash-place", row3);
             var belt = Ui.El("stash-belt", row3);
             Ui.Text(GearText.Belt, "stash-label muted font-title", belt);
             var beltRow = Ui.El("stash-row stash-row--tight", belt);
-            holders[4] = Ui.El("stash-place stash-place--tight", beltRow);
-            holders[5] = Ui.El("stash-place stash-place--tight", beltRow);
+            if (!tiles) holders[4] = Ui.El("stash-place stash-place--tight", beltRow);
+            if (!tiles) holders[5] = Ui.El("stash-place stash-place--tight", beltRow);
             Ui.Text(GearText.Pack, "stash-label muted font-title", body);
             pack = Ui.El("stash-pack", body);
             note = Ui.Text("", "stash-note muted", body);
@@ -126,7 +150,17 @@ namespace Bastion.UI.Strategy
             {
                 var s = kit.Slots.FirstOrDefault(p => p.Slot == Places[i]);
                 Ui.Show(holders[i], s != null);
-                if (s != null) board.SetSlot(holders[i], s);
+                if (s == null) continue;
+                if (!tiles)
+                {
+                    board.SetSlot(holders[i], s);
+                    continue;
+                }
+                // A tile: the place as big as the others, the name of what it holds over it (or the place's, dimmer).
+                var at = System.Array.IndexOf(TileOrder, Places[i]);
+                tileNames[at].text = s.Gear != null ? (s.Gear.Name ?? "").ToUpperInvariant() : HudText.Pack.TileName(Places[i]);
+                tileNames[at].parent.EnableInClassList("kit-tile--empty", s.Gear == null);
+                board.SetSlot(holders[i], new GearSlotView { Owner = s.Owner, Slot = s.Slot, Label = "", W = TileW, H = TileH, Gear = s.Gear, Mine = s.Mine });
             }
             if (kit.Pack != null) board.SetGrid(pack, kit.Pack);
             note.text = kit.Note ?? "";

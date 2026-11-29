@@ -204,11 +204,28 @@ namespace Bastion.UI.Hud
                 // 29/11: «la mochila ocupa mucho espacio hacia la derecha»): Equipo on top; under it Mochila, and beside it
                 // Dar a and the survivor's trade when there is either.
                 var plate = Ui.El("runpack-section runpack-bar", host);
-                var equip = Ui.El("runpack-group", plate);
+                // What is worn, six tiles alike in three rows of two (cuadro 210, Arturo's own order): the main weapon and
+                // the second one; the vest and the hand weapon; the belt's two. Over each, the name of what it holds, or of
+                // the place while empty, with the shape of what goes there.
+                var equip = Ui.El("runpack-tiles", plate);
+                foreach (var slot in TileOrder)
+                {
+                    var s = run.Kit.Find(k => k.Slot == slot);
+                    if (s == null) continue;
+                    var tile = Ui.El("runpack-tile", equip);
+                    tile.EnableInClassList("runpack-tile--empty", s.Gear == null);
+                    var name = Ui.Text(s.Gear != null ? (s.Gear.Name ?? "").ToUpperInvariant() : HudText.Pack.TileName(slot), "runpack-tile__name font-title", tile);
+                    name.pickingMode = PickingMode.Ignore;
+                    var place = Ui.El("runpack-tile__place runpack-place--" + s.Slot, tile);
+                    Gear.SetSlot(place, s);
+                    if (s.Gear == null && Bastion.Client.GearPictures.Of(GhostOf(slot).kind, GhostOf(slot).type) is Texture shape)
+                    {
+                        var ghost = Ui.El("runpack-tile__ghost", place);
+                        ghost.pickingMode = PickingMode.Ignore;
+                        ghost.style.backgroundImage = shape is Texture2D flat ? new StyleBackground(flat) : new StyleBackground(Background.FromRenderTexture(shape as RenderTexture));
+                    }
+                }
                 var bar = Ui.El("runpack-row", plate);
-                Ui.Text(HudText.Pack.KitHead, "runpack-label font-title", equip);
-                var places = Ui.El("runpack-kit", equip);
-                foreach (var s in run.Kit) Gear.SetSlot(Ui.El("runpack-place runpack-place--" + s.Slot, places), s);
                 if (run.Pack != null)
                 {
                     var sack = Ui.El("runpack-group", bar);
@@ -239,6 +256,22 @@ namespace Bastion.UI.Hud
             }
             // (No «Cómo mover» nor its help since the 0.14.19: Arturo's note 8, 28/11.)
             TradeGroup(run, body);
+        }
+
+        /// <summary>The tiles' order, by rows of two (cuadro 210).</summary>
+        static readonly string[] TileOrder = { "primary", "pistol", "vest", "melee", "belt0", "belt1" };
+
+        /// <summary>The shape an empty tile shows: a thing that goes there.</summary>
+        static (string kind, string type) GhostOf(string slot)
+        {
+            switch (slot)
+            {
+                case "primary": return ("weapon", "assaultRifle");
+                case "pistol": return ("weapon", "pistol");
+                case "vest": return ("vest", "vest");
+                case "melee": return ("weapon", "knife");
+                default: return ("item", "firstAid");
+            }
         }
 
         /// <summary>

@@ -747,6 +747,18 @@ namespace Bastion.UI.Hud
             public const string KitHead = "EQUIPO";
             public const string PackHead = "MOCHILA";
             public const string GiveHead = "DAR A";
+            /// <summary>An empty tile of what is worn (cuadro 210 of 29/11, Arturo's words: principal, secundaria, chaleco, cuerpo a cuerpo, cinturón).</summary>
+            public static string TileName(string slot)
+            {
+                switch (slot)
+                {
+                    case "primary": return "ARMA PRINCIPAL";
+                    case "pistol": return "ARMA SECUNDARIA";
+                    case "vest": return "CHALECO";
+                    case "melee": return "CUERPO A CUERPO";
+                    default: return "CINTURÓN";
+                }
+            }
             /// <summary>The survivor with no seat's trade (note 2, 28/11; Lore's words of 29/11): its head in the inventory, its place, what a thing's order says, sending them off.</summary>
             public static string TradeHead(string name) => $"CAMBIAR CON {name.ToUpperInvariant()}";
             public const string TradeHere = "DAR AQUÍ";

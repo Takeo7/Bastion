@@ -47,8 +47,21 @@ namespace Bastion.UI.Hud
         /// </summary>
         public static bool Column => !Bastion.Client.GameInput.Touch;
         const float ColumnW = 68;
-        const float ColumnMidW = 56;
-        const float ColumnNarrowW = 42;
+        /// <summary>The narrowest a card of the column goes before they stand two abreast, and what a card is taller than wide (its name, its padding and its edge).</summary>
+        const float ColumnLeast = 40;
+        const float CardMore = 21;
+        /// <summary>The room for the column, from its top down to the inventory (HudRoot; panel pixels); NaN, not known yet.</summary>
+        public Func<float> Room;
+        float roomUsed = float.NaN;
+
+        /// <summary>The room changed (the inventory grew or went): the cards made again to fit it.</summary>
+        public void RoomChanged()
+        {
+            if (!Column || Room == null) return;
+            var room = Room();
+            if (float.IsNaN(room) || (!float.IsNaN(roomUsed) && Mathf.Abs(room - roomUsed) < 2)) return;
+            Redraw();
+        }
 
         /// <summary>Two clicks on one card within this long are a double click (seconds, unscaled: the pause doesn't hold it).</summary>
         const float DoubleClick = 0.4f;
@@ -132,12 +145,29 @@ namespace Bastion.UI.Hud
             {
                 // With the mouse (Arturo's note 5, 28/11, the maqueta): a column down the left side, this player's first, each
                 // its bust and its name and no more; narrower with more than four, so that eight stand over the inventory.
-                var side = n <= 4 ? ColumnW : n <= 6 ? ColumnMidW : ColumnNarrowW;
+                // As big as the room down to the inventory lets them (0.14.20: the tiles made it taller): a card is its
+                // bust, as tall as wide, and its name under it (CardMore in all); with less than ColumnLeast each, two columns.
+                var room = Room != null ? Room() : float.NaN;
+                if (float.IsNaN(room) || room <= 0) room = n * (ColumnW + CardMore + Gap);
+                var columns = 1;
+                var side = Mathf.Floor(room / Mathf.Max(1, n)) - CardMore - Gap;
+                if (side < ColumnLeast)
+                {
+                    columns = 2;
+                    side = Mathf.Floor(room / Mathf.Ceil(n / 2f)) - CardMore - Gap;
+                }
+                side = Mathf.Clamp(side, ColumnLeast, ColumnW);
+                roomUsed = room;
+                host.style.flexDirection = columns > 1 ? FlexDirection.Row : FlexDirection.Column;
+                host.style.flexWrap = columns > 1 ? Wrap.Wrap : Wrap.NoWrap;
+                // (A little to spare: at the exact width a rounded pixel sent the second card of a row to the next one.)
+                host.style.width = columns > 1 ? columns * side + (columns - 1) * Gap + 3 : StyleKeyword.Auto;
                 plate.style.width = StyleKeyword.Auto;
                 for (var i = 0; i < n; i++)
                 {
                     var card = Card(cards[i], side);
-                    if (i > 0) card.style.marginTop = cards[i].GroupStart ? GroupGap : Gap;
+                    if (i >= columns) card.style.marginTop = columns == 1 && cards[i].GroupStart ? GroupGap : Gap;
+                    if (columns > 1 && i % columns > 0) card.style.marginLeft = Gap;
                     host.Add(card);
                 }
                 return;

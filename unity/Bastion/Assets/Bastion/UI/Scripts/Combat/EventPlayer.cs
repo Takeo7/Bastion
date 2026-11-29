@@ -3350,7 +3350,7 @@ namespace Bastion.UI.Combat
                 {
                     control.Sfx.Reveal();
                     var why = ExposureText(cb);
-                    Hud?.Banner("OCULTACIÓN ROTA", "warn", why);
+                    // (No card in the middle of the screen since the 0.14.20: Arturo, cuadro 212, «Sí, fuera también»; the log's line says it.)
                     Log($"Ocultación rota: {why}", "#ffc93a");
                     var spotter = Unit(cb.By);
                     if (spotter != null && spotter.Alive && spotter.Team == Teams.Alien && (cb.Reason == "spotted" || cb.Reason == "patrol"))

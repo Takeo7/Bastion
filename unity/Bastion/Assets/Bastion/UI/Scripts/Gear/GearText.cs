@@ -14,7 +14,7 @@ namespace Bastion.UI.Gear
             {
                 case "primary": return "ARMA PRINCIPAL";
                 case "melee": return "CUERPO A CUERPO";
-                case "pistol": return "PISTOLA";
+                case "pistol": return "ARMA SECUNDARIA";
                 case "vest": return "CHALECO";
                 // The belt's two have their name over both.
                 case "belt0": case "belt1": return "";

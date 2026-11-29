@@ -762,3 +762,187 @@
     font-size: 13px;
     margin-left: 12px;
 }
+
+/* ================================================================ the mockup of 29/11 (0.14.20; cuadros 208 and 211) */
+
+/* The whole screen a sheet (no band above nor below, no column kept for the right): the ground under the contour lines. */
+.runmap {
+    background-color: #060708;
+}
+
+.runmap-plate {
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.runmap-scroll {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.runmap-field {
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.runmap-sheet {
+    background-color: #060708;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* «EXPEDICIÓN · CAPÍTULO 1», top left, over the sheet; «Volver a la base», bottom left. */
+.runmap-top {
+    position: absolute;
+    left: 16px;
+    top: 10px;
+    margin: 0;
+}
+
+.runmap-foot {
+    position: absolute;
+    left: 16px;
+    bottom: 12px;
+    margin: 0;
+}
+
+/* An unseen stop: a grey disc (the mockup's 30 px), no question mark. */
+.rnode__disc {
+    position: absolute;
+    border-radius: 50%;
+}
+
+.rnode,
+.rnode:hover,
+.rnode:active,
+.rnode:focus {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.runmap-symbol {
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* The stop's card, small, beside it on the sheet. */
+.runmap-card {
+    position: absolute;
+    width: 236px;
+    margin: 0;
+    padding: 8px 12px 10px;
+}
+
+.runmap-card .rcard__name {
+    font-size: 17px;
+}
+
+.runmap-card .rcard__place {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #a1a79d;
+}
+
+.runmap-card .rcard__go {
+    margin-top: 8px;
+}
+
+/* Bottom right, fixed over the sheet (the mockup's panel): the kit, and under it La Lata's trunk. */
+.runmap-side {
+    position: absolute;
+    left: auto;
+    top: auto;
+    right: 12px;
+    /* (The view ends 48 px over the screen's foot, where the base's tabs are: 12 px from the foot itself.) */
+    bottom: -36px;
+    width: 334px;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.runmap-squad {
+    margin: 0;
+}
+
+.runmap-trunk {
+    margin: 6px 0 0 0;
+}
+
+/* What is worn, six tiles alike in three rows of two (KitPanel's tiles; cuadros 210 and 211). */
+.runmap-side {
+    width: 354px;
+}
+
+.kit-tiles {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 328px;
+    margin: 4px 0 2px 0;
+}
+
+.kit-tile {
+    width: 156px;
+    margin: 0 6px 6px 0;
+}
+
+.kit-tile__name {
+    height: 14px;
+    font-size: 10.5px;
+    color: #e9e8e2;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.kit-tile--empty .kit-tile__name {
+    color: #8d938a;
+}
+
+.kit-tile .gear-item__name,
+.kit-tile .gear-slot__label {
+    display: none;
+}
+
+.runmap-squad {
+    width: auto;
+}
+
+/* A Trueque's plate over the new map (0.14.20): as wide as the sheet left of the squad's panel, which is fixed bottom right
+   (354 wide and 12 from the edge); it lay under the panel when it ran to the screen's right edge. */
+.runstop.runstop--trade {
+    right: 380px;
+}
+
+/* The trunk's scroller on the panel (two rows in view, 0.14.20): a thin dark bar, no arrows, as the game's other lists. */
+.runmap-trunk .unity-scroller--vertical {
+    width: 6px;
+    min-width: 6px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.runmap-trunk .unity-scroller--vertical .unity-repeat-button {
+    display: none;
+}
+
+.runmap-trunk .unity-scroller--vertical .unity-slider {
+    margin: 0;
+    min-width: 6px;
+    width: 6px;
+}
+
+.runmap-trunk .unity-scroller--vertical .unity-base-slider__tracker {
+    border-width: 0;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.runmap-trunk .unity-scroller--vertical .unity-base-slider__dragger {
+    left: 0;
+    width: 6px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(236, 238, 231, 0.45);
+}

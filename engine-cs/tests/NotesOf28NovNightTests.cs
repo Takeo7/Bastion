@@ -140,6 +140,10 @@ namespace Bastion.Engine.Tests
             var ap = u.Ap;
             var price = Content.SellPrice(RunPack.InPack(u, "gk")!.Gear, false);
             Assert.True(price > 0);
+            // What is found is scaled (the row, a modifier, the level); what the trade pays isn't (0.14.20: it paid 19 for 15).
+            s.Run!.Row = 2;
+            s.Run.Loot = 1.25;
+            Assert.NotEqual(1.0, RunLoot.SuppliesScale(s.Run));
             var before = Gears.Supplies(u.Pack!);
             r = Exec(s, Item(u, ItemActions.Trade, vip.Id, "gk"));
             Assert.True(r.Ok, r.Error);

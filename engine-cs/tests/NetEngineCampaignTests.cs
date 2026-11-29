@@ -1348,6 +1348,36 @@ namespace Bastion.Engine.Tests
         /// game is lost for both. red.log says so; every order on the base is refused; the lobby offers nothing to go on with;
         /// and another begins from the lost one's base, at the level asked for, the lost one kept next to the save.
         /// </summary>
+        /// <summary>
+        /// 0.14.20 (Pruebas, 29/11): «Nueva partida» from the base of a game lost goes straight into its first fight, as from
+        /// the menu (note 14: UI's BaseController sends Straight, the room takes it from there as from the lobby).
+        /// </summary>
+        [Fact]
+        public void AnotherGameFromALostOnesBaseGoesStraightIn()
+        {
+            using var host = new Host();
+            var ana = host.Join("Ana");
+            var anaToken = (string)ana.Take("welcome").Single()["token"]!;
+            host.Say(ana, new { t = "newCampaign" });
+            // Lost: on the base, nobody left.
+            Rewrite(host, (c) =>
+            {
+                c.Outcome = Outcomes.Defeat;
+                foreach (var x in c.Soldiers) x.Alive = false;
+            });
+            host.Room = host.Make();
+            ana = host.Join("Ana", anaToken);
+            host.Say(ana, new { t = "continueCampaign" });
+            Assert.Equal("base", host.Room.Summary().phase);
+            Assert.Equal(Outcomes.Defeat, CampaignOf(ana).Outcome);
+            host.Say(ana, new { t = "newCampaign", straight = true });
+            Assert.Equal("mission", host.Room.Summary().phase);
+            var c2 = CampaignOf(ana);
+            Assert.Null(c2.Outcome);
+            Assert.NotNull(c2.Run);
+            Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo") || l.StartsWith("[sala]"));
+        }
+
         [Fact]
         public void AGameLostIsOverForBothAndAnotherBeginsFromItsBase()
         {

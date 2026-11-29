@@ -110,6 +110,15 @@ namespace Bastion.UI.Hud
             squad.Pack = root.Q("pack");
             squad.SheetHelp = () => unit.Help;
             squad.SheetOpens = () => unit.Opens;
+            // The column's cards as big as the room from its top down to the inventory lets them (0.14.20).
+            squad.Room = () =>
+            {
+                var top = squadPlate.worldBound.yMin;
+                var height = root.worldBound.height;
+                if (float.IsNaN(top) || float.IsNaN(height) || height <= 0) return float.NaN;
+                var shown = packHost.resolvedStyle.display != DisplayStyle.None && !float.IsNaN(packHost.worldBound.yMin) && packHost.worldBound.height > 1;
+                return (shown ? packHost.worldBound.yMin : height) - top - 10;
+            };
             // A bust's help over the picked one's sheet, not on it (Producto, 18/11).
             var sheet = root.Q("unit-panel");
             tips.KeepClear.Add(() => sheet);
@@ -128,6 +137,8 @@ namespace Bastion.UI.Hud
             actions.style.translate = new Translate(0, 0);
             squadPlate.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
             packHost.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
+            packHost.RegisterCallback<GeometryChangedEvent>(_ => squad.RoomChanged());
+            root.RegisterCallback<GeometryChangedEvent>(_ => squad.RoomChanged());
             actions.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
             root.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
             cards = new Cards(root.Q("cards"), relay, s => Sound?.Invoke(s));

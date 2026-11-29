@@ -222,7 +222,7 @@ namespace Bastion.UI.Strategy
             var v = new RunMapView
             {
                 Head = StrategyText.Runs.Head(1), Line = StrategyText.Runs.Choose, Start = StrategyText.Runs.Start,
-                Back = StrategyText.Runs.Back, BackTip = StrategyText.Runs.BackTip, SquadHead = StrategyText.Runs.Squad,
+                Back = StrategyText.Runs.Back, BackTip = StrategyText.Runs.BackTip, SquadHead = StrategyText.Runs.Squad, Go = StrategyText.Runs.Go, Run = "muestra",
             };
             v.Nodes.Add(N("n1-0", 1, 0, 3, "normal", "kind:scavenge"));
             v.Nodes.Add(N("n1-1", 1, 1, 3, "normal", "kind:scavenge"));

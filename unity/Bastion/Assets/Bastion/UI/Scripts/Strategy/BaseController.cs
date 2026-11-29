@@ -498,7 +498,8 @@ namespace Bastion.UI.Strategy
                         if (!Bastion.UI.Hud.LevelPicker.Asked)
                         {
                             if (startingSince > 0 && Time.realtimeSinceStartup - startingSince < StartingSeconds) return;
-                            send(new NewCampaignMessage());
+                            // (Straight into its first stop, as from the menu: note 14, Runs.Begin; Red, 29/11.)
+                            send(new NewCampaignMessage { Straight = true });
                             startingSince = Time.realtimeSinceStartup;
                             break;
                         }
@@ -514,7 +515,7 @@ namespace Bastion.UI.Strategy
                     if (startingSince > 0 && Time.realtimeSinceStartup - startingSince < StartingSeconds) return;
                     if (index == 0)
                     {
-                        send(new NewCampaignMessage { Level = levelPick });
+                        send(new NewCampaignMessage { Level = levelPick, Straight = true });
                         startingSince = Time.realtimeSinceStartup;
                     }
                     else choosingLevel = false;

@@ -546,6 +546,8 @@ namespace Bastion.Engine
         /// <summary>
         /// Nota 2: `u` gives the survivor of the trade its gear `gear` (RunPack.Refusal let it): its § (Content.SellPrice, as
         /// the Trade pays, without Regateo) into its pack, where the gear was too, as a search's; with no room, at its feet.
+        /// As the Trade, never scaled as what is found (RunLoot.SuppliesScale: the row's, the modifier's, the level's; the
+        /// 0.14.19 paid 19 for 15 at row 2): what is offered is what comes in.
         /// </summary>
         public void Trade(Unit u, string gear)
         {
@@ -554,7 +556,7 @@ namespace Bastion.Engine
             var maker = new RunLoot.Maker(S.Run!.NextGear);
             var pack = Gears.CloneGrid(u.Pack!);
             pack.Items.RemoveAll((p) => p.Gear.Id == gear);
-            var (inPack, onFloor) = RunLoot.Stow(pack, RunLoot.GearOf(new Loot { Supplies = price }, S.Run, Rng, maker));
+            var (inPack, onFloor) = RunLoot.Stow(pack, maker.Make(GearKinds.Supplies, null, price));
             Emit(new TradedEvent { Unit = u.Id, To = S.Mission.Trade!.Survivor, Gear = gear, Supplies = price, Packed = inPack.Count > 0 ? inPack : null, Floor = onFloor.Count > 0 ? onFloor : null, NextGear = maker.Next });
         }
 

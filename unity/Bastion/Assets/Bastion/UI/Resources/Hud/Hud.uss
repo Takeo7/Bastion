@@ -276,7 +276,8 @@
 .squad-column {
     position: absolute;
     left: var(--edge);
-    top: 96px;
+    /* (Under the frames' counter, top left: Perf. Higher than the 0.14.19's 96, for the taller inventory.) */
+    top: 40px;
     padding: 0;
     background-color: rgba(0, 0, 0, 0);
 }

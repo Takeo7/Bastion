@@ -536,3 +536,48 @@
     padding: 2px 10px;
     font-size: 12px;
 }
+
+/* ================================================================ what is worn, in tiles (0.14.20, cuadro 210) */
+
+/* Six tiles alike, three rows of two: its name over each (the thing's, or the place's while empty, dimmer), its picture
+   under it; an empty one shows the shape of what goes there. */
+.runpack-tiles {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 252px;
+    margin-bottom: 4px;
+}
+
+.runpack-tile {
+    width: 120px;
+    margin: 0 6px 5px 0;
+}
+
+.runpack-tile__name {
+    height: 13px;
+    font-size: 9.5px;
+    color: #e9e8e2;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.runpack-tile--empty .runpack-tile__name {
+    color: #8d938a;
+}
+
+.runpack-tile__ghost {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 4px;
+    bottom: 4px;
+    opacity: 0.14;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* (The name is over the tile: not on the thing too, nor in the empty box.) */
+.runpack-tile .gear-item__name,
+.runpack-tile .gear-slot__label {
+    display: none;
+}
