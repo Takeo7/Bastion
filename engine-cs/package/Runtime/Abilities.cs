@@ -79,7 +79,8 @@ namespace Bastion.Engine
         /// </summary>
         public static Unit? Waiting(GameState s)
         {
-            if (s.Run == null || string.IsNullOrEmpty(s.Mission.Survivor)) return null;
+            // (Nota 2: one trading is talked to already.)
+            if (s.Run == null || string.IsNullOrEmpty(s.Mission.Survivor) || s.Mission.Trade != null) return null;
             var vip = Grid.GetUnit(s, s.Mission.Survivor!);
             return vip != null && vip.Alive && vip.Captive ? vip : null;
         }

@@ -450,6 +450,13 @@ namespace Bastion.UI.Hud
         public Bastion.UI.Gear.GearGridView Floor;
         /// <summary>The partners beside it (Slot «give», the partner's name): a thing let go on one is given.</summary>
         public List<Bastion.UI.Gear.GearSlotView> Give = new List<Bastion.UI.Gear.GearSlotView>();
+        /// <summary>
+        /// The survivor with no seat's trade open with this soldier (note 2, 28/11; MissionState.Trade): the place a thing of
+        /// the pack is let go on to give it for supplies (Slot «trade»), the survivor's name and id (to send them off); null, none.
+        /// </summary>
+        public Bastion.UI.Gear.GearSlotView Trade;
+        public string TradeName;
+        public string TradeTo;
     }
 
     // -------------------------------------------------------------- actions
@@ -651,6 +658,9 @@ namespace Bastion.UI.Hud
         public int Hp;
         public int MaxHp;
         public int Armor;
+        /// <summary>One of ours: its actions left, a line each under its health (Arturo's note 4, 28/11); ApMax 0, none shown.</summary>
+        public int Ap;
+        public int ApMax;
         /// <summary>-1 none shown, 0 flanked, 1 low, 2 high.</summary>
         public int Cover = -1;
         public List<TagView> Tags = new List<TagView>();

@@ -104,6 +104,8 @@ namespace Bastion.Engine.Tests
         public void TheyAreTalkedToFromBesideThemAndJoin()
         {
             var (_, s) = Rescue();
+            // A seat free on La Lata (nota 2, 0.14.19: with none, they trade and go: NotesOf28NovNightTests).
+            s.Mission.Seats = Squaddies(s).Count + 1;
             var vip = Survivor(s);
             var u = Squaddies(s)[0];
             Assert.Contains(AbilityIds.Talk, Abilities.AbilitiesOf(u));
@@ -177,8 +179,8 @@ namespace Bastion.Engine.Tests
         [Fact]
         public void WhoDoesntFitIsLeftBehindAndLost()
         {
-            // Two seats alone (a new game's), both taken: La Lata's zone is two tiles (T21), the squad on them, and the
-            // survivor has nowhere to stand in it: left behind, lost.
+            // Two seats alone, both taken: since the 0.14.19 (nota 2, cuadro 205) the survivor talked to doesn't join; they
+            // offer a trade and go (NotesOf28NovNightTests). Nobody is left behind, and La Lata goes as a Saqueo's, won.
             var (c, s) = Rescue(level: 0);
             Assert.Equal(2, s.Mission.Seats);
             Assert.Equal(2, s.Mission.EvacZone.Count);
@@ -187,14 +189,15 @@ namespace Bastion.Engine.Tests
             var squad = Squaddies(s);
             Assert.Equal(2, squad.Count);
             squad[0].Pos = Beside(s, vip);
-            Assert.True(Exec(s, Ability(squad[0].Id, AbilityIds.Talk)).Ok);
+            var talk = Exec(s, Ability(squad[0].Id, AbilityIds.Talk));
+            Assert.True(talk.Ok, talk.Error);
+            Assert.Single(Of<SurvivorOffersEvent>(talk.Events!));
+            Assert.True(Exec(s, new ItemCommand { Unit = squad[0].Id, Action = ItemActions.Farewell, To = vip.Id }).Ok);
             Aboard(s, squad);
             Assert.Empty(Rules.NoSeat(s));
             var r = Exec(s, new EvacCommand { Unit = squad[0].Id });
             Assert.True(r.Ok, r.Error);
-            var left = Assert.Single(Of<LeftBehindEvent>(r.Events));
-            Assert.Equal(vip.Id, left.Unit);
-            Assert.True(vip.Lost);
+            Assert.Empty(Of<LeftBehindEvent>(r.Events));
             Assert.All(squad, (x) => Assert.True(x.Evacuated));
             Assert.Equal(Outcomes.Victory, s.Outcome);
             var report = EndFight(c, s, s.Outcome!, s.OutcomeReason!);
@@ -326,6 +329,8 @@ namespace Bastion.Engine.Tests
             var walk = Paths.ComputeReach(s, u, 1_000_000, ignore: (_) => true).Cost[Grid.NodeOf(s, loose.Pos)];
             Assert.True(walk >= Runs.LooseFrom, $"{walk}");
             u.Pos = Beside(s, loose);
+            // A seat free (nota 2: with none, they trade and go).
+            s.Mission.Seats = Squaddies(s).Count + 1;
             Assert.True(Exec(s, Ability(u.Id, AbilityIds.Talk)).Ok);
             Assert.False(loose.Captive);
             foreach (var x in Squaddies(s).Concat(new[] { loose })) x.Evacuated = true;

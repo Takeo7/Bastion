@@ -80,16 +80,19 @@ namespace Bastion.Engine
         public static readonly IReadOnlyList<string> NewSpecials = new[] { NodeKinds.Hold, NodeKinds.Crossing, NodeKinds.Stealth, NodeKinds.Elite };
 
         /// <summary>
-        /// What a node of rows 2–5 is, in percent: normal 60, special 25, stops 15 (Trade 8, Event 7). The Superviviente's 5
+        /// What a node of rows 2–5 is, in percent: normal 67, special 25, the Trade's stop 8. The Superviviente's 5
         /// went to the normal ones (N3, 17/11); the Refuge's 10 too, since the Refuges are placed where they are wanted
         /// (G22: RefugesInReach).
         /// </summary>
+        /// <remarks>
+        /// No events (NodeKinds.Event) since the 0.14.19 (nota 12 del 28/11, cuadro 207: «fuera del mapa los sucesos que abren
+        /// ventana y obligan a elegir»; all of them do): their 7 to the normal fights. A map made before keeps its own.
+        /// </remarks>
         private static readonly IReadOnlyList<(string Kind, int Weight)> Mix = new[]
         {
-            (NodeKinds.Normal, 60),
+            (NodeKinds.Normal, 67),
             ("special", 25),
             (NodeKinds.Trade, 8),
-            (NodeKinds.Event, 7),
         };
 
         /// <summary>
@@ -518,12 +521,16 @@ namespace Bastion.Engine
 
         /// <summary>
         /// Whether a node's modifier (night, storm, the horde awake) is known: in sight, or, with the Radio (cuadros 164 and
-        /// 165), every node's of the chapter, those not in sight yet too.
+        /// 165), every node's of the chapter, those not in sight yet too. The Radio is Mapa ampliado's level 2 since the 0.14.19
+        /// (nota 20, cuadro 207); one bought before by itself still counts.
         /// </summary>
         public static bool ModifierSeen(CampaignState c, RunNode n)
         {
-            return Visible(c, n) || Runs.Level(c, UpgradeIds.Radio) > 0;
+            return Visible(c, n) || Runs.Level(c, UpgradeIds.Sight) >= RadioSight || Runs.Level(c, UpgradeIds.Radio) > 0;
         }
+
+        /// <summary>Mapa ampliado's level that brings the Radio's (nota 20): its second.</summary>
+        public const int RadioSight = 2;
 
         /// <summary>
         /// Whether both players see what a node is: the engine says, so both see the same. One not seen is drawn dark; the

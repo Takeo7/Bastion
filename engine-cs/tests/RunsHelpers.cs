@@ -14,16 +14,24 @@ namespace Bastion.Engine.Tests
 
         /// <summary>
         /// A new campaign alone with 4 seats, as they were before N4 (17/11): the «squad» upgrade's first level, and everyone
-        /// in the squad. Campaign.CreateRunsCampaign is the one a game starts with (2 seats).
+        /// in the squad; its 4 soldiers as they were before the 0.14.19 (nota 10: one a player since). Campaign.CreateRunsCampaign
+        /// is the one a game starts with (2 seats, a soldier a player).
         /// </summary>
-        public static CampaignState Solo(int seed = 1) => Seats4(Campaign.CreateRunsCampaign(new[] { 0 }, new Rng(seed)));
+        public static CampaignState Solo(int seed = 1) => Seats4(Campaign.CreateRunsCampaign(new[] { 0 }, new Rng(seed), Fixture));
 
         /// <summary>The same with two players: 2 soldiers each, all going out.</summary>
-        public static CampaignState Two(int seed = 1) => Seats4(Campaign.CreateRunsCampaign(Both, new Rng(seed)));
+        public static CampaignState Two(int seed = 1) => Seats4(Campaign.CreateRunsCampaign(Both, new Rng(seed), Fixture));
 
-        /// <summary>The «squad» upgrade at its first level (4 seats) and the squad that would go out with them.</summary>
+        /// <summary>The soldiers a campaign of the tests starts with: 4, as every game did before the 0.14.19 (nota 10).</summary>
+        public const int Fixture = 4;
+
+        /// <summary>
+        /// The «squad» upgrade at its first level (4 seats) and the squad that would go out with them; at Difícil, as every game
+        /// with no level was before the 0.14.19 (nota 7: Levels.Single since).
+        /// </summary>
         public static CampaignState Seats4(CampaignState c)
         {
+            c.GameLevel ??= LevelIds.Hard;
             (c.Upgrades ??= new Dictionary<string, int>())[UpgradeIds.Squad] = 1;
             c.Squad = Runs.DefaultSquad(c, c.Players);
             return c;

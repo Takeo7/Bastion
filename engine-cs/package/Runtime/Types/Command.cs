@@ -86,8 +86,15 @@ namespace Bastion.Engine
         public const string Equip = "equip";
         /// <summary>A run's soldier (H3): a gear moved within its own pack, or from its kit into it; free.</summary>
         public const string Arrange = "arrange";
+        /// <summary>
+        /// Nota 2 del 28/11 (cuadro 205): to the survivor with no seat on La Lata (MissionState.Trade), by whoever talked to them,
+        /// beside: a gear of its pack (`Gear`) for its § (Content.SellPrice), into its pack; `To` the survivor. Free.
+        /// </summary>
+        public const string Trade = "trade";
+        /// <summary>Nota 2: the trade over, the survivor goes (`To`); no `Gear`. Free.</summary>
+        public const string Farewell = "farewell";
 
-        public static readonly IReadOnlyList<string> All = new[] { Drop, Take, Give, Use, Equip, Arrange };
+        public static readonly IReadOnlyList<string> All = new[] { Drop, Take, Give, Use, Equip, Arrange, Trade, Farewell };
     }
 
     /// <summary>

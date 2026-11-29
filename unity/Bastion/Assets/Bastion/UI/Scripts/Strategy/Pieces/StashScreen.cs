@@ -71,9 +71,8 @@ namespace Bastion.UI.Strategy
             }
             if (v.Stash != null) board.SetGrid(stash, v.Stash);
             // (U2: four words, the sentence on hover.)
-            hint.text = string.IsNullOrEmpty(v.Hint) ? "" : GearText.HintShort;
-            tips.Attach(hint, v.Hint);
-            Ui.Show(hint, !string.IsNullOrEmpty(v.Hint));
+            // (No «Cómo mover» nor its help since the 0.14.19: Arturo's note 2, 28/11.)
+            Ui.Show(hint, false);
             board.SetBin(bin);
             right.Set(v.Soldiers, v.Kit);
             Ui.Show(right.Root, shown && withKit && v.Kit != null);

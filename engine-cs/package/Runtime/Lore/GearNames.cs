@@ -56,7 +56,7 @@ namespace Bastion.Engine
         /// <summary>Las cargas' charge in the pack (its help, as the antiviral's): what it is for, and that it stays in the stage.</summary>
         public static class ChargeText
         {
-            public const string Help = "Para volar el nido: se pone con «Poner la carga», desde una casilla al lado de un punto marcado. No sale de esta etapa.";
+            public const string Help = "Para volar el nido: se pone con «Poner la carga», desde una casilla al lado de un punto marcado. No sale de esta parada.";
         }
 
         /// <summary>

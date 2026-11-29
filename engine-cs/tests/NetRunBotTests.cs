@@ -66,8 +66,9 @@ namespace Bastion.Engine.Tests
         [Fact]
         public void OnTheBaseTheSuppliesGoToTheStashAndPayTheUpgradesInTurn()
         {
-            // As a game starts it: 2 seats (N4).
-            var c = Campaign.CreateRunsCampaign(Zero, new Rng(1));
+            // As a game started it before the 0.14.19 (four soldiers; one a player since, cuadro 206): 2 seats (N4), and the
+            // soldiers to fill the 4 the upgrade buys.
+            var c = Campaign.CreateRunsCampaign(Zero, new Rng(1), soldiers: 4);
             var s = Soldier(c);
             var kept = InStash(c, GearKinds.Supplies, null, 0, 0, 90);
             InPack(c, s, GearKinds.Supplies, null, 0, 0, 70);

@@ -657,6 +657,11 @@ namespace Bastion.Client
                     Refit();
                 }
             }
+            // (Those on the motorbike, again once it has moved this frame: La Lata steps in its own Update, after the row's
+            // or before it, and sat where its seat was a frame ago they trailed behind it as it drove off, further the
+            // faster it went. Arturo's note 10 of 28/11, the quick leave.)
+            foreach (var s in standers)
+                if (s.seat >= 0 && s.mounted >= 1) Ride(s);
             MoveCamera(Time.deltaTime);
             StepFaceKey();
             // The soldier of Soldados lit under the pointer (Settlement.Highlight).

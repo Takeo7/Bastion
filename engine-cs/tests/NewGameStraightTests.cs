@@ -32,8 +32,8 @@ namespace Bastion.Engine.Tests
                 var row1 = c.Run.Nodes.Where((n) => n.Row == 1).ToList();
                 Assert.Equal(row1.Max((n) => n.Next.Count), At(c).Next.Count);
                 Assert.Equal(row1.Where((n) => n.Next.Count == At(c).Next.Count).Min((n) => n.Col), At(c).Col);
-                // The rest of the four at home.
-                Assert.Equal(4, c.Soldiers.Count((s) => s.Alive));
+                // None more at home (nota 10, 0.14.19).
+                Assert.Single(c.Soldiers, (s) => s.Alive);
                 var s0 = new EngineCampaignRules().LaunchMission(c, new Rng(seed))!.Value.state;
                 Assert.Single(Out(s0));
                 // Begun already: nothing more.

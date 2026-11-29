@@ -41,6 +41,15 @@ namespace Bastion.UI.Hud
         const float TouchCardW = 82;
         const int TouchColumns = 2;
 
+        /// <summary>
+        /// With the mouse, the cards in a column on the left (note 5, 28/11): only the bust and the name; what the card had
+        /// under them (health, actions, movement) is over the figure and in the card's help.
+        /// </summary>
+        public static bool Column => !Bastion.Client.GameInput.Touch;
+        const float ColumnW = 68;
+        const float ColumnMidW = 56;
+        const float ColumnNarrowW = 42;
+
         /// <summary>Two clicks on one card within this long are a double click (seconds, unscaled: the pause doesn't hold it).</summary>
         const float DoubleClick = 0.4f;
 
@@ -66,6 +75,8 @@ namespace Bastion.UI.Hud
         public VisualElement Pack;
         /// <summary>What the picked one's card says more in its help (its whole name, its rank, its aims: UnitPanel's). Its sheet opens with a click on the sheet in the card, not on the bust (Arturo, cuadro 180).</summary>
         public Func<string> SheetHelp;
+        /// <summary>Whether the picked one has a whole sheet to open (UnitPanel.Opens: a soldier).</summary>
+        public Func<bool> SheetOpens;
         /// <summary>The sheet's width in the card, with its margin (UnitPanel.uss .unit-panel--in-card).</summary>
         const float SheetW = 196;
         VisualElement sheetHome;
@@ -117,6 +128,20 @@ namespace Bastion.UI.Hud
                 }
                 return;
             }
+            if (Column)
+            {
+                // With the mouse (Arturo's note 5, 28/11, the maqueta): a column down the left side, this player's first, each
+                // its bust and its name and no more; narrower with more than four, so that eight stand over the inventory.
+                var side = n <= 4 ? ColumnW : n <= 6 ? ColumnMidW : ColumnNarrowW;
+                plate.style.width = StyleKeyword.Auto;
+                for (var i = 0; i < n; i++)
+                {
+                    var card = Card(cards[i], side);
+                    if (i > 0) card.style.marginTop = cards[i].GroupStart ? GroupGap : Gap;
+                    host.Add(card);
+                }
+                return;
+            }
             var groups = 0;
             for (var i = 1; i < n; i++)
                 if (cards[i].GroupStart) groups++;
@@ -124,7 +149,7 @@ namespace Bastion.UI.Hud
             var width = n <= 4 ? CardW : Mathf.Max(MinW, Mathf.Floor((MaxRow - PickedMore - (n - 1) * Gap - extra) / n));
             var row = n * width + PickedMore + Mathf.Max(0, n - 1) * Gap + extra;
             // The picked one's card holds its sheet (with the mouse): the plate, that much wider.
-            var docks = UnitPanel.InCard && Sheet != null && cards.Exists(c => c.Selected);
+            var docks = UnitPanel.InCard && !Column && Sheet != null && cards.Exists(c => c.Selected);
             plate.style.width = Mathf.Max(Least, row + 2 * Padding) + (docks ? SheetW : 0);
             for (var i = 0; i < n; i++)
             {
@@ -220,27 +245,46 @@ namespace Bastion.UI.Hud
             var portrait = c.Bust ? PortraitOf?.Invoke(c.Id) : null;
             if (portrait is RenderTexture rt) face.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
             else if (portrait is Texture2D t2) face.style.backgroundImage = new StyleBackground(t2);
-            var narrow = width - (c.Selected ? PickedMore : 0) < Narrow;
+            var narrow = width - (c.Selected && !Column ? PickedMore : 0) < Narrow;
+            // In the column the bust is as tall as wide.
+            if (Column) tree.Q("bust").style.height = width - 6;
             card.EnableInClassList("squad-card--narrow", narrow);
             // The first name (or the nickname) always, as the base's Soldados (Producto, 18/11: «Anja» beside «Yuki Tanaka»
             // was all of a piece with nothing); the whole name is on the sheet over the cards.
             FitName(tree.Q<Label>("name"), !string.IsNullOrEmpty(c.Short) ? c.Short : c.Name, $"{width}|{c.Selected}|{narrow}");
-            Ui.Pips(tree.Q("hp"), c.Hp, c.MaxHp);
-            var ap = tree.Q("ap");
-            Ui.Pips(ap, c.Ap, c.ApMax);
-            // The movement left, a piece a tile, apart from the actions (Arturo, 5/11 #14).
-            var moves = tree.Q("moves");
-            if (c.MovesMax > 0) Ui.Pips(moves, c.Moves, c.MovesMax);
-            else moves.RemoveFromHierarchy();
-            if (c.Rounds)
+            if (Column)
             {
-                ap.RemoveFromClassList("pips--ap");
-                ap.AddToClassList("pips--ammo");
+                // (Only the bust and the name: note 5, 28/11.)
+                tree.Q("hp").RemoveFromHierarchy();
+                tree.Q("ap").RemoveFromHierarchy();
+                tree.Q("moves").RemoveFromHierarchy();
+            }
+            else
+            {
+                Ui.Pips(tree.Q("hp"), c.Hp, c.MaxHp);
+                var ap = tree.Q("ap");
+                Ui.Pips(ap, c.Ap, c.ApMax);
+                // The movement left, a piece a tile, apart from the actions (Arturo, 5/11 #14).
+                var moves = tree.Q("moves");
+                if (c.MovesMax > 0) Ui.Pips(moves, c.Moves, c.MovesMax);
+                else moves.RemoveFromHierarchy();
+                if (c.Rounds)
+                {
+                    ap.RemoveFromClassList("pips--ap");
+                    ap.AddToClassList("pips--ammo");
+                }
             }
             // Its states over the bust, the first two (the soldier in play while turns go one at a time first: playtest
             // 15/10 #9); all of them, with what each means, in the card's help.
             var tags = tree.Q("tags");
             var help = new List<string> { c.Name, c.Title };
+            // In the column, what the card showed in bars, in figures (the exact health, the actions, the movement left).
+            if (Column && !c.Dead && !c.Evacuated)
+            {
+                if (c.MaxHp > 0) help.Add(HudText.Squad.Health(c.Hp, c.MaxHp));
+                if (c.ApMax > 0 && !c.Rounds) help.Add(HudText.Squad.Actions(c.Ap, c.ApMax));
+                if (c.MovesMax > 0) help.Add(HudText.Squad.Movement(c.Moves, c.MovesMax));
+            }
             var shown = 0;
             // Narrow, as icons (StateIcons): two in a row, as big as the bust lets them (18 px at six, 14 at eight), «EN
             // JUEGO» left to the card's top edge; all of them, with their words, in the help.
@@ -249,7 +293,8 @@ namespace Bastion.UI.Hud
             var side = Mathf.Clamp(Mathf.Floor((width - 10 - 2) / 2), 13, 18);
             void Tag(string text, string kind, string tip, string icon = null)
             {
-                if (asIcons && icon != null && Icons(icon) != null)
+                if (Column) { }
+                else if (asIcons && icon != null && Icons(icon) != null)
                 {
                     if (shown++ < 2)
                     {
@@ -271,6 +316,8 @@ namespace Bastion.UI.Hud
                 tips.Attach(card, () =>
                 {
                     var more = SheetHelp?.Invoke();
+                    // (In the column a click on it opens its sheet: said after the rest.)
+                    if (Column && SheetOpens != null && SheetOpens()) more = (string.IsNullOrEmpty(more) ? "" : more + "\n") + HudText.Squad.SheetTip.TrimStart(' ', '·');
                     var tip = new Label(string.IsNullOrEmpty(more) ? words : words + "\n" + more);
                     tip.AddToClassList("tooltip__text");
                     return tip;
@@ -393,6 +440,9 @@ namespace Bastion.UI.Hud
             clicked = twice ? null : id;
             clickedAt = now;
             if (twice) handlers.OnLookUnit(id);
+            // In the column, a click on the one already picked opens its whole sheet, as H does (cuadro of 29/11: the sheet
+            // at the foot, which a click opened, is gone).
+            else if (Column && last?.Cards != null && last.Cards.Exists(c => c.Id == id && c.Selected) && SheetOpens != null && SheetOpens()) handlers.OnSheet(id);
             else handlers.OnSelectUnit(id);
         }
     }

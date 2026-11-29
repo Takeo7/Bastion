@@ -55,7 +55,7 @@ namespace Bastion.Engine
             var recruit = o.Stage == NodeKinds.Bitten || o.Stage == NodeKinds.Wounded;
             var split = !o.Clearing && !o.Lost && o.SplitShort.Count > 0;
             var lose = o.Clearing
-                ? run ? "Si os vais ahora, la Limpieza queda a medias: la etapa se supera sin la recompensa." : "Si os vais ahora, la Limpieza queda a medias y la misión se pierde."
+                ? run ? "Si os vais ahora, la Limpieza queda a medias: la parada se supera sin la recompensa." : "Si os vais ahora, la Limpieza queda a medias y la misión se pierde."
                 : o.Lost
                     ? recruit ? "Ya no hay recluta ni recompensa." : "Ya no hay recompensa."
                     : o.Ready || split
@@ -63,7 +63,7 @@ namespace Bastion.Engine
                         : o.Stage == NodeKinds.Boss
                             ? $"{o.Boss ?? "El jefe"} sigue en pie: si salís ahora, la expedición acaba y volvéis a la base."
                             : run
-                                ? $"El objetivo no está cumplido: si salís ahora, la etapa se supera {(recruit ? "sin recluta ni recompensa" : "sin la recompensa")}."
+                                ? $"El objetivo no está cumplido: si salís ahora, la parada se supera {(recruit ? "sin recluta ni recompensa" : "sin la recompensa")}."
                                 : "El objetivo no está cumplido: si salís ahora, la misión se pierde.";
             // In an expedition (seats counted, T24), say why: not got on yet, or no seat left (Red and Producto, 18/11).
             var boarding = o.Seats > 0;
@@ -83,8 +83,8 @@ namespace Bastion.Engine
             var group = !split
                 ? ""
                 : o.SplitShort.Count > 1 && o.Left.Count == o.SplitShort.Count && o.SplitShort.All(o.Left.Contains)
-                    ? "Sin nadie de su grupo a bordo, la etapa se supera sin la recompensa."
-                    : $"Sin {SplitText.NobodyOf(o.SplitShort)} a bordo, la etapa se supera sin la recompensa.";
+                    ? "Sin nadie de su grupo a bordo, la parada se supera sin la recompensa."
+                    : $"Sin {SplitText.NobodyOf(o.SplitShort)} a bordo, la parada se supera sin la recompensa.";
             return string.Join(" ", new[] { lose, @out, group, seat }.Where((x) => x.Length > 0));
         }
 
@@ -299,7 +299,7 @@ namespace Bastion.Engine
             /// standing go on with the expedition and what they carry; the stage without its reward).
             /// </summary>
             public static readonly string NoWay = "No hay forma de llegar " + Bus.To + ": podéis abandonar sin perder a nadie.";
-            public const string StakesRun = "Salís todos con lo que lleváis, y la expedición sigue. La etapa queda sin la recompensa.";
+            public const string StakesRun = "Salís todos con lo que lleváis, y la expedición sigue. La parada queda sin la recompensa.";
             public const string Accept = "Abandonar";
             public const string Refuse = "Seguir";
         }

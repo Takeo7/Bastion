@@ -68,7 +68,9 @@ namespace Bastion.UI.Hud
             if (k == key) return;
             key = k;
             host.Clear();
-            Ui.Show(host, view != null);
+            // With the mouse there is no sheet at the foot since the 0.14.19 (Arturo's note 6, 28/11): what it said is the
+            // picked one's card's help (Help), its gun in the inventory's «ARMA PRINCIPAL», its pack always open beside it.
+            Ui.Show(host, view != null && !InCard);
             Help = null;
             Opens = false;
             if (view == null)
@@ -97,6 +99,7 @@ namespace Bastion.UI.Hud
             Help = string.Join("\n", new[]
             {
                 string.IsNullOrEmpty(view.RankName) ? view.Name : $"{view.Name} · {view.RankName}",
+                InCard && !string.IsNullOrEmpty(view.Weapon) ? HudText.Squad.Weapon(view.Weapon) : null,
                 view.Stats.Find(s => s.Kind == "aim")?.Tip,
                 view.Stats.Find(s => s.Kind == "melee")?.Tip,
             }.Where(x => !string.IsNullOrEmpty(x)));

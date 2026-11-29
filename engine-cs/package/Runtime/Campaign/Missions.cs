@@ -171,7 +171,7 @@ namespace Bastion.Engine
         /// <remarks>`s: Pick&lt;CampaignSoldier, 'board'&gt; &amp; { appearance?: Pick&lt;Appearance, 'sex'&gt; }`.</remarks>
         public static string VeterancyName(CampaignSoldier s)
         {
-            var def = Bars.Veterancy[Bars.VeterancyRank(s.Board.Count)];
+            var def = Bars.Veterancy[Bars.VeterancyRank(Bars.Spent(s.Board))];
             return s.Appearance?.Sex == Sexes.F ? def.Female : def.Name;
         }
 

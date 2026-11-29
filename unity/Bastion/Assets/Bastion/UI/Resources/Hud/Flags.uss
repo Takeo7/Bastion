@@ -492,3 +492,28 @@
     margin-bottom: 2px;
     color: #ffffff;
 }
+
+/* ================================================================ the actions under the health (0.14.19) */
+
+/* One of ours (Arturo's note 4, 28/11): its health, and under it its actions, a line each, as wide as the health. */
+.uflag__life {
+    align-items: stretch;
+}
+
+.uflag__ap {
+    margin-top: 2px;
+    margin-right: -2px;
+}
+
+.uflag__ap .pip {
+    flex-grow: 1;
+    width: 0;
+    height: 3px;
+    margin-right: 2px;
+    border-radius: 0;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.uflag__ap .pip--on {
+    background-color: #f2a030;
+}

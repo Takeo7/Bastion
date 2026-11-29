@@ -182,7 +182,9 @@ namespace Bastion.Engine
                     Takedown(u, target!);
                     break;
                 case AbilityIds.ElbowRoom:
-                    // Hacerse sitio (docs/FASE9.md): a Slash at every enemy alongside, without a step.
+                    // Hacerse sitio (docs/FASE9.md): a Slash at every enemy alongside, without a step; one spin (nota 5, cuadro
+                    // 205): whom it reaches first, their blows after it, to be shown at once.
+                    Emit(new SpunEvent { Unit = u.Id, Targets = Abilities.BesideEnemies(S, u).Where((t) => t.Alive).Select((t) => t.Id).ToList() });
                     foreach (var t in Abilities.BesideEnemies(S, u))
                     {
                         if (Felled(u) || Over) break;
@@ -253,9 +255,11 @@ namespace Bastion.Engine
                     break;
                 case AbilityIds.Talk:
                 {
-                    // A run's Rescate (N2): they join, the talker's player's to command.
+                    // A run's Rescate (N2): they join, the talker's player's to command; with no seat for them on La Lata (nota 2,
+                    // 0.14.19), they offer § for what the talker carries, and go after.
                     var vip = Abilities.TalkTarget(S, u)!;
-                    Emit(new VipRescuedEvent { Unit = vip.Id, By = u.Id, Owner = u.Owner });
+                    if (Rules.NoSeatFor(S)) Emit(new SurvivorOffersEvent { Unit = vip.Id, By = u.Id });
+                    else Emit(new VipRescuedEvent { Unit = vip.Id, By = u.Id, Owner = u.Owner });
                     break;
                 }
                 case AbilityIds.Carry:
@@ -537,6 +541,21 @@ namespace Bastion.Engine
             if (u.Team == Teams.Xcom) BreakConcealment(ConcealReasons.Attack, u.Id, struck.Id);
             if (struck.Team == Teams.Alien) ActivatePodOf(struck, u);
             CheckOutcome();
+        }
+
+        /// <summary>
+        /// Nota 2: `u` gives the survivor of the trade its gear `gear` (RunPack.Refusal let it): its § (Content.SellPrice, as
+        /// the Trade pays, without Regateo) into its pack, where the gear was too, as a search's; with no room, at its feet.
+        /// </summary>
+        public void Trade(Unit u, string gear)
+        {
+            var placed = RunPack.InPack(u, gear)!;
+            var price = Content.SellPrice(placed.Gear, false);
+            var maker = new RunLoot.Maker(S.Run!.NextGear);
+            var pack = Gears.CloneGrid(u.Pack!);
+            pack.Items.RemoveAll((p) => p.Gear.Id == gear);
+            var (inPack, onFloor) = RunLoot.Stow(pack, RunLoot.GearOf(new Loot { Supplies = price }, S.Run, Rng, maker));
+            Emit(new TradedEvent { Unit = u.Id, To = S.Mission.Trade!.Survivor, Gear = gear, Supplies = price, Packed = inPack.Count > 0 ? inPack : null, Floor = onFloor.Count > 0 ? onFloor : null, NextGear = maker.Next });
         }
 
         public void MeleeAttack(Unit u, MeleeOption option, string ability, bool sweep = true)
@@ -1835,6 +1854,8 @@ namespace Bastion.Engine
         {
             var turn = S.Turn;
             AlienBudget = new AlienBudget { Explosives = 1, Psi = 1 };
+            // Nota 2: a survivor still trading goes as the squad's turn ends.
+            if (S.Mission.Trade != null) Emit(new SurvivorLeftEvent { Unit = S.Mission.Trade.Survivor });
             // G23.6 Evacuación: the civilians' step, as the squad's turn ends, before the dead's.
             CivilianStep();
             if (Over) return;
@@ -2124,6 +2145,16 @@ namespace Bastion.Engine
         /// Whether `slot` holds the squad's command: theirs, nobody's, or of one not here (`connected`: the room's, a seat
         /// dropped in its grace too). Who holds it acts (ExecuteCommand).
         /// </summary>
+        /// <summary>
+        /// Nota 2 del 28/11 (cuadro 205): whether a run's survivor talked to now has no seat on La Lata: the squad standing (and
+        /// aboard) fills its seats (MissionState.Seats). Not Mordido's bitten, who must be brought out (EvacWins).
+        /// </summary>
+        public static bool NoSeatFor(GameState s)
+        {
+            if (s.Run == null || s.Mission.Seats == null || s.Mission.Bitten == true) return false;
+            return s.Units.Count((u) => u.Team == Teams.Xcom && u.CampaignId != null && (u.Alive || u.Aboard == true) && u.Lost != true) >= s.Mission.Seats.Value;
+        }
+
         public static bool HoldsCommand(GameState s, int slot, IReadOnlyList<int> connected) => s.Command == slot || s.Command == null || !connected.Contains(s.Command.Value);
 
         /// <summary>

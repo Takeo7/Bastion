@@ -663,6 +663,8 @@ namespace Bastion.Client.Net
                 beaconRefused = null;
                 firewall = 0;
                 firewallAt = -100;
+                // Each game hosted says the firewall's answers once in red.log, whatever the last one said.
+                firewallSaid = "";
                 if (!LocalOnly && !alone && !LanBlind) announce = LanBeacon.Announce(host.Port, SystemInfo.deviceName, Version, room.Summary, sent: (e) =>
                 {
                     var before = beaconRefused;
@@ -1015,11 +1017,17 @@ namespace Bastion.Client.Net
         private const float NoticeSeconds = 2;
         private const float FirewallSeconds = 30;
 
+        /// <summary>What socketfilterfw last answered, as red.log has it: a line only when it changes.</summary>
+        private string firewallSaid = "";
+
         /// <summary>
         /// Whether the Mac's firewall keeps everyone out of this app (cause 5 as the host sees it): on, and blocking all or
-        /// this app. Read with socketfilterfw, which answers without being an administrator. Null when it can't be told.
+        /// this app. Read with socketfilterfw, which answers without being an administrator. The app is asked for by its
+        /// bundle and by the program inside it: the firewall lists Unity's apps by the program (Contents/MacOS/Bastion), and
+        /// says «permitted» of whatever it doesn't list, so a «Denegar» to this version was missed asking by the bundle
+        /// alone (Red, 28/11). What it answers goes to red.log when it changes. Null when it can't be told.
         /// </summary>
-        private static bool? MacFirewallShut()
+        private bool? MacFirewallShut()
         {
             const string tool = "/usr/libexec/ApplicationFirewall/socketfilterfw";
             if (Application.platform != RuntimePlatform.OSXPlayer || !File.Exists(tool)) return null;
@@ -1039,13 +1047,39 @@ namespace Bastion.Client.Net
                     return null;
                 }
             }
-            var state = Ask("--getglobalstate");
+            var state = Ask("--getglobalstate")?.Trim();
             if (state == null) return null;
-            if (!state.Contains("enabled")) return false;
-            if (Ask("--getblockall")?.Contains("set to enabled") == true) return true;
-            // Application.dataPath is the bundle's Contents.
-            var app = Directory.GetParent(Application.dataPath)?.FullName;
-            return app != null && Ask($"--getappblocked \"{app}\"")?.Contains("is blocked") == true;
+            var said = new List<string> { state };
+            bool? shut = null;
+            if (!state.Contains("enabled")) shut = false;
+            else
+            {
+                var all = Ask("--getblockall")?.Trim();
+                said.Add(all ?? "--getblockall: sin respuesta");
+                if (all?.Contains("set to enabled") == true) shut = true;
+                else
+                {
+                    // Application.dataPath is the bundle's Contents; the program is the one file in Contents/MacOS.
+                    var app = Directory.GetParent(Application.dataPath)?.FullName;
+                    var programs = Path.Combine(Application.dataPath, "MacOS");
+                    var program = Directory.Exists(programs) ? Directory.GetFiles(programs).FirstOrDefault() : null;
+                    shut = false;
+                    foreach (var asked in new[] { app, program })
+                    {
+                        if (asked == null) continue;
+                        var answer = Ask($"--getappblocked \"{asked}\"")?.Trim();
+                        said.Add(answer ?? $"--getappblocked {asked}: sin respuesta");
+                        if (answer?.Contains("is blocked") == true) shut = true;
+                    }
+                }
+            }
+            var line = string.Join(" · ", said);
+            if (line != firewallSaid)
+            {
+                firewallSaid = line;
+                log.Write($"[lan] cortafuegos del Mac: {line}{(shut == true ? " → no deja entrar" : "")}");
+            }
+            return shut;
         }
 
         /// <summary>

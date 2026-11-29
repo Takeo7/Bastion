@@ -787,8 +787,13 @@
 }
 
 /* The backpack's slots over the sheet (SquadList sets where), from its left. */
+/* (Since the 0.14.19, the maqueta of 28/11: the inventory alone at the foot's left, always there; no sheet under it.) */
 .desk .unit-pack {
+    position: relative;
+    left: 0;
     right: auto;
+    bottom: auto;
+    margin-bottom: 0;
     align-items: flex-start;
 }
 

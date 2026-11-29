@@ -619,6 +619,7 @@ namespace Bastion.Client.Units
         {
             clock += dt;
             StairBodies(dt);
+            LabWhirlNow();
             var cutaway = Map.Cutaway.Current;
             // (Out of play, a lab's: every figure stepped, as its strips have them.)
             var eye = (Application.isPlaying && !StepAll) || CullOutOfPlay ? Camera.main : null;

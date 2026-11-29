@@ -21,11 +21,12 @@ namespace Bastion.Engine.Tests
             Assert.Equal(new[] { 100 }, Content.UpgradePrices[UpgradeIds.Route]);
             Assert.Equal(new[] { 80, 160 }, Content.UpgradePrices[UpgradeIds.Engine]);
             Assert.Equal(new[] { 150, 250 }, Content.UpgradePrices[UpgradeIds.Garden]);
-            Assert.Equal(new[] { 120 }, Content.UpgradePrices[UpgradeIds.Radio]);
+            // The Radio: Mapa ampliado's second level since the 0.14.19 (nota 20), not on sale by itself.
+            Assert.False(Content.UpgradePrices.ContainsKey(UpgradeIds.Radio));
             Assert.Equal(new[] { 100, 150 }, Content.UpgradePrices[UpgradeIds.Kit]);
-            Assert.All(UpgradeIds.All, (id) => Assert.True(Content.UpgradePrices.ContainsKey(id), id));
-            // Every one has its name and its line for every level.
-            foreach (var id in UpgradeIds.All)
+            Assert.All(UpgradeIds.All.Where((id) => id != UpgradeIds.Radio), (id) => Assert.True(Content.UpgradePrices.ContainsKey(id), id));
+            // Every one on sale has its name and its line for every level.
+            foreach (var id in UpgradeIds.All.Where((id) => id != UpgradeIds.Radio))
             {
                 Assert.False(string.IsNullOrEmpty(Lore.UpgradeNames[id]));
                 for (var level = 1; level <= Content.UpgradePrices[id].Count; level++) Assert.False(string.IsNullOrEmpty(Lore.UpgradeLine(id, 2, 4, Runs.MendHeal, level)));

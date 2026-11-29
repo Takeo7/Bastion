@@ -102,7 +102,7 @@ namespace Bastion.UI.Strategy
             foreach (var s in c.Soldiers.Where(s => s.Owner == Slot && s.Alive)) v.Mine.Add(RunRow(s));
             var theirs = c.Soldiers.Where(s => s.Owner != Slot && s.Alive).ToList();
             // None of one's own left, the partner's still (N8: nobody loses; Lore's words): whose one leads, under the plate.
-            if (v.Mine.Count == 0 && theirs.Count > 0) v.Warning = Lore.LostText.NoneOfYourOwn(PlayerName(theirs[0].Owner), partner != null && partner.Connected);
+            if (v.Mine.Count == 0 && theirs.Count > 0) v.Warning = Lore.LostText.NoneOfYourOwn(PlayerName(theirs[0].Owner), partner != null && partner.Connected, State.Squad.Count > 0 ? State.Squad.Count : theirs.Count);
             if (theirs.Count > 0)
             {
                 v.PartnerHead = $"De {PlayerName(theirs[0].Owner)} · {squad.Count - myCount}";
@@ -127,7 +127,7 @@ namespace Bastion.UI.Strategy
         PickRowView RunRow(CampaignSoldier s) => new PickRowView
         {
             Id = s.Id, Name = Appearances.DisplayName(s.Name, s.Nickname), Accent = PlayerColor(s.Owner), Skills = SkillsOf(s),
-            Rank = Bars.VeterancyRank(s.Board.Count), RankTip = RankTip(s), In = State.Squad.Contains(s.Id),
+            Rank = Bars.VeterancyRank(Bars.Spent(s.Board)), RankTip = RankTip(s), In = State.Squad.Contains(s.Id),
             Enabled = s.Owner == Slot, Tip = State.Squad.Contains(s.Id) ? StrategyText.Squad.InTip : null,
             Peek = RunPeek(State, s),
         };

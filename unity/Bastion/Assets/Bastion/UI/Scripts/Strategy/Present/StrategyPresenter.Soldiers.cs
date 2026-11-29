@@ -114,7 +114,7 @@ namespace Bastion.UI.Strategy
             // With a Camposanto the fallen rest there, out of this list.
             bool Listed(CampaignSoldier s) => s.Alive || Campaign.FacilityCount(c, "memorial") == 0;
             IEnumerable<CampaignSoldier> Order(IEnumerable<CampaignSoldier> list) =>
-                list.OrderByDescending(s => s.Alive ? 1 : 0).ThenByDescending(s => s.Board.Count).ThenByDescending(s => Bars.TotalBars(s.Skills));
+                list.OrderByDescending(s => s.Alive ? 1 : 0).ThenByDescending(s => Bars.Spent(s.Board)).ThenByDescending(s => Bars.TotalBars(s.Skills));
             var mine = Order(c.Soldiers.Where(s => s.Owner == Slot && Listed(s))).ToList();
             // The other player's only while they are away, to prepare them (Ana, 21/10 #30: each sees their own).
             var theirs = Order(c.Soldiers.Where(s => s.Owner != Slot && Listed(s) && Commands(s.Owner))).ToList();
@@ -277,7 +277,7 @@ namespace Bastion.UI.Strategy
         /// <summary>A soldier by the face (Ana, 22/10 #49): the name they go by, the rank, ▲ for points, what keeps them in.</summary>
         SoldierTileView Tile(CampaignState c, CampaignSoldier s, string picked)
         {
-            var spent = s.Board.Count;
+            var spent = Bars.Spent(s.Board);
             var rank = Bars.VeterancyRank(spent);
             var t = new SoldierTileView
             {
@@ -299,7 +299,7 @@ namespace Bastion.UI.Strategy
         /// <summary>The rank's name and the points spent (veterancyBadge's title).</summary>
         static string RankTip(CampaignSoldier s)
         {
-            var spent = s.Board.Count;
+            var spent = Bars.Spent(s.Board);
             var def = Bars.Veterancy[Bars.VeterancyRank(spent)];
             return $"{(Female(s) ? def.Female : def.Name)} · {spent} {(spent == 1 ? "punto gastado" : "puntos gastados")} en el tablero";
         }
@@ -351,7 +351,7 @@ namespace Bastion.UI.Strategy
             // The strip of figures is out (Arturo, 14/11): both aims (the soldier's own, without the weapon), the will and the
             // dodge (Forma física's: Arturo, 6/11) go on the name's help.
             var dodge = Content.Templates[stats.Template].Dodge + stats.Mods.Dodge;
-            var rank = Bars.VeterancyRank(s.Board.Count);
+            var rank = Bars.VeterancyRank(Bars.Spent(s.Board));
             var moves = (int)System.Math.Round((Content.Templates[stats.Template].Mobility + stats.Mods.Mobility) * Paths.CostOrtho) / Paths.CostOrtho;
             var ap = rank >= Content.ThirdActionRank ? Content.ApPerTurn + 1 : Content.ApPerTurn;
             var v = new SoldierSheetView
@@ -558,7 +558,7 @@ namespace Bastion.UI.Strategy
         /// </summary>
         public static SkillBoardView BoardOf(CampaignSoldier s, bool editable, CampaignState c = null)
         {
-            var spent = s.Board.Count;
+            var spent = Bars.Spent(s.Board);
             var rank = Bars.VeterancyRank(spent);
             var def = Bars.Veterancy[rank];
             var reward = Lore.RankReward(rank, Female(s) ? "f" : "m");
@@ -621,7 +621,7 @@ namespace Bastion.UI.Strategy
             var m = Campaign.SquadMember(c, s);
             var t = Content.Templates[m.Template];
             var aim = Content.Templates[TemplateIds.Rookie].Aim;
-            var rank = Bars.VeterancyRank(s.Board.Count);
+            var rank = Bars.VeterancyRank(Bars.Spent(s.Board));
             var moves = (int)System.Math.Round((t.Mobility + m.Mods.Mobility) * Paths.CostOrtho) / Paths.CostOrtho;
             var gunCrit = t.Crit + m.Mods.Crit + m.Mods.GunCrit;
             var meleeCrit = t.Crit + m.Mods.Crit + m.Mods.MeleeCrit;
@@ -658,7 +658,7 @@ namespace Bastion.UI.Strategy
         static SkillsView Experience(CampaignSoldier s, bool mine)
         {
             var points = Bars.PointsLeft(s.Skills, s.Board);
-            var spent = s.Board.Count;
+            var spent = Bars.Spent(s.Board);
             var rank = Bars.VeterancyRank(spent);
             var def = Bars.Veterancy[rank];
             var reward = Lore.RankReward(rank, Female(s) ? "f" : "m");

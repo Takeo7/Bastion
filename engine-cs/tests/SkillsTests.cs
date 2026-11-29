@@ -80,7 +80,7 @@ namespace Bastion.Engine.Tests
             SameMap(Bars.NoSkills(), Bars.LearnedFrom(null));
         }
 
-        [Fact(DisplayName = "the bars › a bar that fills adds 5 to 10 % to its line and a point; two at once, two of each")]
+        [Fact(DisplayName = "the bars › a bar that fills adds 3 to 5 % to its line (5 to 10 till the 0.14.19, nota 3) and a point; two at once, two of each")]
         public void ABarThatFillsAddsGrowthAndAPoint()
         {
             var start = Bars.NoSkills();
@@ -95,8 +95,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(2, r.Bars[0].Growth.Count);
             foreach (var g in r.Bars[0].Growth)
             {
-                Assert.True(g >= 5, $"{g} >= 5");
-                Assert.True(g <= 10, $"{g} <= 10");
+                Assert.InRange(g, 3, 5);
             }
             Assert.Equal(r.Bars[0].Growth[0] + r.Bars[0].Growth[1], r.Growth[SkillIds.Shooting]);
             Assert.Equal(0, r.Growth[SkillIds.Fitness]);
@@ -150,10 +149,12 @@ namespace Bastion.Engine.Tests
             Assert.Equal(0, Bars.FighterStatsOf(skills, Bars.NoGrowth(), new string[0]).Rank);
             Assert.Equal(40, Bars.FighterStatsOf(skills, Bars.NoGrowth(), new string[0]).Will);
             var board = Bars.RandomBoard(skills, new Rng(2));
-            Assert.Equal(20, board.Count);
-            var fourteen = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(14).ToList());
+            // By the points spent (nota 4, 0.14.19: a cell costs 1 to 3 by its ring), not the cells.
+            Assert.InRange(Bars.Spent(board), 18, 20);
+            var under = Enumerable.Range(0, board.Count).Last((n) => Bars.Spent(board.Take(n).ToList()) < 15);
+            var fourteen = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(under).ToList());
             Assert.Equal((2, 60), (fourteen.Rank, fourteen.Will));
-            var fifteen = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(15).ToList());
+            var fifteen = Bars.FighterStatsOf(skills, Bars.NoGrowth(), board.Take(under + 1).ToList());
             Assert.Equal((3, 70), (fifteen.Rank, fifteen.Will));
             Assert.Equal(3, Content.ApPerTurnOf(new Unit { Team = Teams.Xcom, Rank = 3 }));
         }
@@ -177,7 +178,7 @@ namespace Bastion.Engine.Tests
             Assert.True(seen.Count > 4, $"{seen.Count} > 4");
         }
 
-        [Fact(DisplayName = "newcomers › a skirmish veteran has two to five bars in every line and every point spent")]
+        [Fact(DisplayName = "newcomers › a skirmish veteran has two to five bars in every line and every point it can spend spent")]
         public void ASkirmishVeteranHasTwoToFiveBars()
         {
             for (var seed = 1; seed <= 10; seed++)
@@ -185,8 +186,9 @@ namespace Bastion.Engine.Tests
                 var lines = Bars.VeteranSkills(new Rng(seed));
                 var board = lines.Board!;
                 foreach (var id in SkillIds.All) Assert.True(Bars.BarsOf(lines.Skills[id]).Filled >= 2, $"seed {seed}, {id}");
-                Assert.Equal(Bars.TotalBars(lines.Skills), board.Count);
-                Assert.Equal(0, Bars.PointsLeft(lines.Skills, board));
+                // Its points spent on what they pay for (nota 4: 1 to 3 a cell), none it could still buy.
+                Assert.Equal(Bars.TotalBars(lines.Skills) - Bars.PointsLeft(lines.Skills, board), Bars.Spent(board));
+                Assert.DoesNotContain(Board.Cells, (c) => Bars.UnlockBlocker(lines.Skills, board, c.Id) == null);
                 // Bought one by one, each beside the ones before.
                 for (var i = 0; i < board.Count; i++) Assert.Null(Bars.UnlockBlocker(lines.Skills, board.Take(i).ToList(), board[i]));
             }
@@ -431,7 +433,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(bar.Growth, home.Growth[SkillIds.Shooting]);
         }
 
-        [Fact(DisplayName = "a bar fills out there (Arturo, 16/10) › Forma física: dodge grows at once, +3 to +5 a bar, and health doesn't (Arturo, 6/11)")]
+        [Fact(DisplayName = "a bar fills out there (Arturo, 16/10) › Forma física: dodge grows at once, +1 to +3 a bar (nota 3, 0.14.19), and health doesn't (Arturo, 6/11)")]
         public void FormaFisicaDodgeGrowsAtOnce()
         {
             var s = StateFrom(new[] { "...." });
@@ -446,10 +448,11 @@ namespace Bastion.Engine.Tests
             Events.ApplyEvent(s, new BarFilledEvent { Unit = "s1", Skill = SkillIds.Fitness, Filled = 1, Growth = 10 });
             Assert.Equal(Bars.Grown(Bars.DodgeBase, 25) - Bars.Grown(Bars.DodgeBase, 15), u.Mods.Dodge - before);
             Assert.Equal((5, 3), (u.MaxHp, u.Hp));
-            // Every bar between 5 and 10 % of 50: 3 to 5 more, give or take the rounding of the total, as Disparo's aim.
+            // Every bar between 3 and 5 % of 50 (nota 3, half the 5 to 10 of before): 1 to 3 more, give or take the rounding of
+            // the total, as Disparo's aim.
             for (var from = 0; from <= 60; from++)
                 foreach (var roll in Bars.BarGrowth)
-                    Assert.InRange(Bars.GrowthDeltaOf(SkillIds.Fitness, from, from + roll).Mods.Dodge, 2, 6);
+                    Assert.InRange(Bars.GrowthDeltaOf(SkillIds.Fitness, from, from + roll).Mods.Dodge, 1, 3);
             Assert.Equal(Bars.Grown(Bars.DodgeBase, 45) - Bars.DodgeBase, Bars.GrowthDeltaOf(SkillIds.Fitness, 0, 45).Mods.Dodge);
             Assert.Equal(5, Bars.GrowthDeltaOf(SkillIds.Fitness, 0, 10).Mods.Dodge);
             Assert.Equal(3, Bars.GrowthDeltaOf(SkillIds.Fitness, 0, 5).Mods.Dodge);

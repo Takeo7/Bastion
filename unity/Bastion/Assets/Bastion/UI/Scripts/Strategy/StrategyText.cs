@@ -44,6 +44,10 @@ namespace Bastion.UI.Strategy
             /// <summary>The health in a run with its vest (Producto, 24/11), over the totals' line (Lore's yes, 24/11).</summary>
             public static string HpWithVest(int hp, int bare, int vest, string vestName) => $"Salud {hp}: {bare} + {vest} del {vestName.ToLowerInvariant()}";
             public const string PointsTip = "Un punto de habilidad cada vez que se llena una barra";
+            /// <summary>The board's zones (note 4, 28/11; till Lore's words): a zone's price in the legend, a cell's on its card, and that the points left don't reach it.</summary>
+            public static string Points(int n) => n == 1 ? "1 punto" : $"{n} puntos";
+            public static string Cost(int n) => $"Cuesta {Points(n)}";
+            public static string Short(int cost, int left) => $"Cuesta {cost} y le {(left == 1 ? "queda" : "quedan")} {left}";
             /// <summary>N6 (22/11; till Lore's words): over what a cell changes, and over the soldier's totals.</summary>
             public const string Gains = "Si la coges";
             public const string Totals = "Totales";
@@ -118,7 +122,7 @@ namespace Bastion.UI.Strategy
 
             // The map: Lore's own (Lore.ExpeditionText, StageName, StageLine, ModifierName, ModifierLine in the engine).
             public static string Head(int chapter) => Lore.ExpeditionText.Header(chapter);
-            public const string Choose = "Elige la siguiente etapa.";
+            public const string Choose = "Elige la siguiente parada.";
             public const string NoWay = "No queda más camino.";
             /// <summary>
             /// «Tus soldados llevan [95 and the crate].»: the words round the amount; each player pays with their own
@@ -247,12 +251,9 @@ namespace Bastion.UI.Strategy
                     case Bastion.Engine.UpgradeIds.Kit: return level <= 1 ? "Todos salen con un botiquín" : "Todos salen también con un cóctel molotov";
                     case Bastion.Engine.UpgradeIds.Trunk: return level <= 1 ? "Un baúl de 4×2 en La Lata" : "Baúl de 4×2 → 4×4";
                     case Bastion.Engine.UpgradeIds.Route: return "Volver a la base desde un Trueque";
-                    case Bastion.Engine.UpgradeIds.Engine:
-                    {
-                        var from = Bastion.Engine.Runs.EngineHordeFrom;
-                        return level <= 1 ? $"La horda, desde el turno {from[0]}" : $"La horda, desde el turno {from[level - 2]} → {from[System.Math.Min(level, from.Count) - 1]}";
-                    }
-                    case Bastion.Engine.UpgradeIds.Radio: return "Avisos de todas las etapas · +1 etapa a la vista";
+                    // (Lore's, note 13 of 28/11: said as the engine does it, none comes in those turns.)
+                    case Bastion.Engine.UpgradeIds.Engine: return Bastion.Engine.Lore.EngineShort(level);
+                    case Bastion.Engine.UpgradeIds.Radio: return "Avisos de todas las paradas · +1 parada a la vista";
                     case Bastion.Engine.UpgradeIds.Workshop: return level <= 1 ? "Hacer cargadores, flechas y cócteles" : "Hacer accesorios, a 45 §";
                     case Bastion.Engine.UpgradeIds.Garden:
                     {
@@ -263,8 +264,8 @@ namespace Bastion.UI.Strategy
                     case Bastion.Engine.UpgradeIds.Squad: return $"{seats} → {next} plazas";
                     case Bastion.Engine.UpgradeIds.Stash: return "+2 filas en el almacén";
                     case Bastion.Engine.UpgradeIds.Pack: return "+1 fila en cada mochila";
-                    case Bastion.Engine.UpgradeIds.Mend: return $"+{Bastion.Engine.Runs.MendHeal} de salud tras cada etapa";
-                    case Bastion.Engine.UpgradeIds.Sight: return "+1 etapa a la vista";
+                    case Bastion.Engine.UpgradeIds.Mend: return $"+{Bastion.Engine.Runs.MendHeal} de salud tras cada parada";
+                    case Bastion.Engine.UpgradeIds.Sight: return "+1 parada a la vista";
                     // (Lore, 25/11: the Trueque's verbs are «cambiar» and «ofrecer», never «comprar» nor «vender».)
                     case Bastion.Engine.UpgradeIds.Haggle: return $"Precios −{Bastion.Engine.Content.HaggleDiscount} % · Lo que ofreces +{Bastion.Engine.Content.HaggleSale} %";
                     default: return null;
@@ -295,7 +296,7 @@ namespace Bastion.UI.Strategy
                     case "returned": return "De vuelta a la base";
                 }
                 var objective = kind != "normal" && kind != null;
-                return won || !objective ? "Etapa superada" : "Etapa superada, sin la recompensa";
+                return won || !objective ? "Parada superada" : "Parada superada, sin la recompensa";
             }
 
             /// <summary>The reward's tile, on hover; what of it didn't fit in the packs (no «§» in the line: the crate is on the tile).</summary>
@@ -335,11 +336,11 @@ namespace Bastion.UI.Strategy
             public const string Squad = "Escuadra";
             public const string Here = "AQUÍ";
             /// <summary>The map on paper (cuadro 132): the stage card's words, the partner's mark, the legend, the squad folded.</summary>
-            public const string Go = "Ir a esta etapa";
+            public const string Go = "Ir a esta parada";
             public const string WhatHead = "Qué hay que hacer";
             public const string WhereHead = "Dónde";
             /// <summary>«Etapa 4 de 7», as the room says it (Lore, 23/11: «fila» is a word of the inside); the boss's, «7 de 7».</summary>
-            public static string Kicker(int row) => $"Etapa {row} de {Bastion.Engine.RunMap.Rows}";
+            public static string Kicker(int row) => $"Parada {row} de {Bastion.Engine.RunMap.Rows}";
             public static string Danger(int d) => $"Peligro {d}";
             public static string ProposedBy(string name) => $"Propuesta de {name}";
             public const string ProposedMine = "Tu propuesta";
@@ -347,8 +348,8 @@ namespace Bastion.UI.Strategy
             public const string KitClose = "Mapa ◂";
             public const string ChapterEnd = "Fin del capítulo";
             /// <summary>The card with none chosen, and on one under the pointer that isn't (cuadro 135; Lore's words, 23/11).</summary>
-            public const string PickHead = "Elige una etapa";
-            public static string PickHint(bool touch) => touch ? "Toca una etapa rodeada en rojo para ver qué es y elegirla." : "Haz clic en una etapa rodeada en rojo para elegirla. Pasa el puntero por cualquiera para ver qué es.";
+            public const string PickHead = "Elige una parada";
+            public static string PickHint(bool touch) => touch ? "Toca una parada rodeada en rojo para ver qué es y elegirla." : "Haz clic en una parada rodeada en rojo para elegirla. Pasa el puntero por cualquiera para ver qué es.";
             public static string ToPick(bool touch) => touch ? "Tócala para elegirla." : "Haz clic en ella para elegirla.";
             public const string LegendHead = "Leyenda";
             /// <summary>The legend: the modifiers by their name alone (Lore: «más botín» told half; the card says it whole), then the ways.</summary>
@@ -369,7 +370,7 @@ namespace Bastion.UI.Strategy
             /// </summary>
             public static string NodeName(string kind, int chapter = 1) => Safe(() => Lore.StageName(kind, chapter), kind, Unnamed);
             public static string NodeLine(string kind) => Safe(() => Lore.StageLine(kind), kind, "");
-            public const string Unnamed = "Etapa";
+            public const string Unnamed = "Parada";
 
             /// <summary>The stage's line with what is known of it (Runs.StageLine), or none for a kind without words.</summary>
             public static string StageLine(RunNode n) => Safe(() => Bastion.Engine.Runs.StageLine(n), n.Kind, "");
@@ -449,7 +450,7 @@ namespace Bastion.UI.Strategy
             public static string Mounted(IList<string> mods) => $"Lleva {Ui.List(mods)}.";
             public static string Vest(int hp, int armor) => armor > 0 ? $"+{hp} de salud y blindaje {armor}: resta {armor} de daño a cada golpe." : $"+{hp} de salud.";
             public const string MagsLine = "Recargar gasta uno. Valen para todas las armas.";
-            public const string MedicineLine = "Cura 3 de salud, en combate o entre etapas.";
+            public const string MedicineLine = "Cura 3 de salud, en combate o entre paradas.";
             public const string SuppliesLine = "Sirven para mejorar la base y para cambiar en el Trueque.";
 
             /// <summary>«Quitar la mira» (Lore: with its article, GearThe).</summary>

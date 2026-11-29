@@ -242,7 +242,7 @@ namespace Bastion.Engine
         public const string Pack = "pack";
         /// <summary>Heals 2 to everyone after each node.</summary>
         public const string Mend = "mend";
-        /// <summary>One more row of the map in sight each.</summary>
+        /// <summary>Mapa ampliado: one more row of the map in sight each; at level 2, the Radio's modifiers too (RunMap.RadioSight).</summary>
         public const string Sight = "sight";
         /// <summary>The Trade 20 % cheaper.</summary>
         public const string Haggle = "haggle";
@@ -254,7 +254,10 @@ namespace Bastion.Engine
         public const string Engine = "engine";
         /// <summary>Huerto: back from each expedition, 25 or 50 § into the stash (Runs.Garden).</summary>
         public const string Garden = "garden";
-        /// <summary>Radio: one more row of the map in sight, and every stage's modifier (RunMap.ModifierSeen).</summary>
+        /// <summary>
+        /// Radio: one more row of the map in sight, and every stage's modifier (RunMap.ModifierSeen). Not on sale since the
+        /// 0.14.19 (nota 20: Mapa ampliado's level 2); one bought before still counts.
+        /// </summary>
         public const string Radio = "radio";
         /// <summary>Botiquín de salida: out with a first aid kit in the belt, and a molotov at level 2 (Runs.Issue; Gear.Issued).</summary>
         public const string Kit = "kit";

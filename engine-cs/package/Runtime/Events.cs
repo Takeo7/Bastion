@@ -252,6 +252,28 @@ namespace Bastion.Engine
                     if (spentAll || ev.Ap >= 2) Deed(s, u.Id, DeedIds.Run);
                     break;
                 }
+                case SurvivorOffersEvent ev:
+                {
+                    // Nota 2: found, not joined; their trade open till they go.
+                    SurvivorFound(s);
+                    s.Mission.Trade = new SurvivorTrade { Survivor = ev.Unit, By = ev.By };
+                    break;
+                }
+                case TradedEvent ev:
+                {
+                    var u = UnitOf(s, ev.Unit);
+                    u.Pack?.Items.RemoveAll((p) => p.Gear.Id == ev.Gear);
+                    RunLoot.Receive(s, u, ev.Packed, ev.Floor, ev.NextGear);
+                    break;
+                }
+                case SurvivorLeftEvent ev:
+                {
+                    s.Units.RemoveAll((x) => x.Id == ev.Unit);
+                    if (s.Mission.Survivor == ev.Unit) s.Mission.Survivor = null;
+                    if (s.Mission.ObjectiveUnit == ev.Unit) s.Mission.ObjectiveUnit = null;
+                    s.Mission.Trade = null;
+                    break;
+                }
                 case DoorBrokenEvent ev:
                 {
                     // Cuadro 190: broken for good, and the one who broke it has nothing left this turn.
@@ -1551,6 +1573,7 @@ namespace Bastion.Engine
                     Pits = CopyInts(m.Pits),
                     Alley = CopyInts(m.Alley),
                     BrokenDoors = CopyInts(m.BrokenDoors),
+                    Trade = m.Trade?.Copy(),
                     KeyHolder = m.KeyHolder,
                     Key = m.Key != null ? Gears.CloneGear(m.Key) : null,
                     Reinforcements = m.Reinforcements.Select(CopyReinforcement).ToList(),

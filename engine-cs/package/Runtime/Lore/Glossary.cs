@@ -27,8 +27,10 @@ namespace Bastion.Engine
             // Of the living too since G23.5 (Arturo, cuadro 99): the Saqueador and the Cazador, never the Cabecilla.
             ["Golpe silencioso"] = "Mata siempre, sin ruido y sin romper la ocultación, a un Zombi, un Corredor, un Saqueador o un Cazador que tengas al lado, si aún no está alerta y no te tiene delante. No sirve contra el Cabecilla ni con la motosierra.",
             // M6 (Arturo, 23/11): what defence and dodge do, with their numbers (Lore.GuardText; Gameplay's rule, M5-M7.md).
-            ["Defensa"] = $"Quita puntos al acierto de quien ataca: con defensa 10, un 60 % pasa a 50 %. Se suma a la cobertura (la baja quita {Content.LowCoverBonus} y la alta, {Content.HighCoverBonus}), que solo vale contra disparos. Cubrirse da {Content.HunkerDefense} más. Vale contra todo lo que tira dado: disparos, golpes y mordiscos. No vale contra explosiones, fuego ni caídas.",
-            ["Esquiva"] = $"Convierte en rozadura una parte de lo que acierta: con esquiva 15, el 15 % de los aciertos contra ese soldado se queda en rozadura. Un crítico nunca se queda en rozadura. Se gana con las barras de Forma física y en el tablero; cubrirse da {Content.HunkerDodge} más. Vale contra disparos, golpes y mordiscos, no contra explosiones, fuego ni caídas.",
+            ["Defensa"] = $"Hace que le fallen más: quien le ataca acierta tantos puntos menos como defensa tenga. Con defensa 10, un 65 % se queda en 55 %. Se suma a la cobertura, que solo vale contra disparos (la baja quita {Content.LowCoverBonus} y la alta, {Content.HighCoverBonus}). «Cubrirse» da {Content.HunkerDefense} más. Vale contra disparos, golpes y mordiscos; no contra explosiones, fuego ni caídas.",
+            ["Esquiva"] = $"No hace que le fallen más, sino que algunos aciertos solo rocen: con esquiva 20, de cada 100 ataques que le aciertan, 20 se quedan en rozadura, con la mitad de daño. Un crítico nunca roza. Se gana con las barras de Forma física y en el tablero; «Cubrirse» da {Content.HunkerDodge} más. Vale contra disparos, golpes y mordiscos; no contra explosiones, fuego ni caídas.",
+            // Note 6 (Arturo, 28/11): what armour does, with Gameplay's figures (Aim.DamageTakenBy).
+            ["Blindaje"] = "Quita daño a cada ataque que alcanza: con blindaje 1, un golpe de 4 hace 3. A un soldado se lo da el chaleco con placas; los Acorazados lo llevan puesto. No se gasta, salvo con las armas que rompen blindaje, que lo quitan para siempre. Las caídas lo atraviesan.",
             ["Rozadura"] = "Un ataque que acierta, pero solo roza: hace la mitad de daño, como mínimo 1. Con más esquiva, salen más.",
             // Arco y ballesta (cuadro 102): the kill with arrows nobody else sees (Rules.Attack, SilentKill), and their ammunition.
             ["Tiro callado"] = "Un tiro de arco o de ballesta que mata no rompe la ocultación ni despierta al grupo del muerto, si no os ve ningún otro enemigo. Es como el golpe silencioso, pero de lejos. Si no mata, o alguien os ve, es un tiro como otro.",
@@ -39,11 +41,12 @@ namespace Bastion.Engine
             // N9 (cuadros 114, 115 and 118): the game's level, and a stage's (RunMap.DifficultyOf: more and harder groups, a bigger
             // horde, a little more found), which is another thing.
             ["Dificultad"] = "La de la partida: Fácil, Medio, Difícil o Supervivencia. Se elige al crearla y no se cambia. Cambia cuántos muertos hay, lo rápida que es la horda y cuántos suministros se encuentran y se ganan. En Supervivencia, además, las heridas no se curan al volver a la base. En todas, si no queda ningún soldado vivo, ni en la base, la partida se pierde.",
-            ["Peligro"] = "Lo dura que es una etapa: sube con la fila del mapa y con el capítulo. Con más peligro, los enemigos son más y más duros, la horda trae más muertos y se encuentran algo más de suministros. No es la dificultad de la partida.",
+            ["Peligro"] = "Lo dura que es una parada: sube con la fila del mapa y con el capítulo. Con más peligro, los enemigos son más y más duros, la horda trae más muertos y se encuentran algo más de suministros. No es la dificultad de la partida.",
             // The expeditions' boss of chapter 1 (H6).
             ["El Toro"] = "El jefe del capítulo 1: un muerto enorme que embiste y tumba. Matarlo supera el capítulo.",
             ["En el suelo"] = "Tras una embestida, el soldado queda en el suelo hasta vuestro turno: −20 de defensa y sin vigilancia. Levantarse le cuesta una acción.",
-            ["Horda"] = "Los muertos que entran por los bordes. El ruido llena el medidor, en dB: a 90 se oye llegar una oleada, que entra un turno después. Salvo en la Limpieza, además, llegan unos pocos cada turno, el doble mientras suena la alarma de un Sabotaje.",
+            // Note 9 (Arturo, 28/11; cuadro 209: «Más corta»): three lines, as Lore.HordeText.
+            ["Horda"] = HordeText.Lines[0] + " " + HordeText.Lines[1] + " " + HordeText.Lines[2],
             ["Saqueo"] = "Misión de registrar y volver con el botín. Entran zombis por los bordes, y antes cuanto más ruido hagas.",
             ["Registrar"] = "Una acción, dentro de una habitación; cada una se registra una vez. Casas: comida y medicinas. Oficinas: piezas. Tiendas: comida. Almacenes: de todo.",
             ["Cajas"] = "Hasta tres por mapa: armas, medicinas, munición o comida. Se abren con una acción, desde al lado.",
@@ -62,10 +65,11 @@ namespace Bastion.Engine
             ["Encargo"] = "Cadena de misiones y decisiones con un desenlace que se queda.",
             ["Taller de oficios"] = "Cada misión llena más las barras.",
             ["La Lata"] = "Lleva a la escuadra y la espera en la zona de evacuación. Moto, todoterreno, furgoneta y autobús: cada uno, más plazas.",
-            ["Evacuar"] = "Al llegar a una casilla de " + Bus.Name + ", el soldado sube y está a salvo; en su turno puede bajar. " + Bus.Name + " sale cuando lo pide un jugador y lo acepta el otro, o sola cuando ya están todos dentro. Quien esté fuera se pierde. En una Limpieza, salir antes de acabar es retirarse: la etapa se supera sin la recompensa.",
+            ["Evacuar"] = "Al llegar a una casilla de " + Bus.Name + ", el soldado sube y está a salvo; en su turno puede bajar. " + Bus.Name + " sale cuando lo pide un jugador y lo acepta el otro, o sola cuando ya están todos dentro. Quien esté fuera se pierde. En una Limpieza, salir antes de acabar es retirarse: la parada se supera sin la recompensa.",
             ["Recluta"] = "Quien acaba de unirse al Bastion, con un cuchillo.",
             ["Barras"] = "Seis: Disparo, Cuerpo a cuerpo, Lanzar, Curar, Registrar y Forma física. Se llenan haciendo eso mismo en los combates. Cada barra llena sube un poco su habilidad y da un punto para el tablero.",
-            ["Tablero"] = "Las habilidades de cada soldado, alrededor de su Instinto. Se compran con puntos de habilidad, al lado de una que ya tenga.",
+            // Note 4 (Arturo, 28/11): a target, its rings dearer the further out (Board.CostOf: Gameplay's).
+            ["Tablero"] = "Las habilidades de cada soldado, alrededor de su Instinto, como una diana. Se compran con puntos de habilidad, al lado de una que ya tenga. Cuestan más cuanto más lejos del centro: 1 punto en los dos primeros anillos, 2 en los tres siguientes y 3 en los dos últimos.",
             ["Veteranía"] = "Cuenta los puntos gastados en el tablero: un rango cada cinco (Novato, Fogueado, Curtido, Veterano y Superviviente). Cada rango da +10 de voluntad, y desde Veterano hay una tercera acción por turno.",
         };
     }

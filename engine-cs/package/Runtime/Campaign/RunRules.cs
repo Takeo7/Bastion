@@ -29,8 +29,12 @@ namespace Bastion.Engine
         public const int MendHeal = 2;
         /// <summary>Chapters in the game (only the first in this version).</summary>
         public const int Chapters = 3;
-        /// <summary>Soldiers each player starts with: two, or four alone.</summary>
-        public const int StartSoldiers = 2;
+        /// <summary>
+        /// Soldiers each player starts with, and gets on joining: one (nota 10 del 28/11, cuadro 206, Arturo: «quiero que cada
+        /// jugador solo tenga un soldado al principio no dos»; none more at the base: the rest come rescued). Two till the 0.14.18,
+        /// four alone.
+        /// </summary>
+        public const int StartSoldiers = 1;
 
         public static int Level(CampaignState c, string upgrade)
         {

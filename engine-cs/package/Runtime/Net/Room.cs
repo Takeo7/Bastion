@@ -225,7 +225,7 @@ namespace Bastion.Net
             if (copy == null) return $"La partida guardada no se ha podido abrir, ni ninguna de sus copias. Hay que empezar una nueva.{aside}";
             var from = !stage.Success ? "la copia anterior"
                 : stage.Groups[1].Value == "0" ? "la copia del principio"
-                : $"la copia de cuando llevabais {stage.Groups[1].Value} {(stage.Groups[1].Value == "1" ? "etapa jugada" : "etapas jugadas")}";
+                : $"la copia de cuando llevabais {stage.Groups[1].Value} {(stage.Groups[1].Value == "1" ? "parada jugada" : "paradas jugadas")}";
             return $"La partida guardada no se ha podido abrir. Se sigue desde {from}.{aside}";
         }
 
@@ -860,7 +860,7 @@ namespace Bastion.Net
                         // Not over a campaign mission left half played: it would be lost, and played again.
                         if (PausedMission() != null)
                         {
-                            Send(seat.Socket!, new ErrorMessage { Message = "Antes, acabad la etapa a medias: «Continuar»." });
+                            Send(seat.Socket!, new ErrorMessage { Message = "Antes, acabad la parada a medias: «Continuar»." });
                             return;
                         }
                         if (m.Veterans != null) skirmishVeterans = m.Veterans.Value;
@@ -892,7 +892,7 @@ namespace Bastion.Net
                 {
                     // From the lobby; or from the base of a game lost (N8, Gameplay 22/11: «empezar otra»), all its orders refused.
                     if (!(phase == RoomPhases.Lobby || (phase == RoomPhases.Base && campaign?.Outcome != null)) || campaignRules == null) return;
-                    // N9 (cuadro 114): a level the room doesn't know starts nothing (none: Difícil, as before).
+                    // N9 (cuadro 114): a level the room doesn't know starts nothing (none: Levels.Single, since the 0.14.19).
                     if (m.Level != null && !LevelIds.All.Contains(m.Level))
                     {
                         store.Log($"[campaña] {seat.Name}: nueva partida con un nivel que no existe («{m.Level}»): no se empieza.");

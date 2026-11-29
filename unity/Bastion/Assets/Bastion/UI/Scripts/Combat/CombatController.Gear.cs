@@ -52,6 +52,13 @@ namespace Bastion.UI.Combat
             if (live)
                 foreach (var o in v.Units.Where(o => o.Id != u.Id && o.Alive && o.Team == Teams.Xcom && !o.Captive && o.Pack != null && Aim.InMeleeReach(v, u.Pos, o.Pos)))
                     view.Give.Add(new GearSlotView { Owner = o.Id, Slot = "give", Label = o.Name.Split(' ')[0].ToUpperInvariant(), W = 2, H = 1, Mine = true });
+            // The survivor with no seat (note 2, 28/11): whoever talked to them gives them things of the pack for supplies.
+            if (live && v.Mission.Trade is SurvivorTrade trade && trade.By == u.Id && UnitById(v, trade.Survivor) is Unit survivor)
+            {
+                view.Trade = new GearSlotView { Owner = survivor.Id, Slot = "trade", Label = HudText.Pack.TradeHere, W = 2, H = 1, Mine = true };
+                view.TradeName = survivor.Name.Split(' ')[0];
+                view.TradeTo = survivor.Id;
+            }
             return view;
         }
 
@@ -88,6 +95,7 @@ namespace Bastion.UI.Combat
             var onFloor = RunPack.OnFloor(State, m.Gear) != null;
             var inKit = RunPack.SlotOf(u, m.Gear) != null;
             if (m.Slot == "give") return inPack ? new ItemCommand { Unit = u.Id, Action = ItemActions.Give, Gear = m.Gear, To = m.To } : null;
+            if (m.Slot == "trade") return inPack ? new ItemCommand { Unit = u.Id, Action = ItemActions.Trade, Gear = m.Gear, To = m.To } : null;
             if (m.To == Floor) return inPack ? new ItemCommand { Unit = u.Id, Action = ItemActions.Drop, Gear = m.Gear } : null;
             if (m.To != u.Id) return null;
             if (m.Slot == KitSlots.Pack)
@@ -144,6 +152,9 @@ namespace Bastion.UI.Combat
             }
             foreach (var o in near)
                 list.Add(new GearActionView { Id = "give:" + o.Id, Label = HudText.Pack.GiveTo(o.Name.Split(' ')[0]), Why = Why(new ItemCommand { Unit = u.Id, Action = ItemActions.Give, Gear = gear, To = o.Id }) });
+            // The survivor's trade open with this one: what they give for it (the Trueque's price, Content.SellPrice), or why not.
+            if (State.Mission.Trade is SurvivorTrade trade && trade.By == u.Id)
+                list.Add(new GearActionView { Id = "trade:" + trade.Survivor, Label = HudText.Pack.TradeFor(Content.SellPrice(placed.Gear, false)), Why = Why(new ItemCommand { Unit = u.Id, Action = ItemActions.Trade, Gear = gear, To = trade.Survivor }) });
             list.Add(new GearActionView { Id = "drop", Label = HudText.Pack.DropIt, Why = Why(new ItemCommand { Unit = u.Id, Action = ItemActions.Drop, Gear = gear }) });
             return list;
         }
@@ -159,6 +170,7 @@ namespace Bastion.UI.Combat
             {
                 case "use": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Use, Gear = gear, To = to }); break;
                 case "give": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Give, Gear = gear, To = to }); break;
+                case "trade": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Trade, Gear = gear, To = to }); break;
                 case "drop": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Drop, Gear = gear }); break;
             }
         }

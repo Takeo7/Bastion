@@ -147,7 +147,7 @@ namespace Bastion.Engine.Tests
             Assert.Contains(log, (l) => l.StartsWith("[save] Tampoco arranca ") && l.Contains("save.anterior.json"));
             var ana = Join(room, "t-ana");
             Assert.Equal("t-ana", (string?)ana.Take("welcome").Single()["token"]);
-            Assert.StartsWith("La partida guardada no se ha podido abrir. Se sigue desde la copia de cuando llevabais 3 etapas jugadas.", (string?)ana.Take("room").Last()["restored"]);
+            Assert.StartsWith("La partida guardada no se ha podido abrir. Se sigue desde la copia de cuando llevabais 3 paradas jugadas.", (string?)ana.Take("room").Last()["restored"]);
         }
 
         [Fact]

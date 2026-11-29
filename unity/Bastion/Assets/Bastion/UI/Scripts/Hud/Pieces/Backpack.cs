@@ -40,7 +40,10 @@ namespace Bastion.UI.Hud
         /// <summary>Whether its menu is open.</summary>
         public bool MenuOpen => menu != null;
 
-        static bool pockets;
+        static bool pockets = Always;
+
+        /// <summary>With the mouse the inventory is always there, bottom left (Arturo's note 7, 28/11): no key opens it.</summary>
+        public static bool Always => !Bastion.Client.GameInput.Touch;
 
         /// <summary>
         /// The pockets' slots shown (Ana, 7/11 #13: only once the backpack's mark is pressed, and bigger); kept from soldier
@@ -51,6 +54,7 @@ namespace Bastion.UI.Hud
             get => pockets;
             set
             {
+                if (Always) value = true;
                 if (pockets == value) return;
                 pockets = value;
                 if (!pockets) Shut();
@@ -194,6 +198,33 @@ namespace Bastion.UI.Hud
                 Gear.SetGrid(Ui.El("runpack-grid", floor), run.Floor);
             }
             if (!pockets) return;
+            if (Always)
+            {
+                // One plate (the maqueta of 28/11), the pack under what is worn, not to its right (Arturo, cuadro 209 of
+                // 29/11: «la mochila ocupa mucho espacio hacia la derecha»): Equipo on top; under it Mochila, and beside it
+                // Dar a and the survivor's trade when there is either.
+                var plate = Ui.El("runpack-section runpack-bar", host);
+                var equip = Ui.El("runpack-group", plate);
+                var bar = Ui.El("runpack-row", plate);
+                Ui.Text(HudText.Pack.KitHead, "runpack-label font-title", equip);
+                var places = Ui.El("runpack-kit", equip);
+                foreach (var s in run.Kit) Gear.SetSlot(Ui.El("runpack-place runpack-place--" + s.Slot, places), s);
+                if (run.Pack != null)
+                {
+                    var sack = Ui.El("runpack-group", bar);
+                    Ui.Text(HudText.Pack.PackHead, "runpack-label font-title", sack);
+                    Gear.SetGrid(Ui.El("runpack-grid", sack), run.Pack);
+                }
+                if (run.Give.Count > 0)
+                {
+                    var to = Ui.El("runpack-group", bar);
+                    Ui.Text(HudText.Pack.GiveHead, "runpack-label font-title", to);
+                    var give = Ui.El("runpack-give", to);
+                    foreach (var s in run.Give) Gear.SetSlot(Ui.El("runpack-place", give), s);
+                }
+                TradeGroup(run, Ui.El("runpack-group", bar));
+                return;
+            }
             var body = Ui.El("runpack-section", host);
             Ui.Text(HudText.Pack.KitHead, "runpack-label font-title", body);
             var kit = Ui.El("runpack-kit", body);
@@ -206,9 +237,31 @@ namespace Bastion.UI.Hud
                 var give = Ui.El("runpack-give", body);
                 foreach (var s in run.Give) Gear.SetSlot(Ui.El("runpack-place", give), s);
             }
-            // How things are handled, as the Almacén's line (Pruebas, 24/11: Mayús + clic from the floor always to the pack).
-            // (U2: four words, the sentence on hover.)
-            if (!Bastion.Client.GameInput.Touch) tips.Attach(Ui.Text(Bastion.UI.Gear.GearText.HintShort, "runpack-hint", body), HudText.Pack.Hint);
+            // (No «Cómo mover» nor its help since the 0.14.19: Arturo's note 8, 28/11.)
+            TradeGroup(run, body);
+        }
+
+        /// <summary>
+        /// The survivor with no seat's trade (note 2, 28/11), after «Dar a»: under their name, the place a thing of the pack
+        /// is let go on for supplies (what they give for it, in the thing's own orders), and the key that sends them off.
+        /// </summary>
+        void TradeGroup(RunPackView run, VisualElement into)
+        {
+            if (run.Trade == null)
+            {
+                if (into.childCount == 0) into.RemoveFromHierarchy();
+                return;
+            }
+            Ui.Text(HudText.Pack.TradeHead(run.TradeName), "runpack-label font-title", into);
+            var place = Ui.El("runpack-place runpack-place--trade", into);
+            Gear.SetSlot(place, run.Trade);
+            tips.Attach(place, HudText.Pack.TradeTip);
+            var to = run.TradeTo;
+            var off = new Button(() => handlers.OnItem(new PackOrder { Action = "farewell", To = to })) { text = HudText.Pack.Farewell };
+            off.AddToClassList("runpack-farewell");
+            off.SetEnabled(string.IsNullOrEmpty(pack.Locked));
+            tips.Attach(off, HudText.Pack.FarewellTip(run.TradeName));
+            into.Add(off);
         }
 
         /// <summary>

@@ -13,11 +13,17 @@ namespace Bastion.Engine.Tests
     public class GameLevelTests
     {
         [Fact]
-        public void FourLevelsHardWhenMissingAndHardIsToday()
+        public void FourLevelsAndTheOnlyModeWhenMissing()
         {
             Assert.Equal(new[] { LevelIds.Easy, LevelIds.Medium, LevelIds.Hard, LevelIds.Survival }, LevelIds.All);
-            var c = Solo();
+            // Nota 7 (0.14.19, cuadro 205): no level chosen, the only mode, Fácil's dead and horde and Difícil's loot; one saved
+            // with its level, that one.
+            var c = Campaign.CreateRunsCampaign(Zero, new Rng(1));
             Assert.Null(c.GameLevel);
+            Assert.Same(Levels.Single, Levels.Of(c));
+            Assert.Equal((0.6, 0.5, 1.0, false), (Levels.Single.Dead, Levels.Single.Horde, Levels.Single.Loot, Levels.Single.Wounds));
+            Assert.DoesNotContain(Levels.Single.Id, LevelIds.All);
+            c.GameLevel = LevelIds.Hard;
             Assert.Same(Levels.All[LevelIds.Hard], Levels.Of(c));
             var hard = Levels.All[LevelIds.Hard];
             Assert.Equal((1.0, 1.0, 1.0, false), (hard.Dead, hard.Horde, hard.Loot, hard.Wounds));

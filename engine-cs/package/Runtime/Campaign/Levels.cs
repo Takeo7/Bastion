@@ -44,8 +44,16 @@ namespace Bastion.Engine
             [LevelIds.Survival] = new LevelDef { Id = LevelIds.Survival, Dead = 1.25, Horde = 1.3, Loot = 0.75, Wounds = true },
         };
 
-        /// <summary>A game's level (hard when missing: every game made before).</summary>
-        public static LevelDef Of(CampaignState c) => c.GameLevel != null && All.TryGetValue(c.GameLevel, out var def) ? def : All[LevelIds.Hard];
+        /// <summary>
+        /// The mode of a game with no level (nota 7 del 28/11, cuadro 205, Arturo: «quiero quitar las dificultades de momento,
+        /// desactiva esa parte pero no la elimines. Pero quiero establecer el modo por defecto con la misma cantidad de zombies
+        /// que en facil pero el loot de dificil»): Fácil's dead and horde, Difícil's loot, no wounds carried. Since the 0.14.19 no
+        /// level is chosen, so every new game plays it; one saved with its level keeps that one. Its id is no level's.
+        /// </summary>
+        public static readonly LevelDef Single = new LevelDef { Id = "single", Dead = All[LevelIds.Easy].Dead, Horde = All[LevelIds.Easy].Horde, Loot = All[LevelIds.Hard].Loot };
+
+        /// <summary>A game's level: the one it was made with; with none (every game since the 0.14.19, and those before N9), Single.</summary>
+        public static LevelDef Of(CampaignState c) => c.GameLevel != null && All.TryGetValue(c.GameLevel, out var def) ? def : Single;
 
         /// <summary>
         /// A fight's groups of the dead for the level (RunFights.Launch): as many as its share makes of them, never fewer than

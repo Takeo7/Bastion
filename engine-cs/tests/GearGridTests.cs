@@ -106,7 +106,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(12, Content.Haggled(15, true));
             Assert.Equal(new[] { 40, 150, 300 }, Content.UpgradePrices[UpgradeIds.Squad]);
             Assert.Equal(new[] { 80, 160, 240 }, Content.UpgradePrices[UpgradeIds.Stash]);
-            Assert.All(UpgradeIds.All, (id) => Assert.True(Content.UpgradePrices.ContainsKey(id)));
+            Assert.All(UpgradeIds.All.Where((id) => id != UpgradeIds.Radio), (id) => Assert.True(Content.UpgradePrices.ContainsKey(id)));
         }
 
         // -------------------------------------------------------------- the grids

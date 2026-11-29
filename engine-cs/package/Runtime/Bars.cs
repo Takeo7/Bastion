@@ -164,8 +164,11 @@ namespace Bastion.Engine
         /// <summary>The first bar takes BAR_FIRST, and every next one BAR_STEP more.</summary>
         public const int BarFirst = 10;
         public const int BarStep = 5;
-        /// <summary>What a bar adds to its line's stat when it fills, in percent, at random between these.</summary>
-        public static readonly IReadOnlyList<int> BarGrowth = new[] { 5, 10 };
+        /// <summary>
+        /// What a bar adds to its line's stat when it fills, in percent, at random between these. 5–10 till the 0.14.18; half
+        /// since (nota 3 del 28/11, cuadro 205, Arturo: «Bajalo a la mitad el premio»), 2.5–5 rounded up.
+        /// </summary>
+        public static readonly IReadOnlyList<int> BarGrowth = new[] { 3, 5 };
 
         /// <summary>Experience the `n`-th bar of a line takes (0 is the first).</summary>
         public static int BarCost(int n)
@@ -187,7 +190,7 @@ namespace Bastion.Engine
             return new BarProgress { Filled = filled, Into = xp - BarsCost(filled), Need = BarCost(filled) };
         }
 
-        /// <summary>What a bar adds when it fills: 5 to 10 % (BAR_GROWTH), at random.</summary>
+        /// <summary>What a bar adds when it fills: 3 to 5 % (BarGrowth), at random.</summary>
         public static int RollGrowth(Rng rng)
         {
             return rng.Range(BarGrowth[0], BarGrowth[1]);
@@ -346,7 +349,7 @@ namespace Bastion.Engine
                 if (c.Spare == null) continue;
                 foreach (var e in c.Spare) if (charges.ContainsKey(e.Key)) charges[e.Key] += e.Value;
             }
-            var rank = VeterancyRank(cells.Count);
+            var rank = VeterancyRank(Spent(board));
             return new FighterStats { Template = TemplateIds.Rookie, Mods = mods, MaxHp = maxHp, Charges = charges, Will = VeteranWill(rank) + mods.Will, Armor = armor, Perks = perks, Rank = rank };
         }
 
@@ -372,11 +375,14 @@ namespace Bastion.Engine
 
         // -------------------------------------------------------------- the board
 
-        /// <summary>Skill points: one for every bar filled, less the cells unlocked on the board.</summary>
+        /// <summary>Skill points: one for every bar filled, less what the cells unlocked on the board cost (Spent).</summary>
         public static int PointsLeft(Skills skills, IReadOnlyList<string> board)
         {
-            return Math.Max(0, TotalBars(skills) - board.Count);
+            return Math.Max(0, TotalBars(skills) - Spent(board));
         }
+
+        /// <summary>The skill points spent on the board: its cells' costs (Board.CostOf, nota 4; a point each till the 0.14.18). Veterancy goes by them.</summary>
+        public static int Spent(IReadOnlyList<string> board) => board.Sum(Board.CostOf);
 
         /// <summary>
         /// Why a soldier can't unlock `id` now (docs/FASE10.md §6), or null: beside the
@@ -387,7 +393,7 @@ namespace Bastion.Engine
             if (!Board.BoardCells.ContainsKey(id)) return "Esa casilla no existe.";
             if (id == Board.Core || board.Contains(id)) return "Ya la tiene.";
             if (!Board.WithinReach(board, id)) return "Tiene que estar al lado de una que ya tenga.";
-            if (PointsLeft(skills, board) < 1) return "No le quedan puntos de habilidad: se gana uno cada vez que se llena una barra.";
+            if (PointsLeft(skills, board) < Board.CostOf(id)) return Board.CostOf(id) == 1 || PointsLeft(skills, board) == 0 ? "No le quedan puntos de habilidad: se gana uno cada vez que se llena una barra." : $"Le faltan puntos de habilidad: cuesta {Board.CostOf(id)} y le {(PointsLeft(skills, board) == 1 ? "queda" : "quedan")} {PointsLeft(skills, board)}. Se gana uno cada vez que se llena una barra.";
             return null;
         }
 

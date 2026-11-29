@@ -15,7 +15,7 @@ namespace Bastion.UI.Start
         // «Salir de Bastión»; Producto's table, Lore to review.)
         public const string Continue = "Continuar";
         /// <summary>Under it, the saved game's chapter and level (cuadro 125).</summary>
-        public static string SavedLine(int chapter, string level) => $"Capítulo {System.Math.Max(1, chapter)} · {level}";
+        public static string SavedLine(int chapter, string level) => Bastion.UI.Hud.LevelPicker.Asked ? $"Capítulo {System.Math.Max(1, chapter)} · {level}" : $"Capítulo {System.Math.Max(1, chapter)}";
         public const string New = "Nueva partida";
         public const string Two = "Multijugador";
         public const string Settings = "Ajustes";

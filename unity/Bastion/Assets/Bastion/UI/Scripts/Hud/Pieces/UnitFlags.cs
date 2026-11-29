@@ -654,7 +654,13 @@ namespace Bastion.UI.Hud
                 gauge.Add(new EyeMark("uflag__gauge-eye uflag__gauge-eye--" + f.Eye, f.Eye == "closed"));
                 Ui.Pips(Ui.El("uflag__gauge-life", gauge), f.Hp, f.MaxHp);
             }
-            else Ui.Pips(Ui.El("pips pips--hp", row), f.Hp, f.MaxHp);
+            else
+            {
+                // One of ours: its actions under its health, a line each, as wide (Arturo's note 4, 28/11).
+                var life = Ui.El("uflag__life", row);
+                Ui.Pips(Ui.El("pips pips--hp", life), f.Hp, f.MaxHp);
+                if (f.ApMax > 0) Ui.Pips(Ui.El("pips pips--ap uflag__ap", life), f.Ap, f.ApMax);
+            }
             if (f.Armor > 0)
             {
                 var armor = Ui.El("uflag__armor", row);

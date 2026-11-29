@@ -113,6 +113,19 @@ namespace Bastion.Engine
     }
 
     /// <summary>G23.6: a civilian of an Evacuación (MissionState.Civilians): its unit, its circle while hidden, found or not, its panics.</summary>
+    /// <summary>
+    /// Nota 2 del 28/11 (cuadro 205; Arturo: «ese personaje habla contigo y te propone que le des algo y te ofrece suministros
+    /// a cambio y se va despues del intercambio»): a run's survivor talked to with no seat for them on La Lata: who (`Survivor`)
+    /// and who talked to them (`By`), who may give them what they carry for § till they go (SurvivorLeftEvent).
+    /// </summary>
+    public sealed class SurvivorTrade
+    {
+        public string Survivor { get; set; } = "";
+        public string By { get; set; } = "";
+
+        public SurvivorTrade Copy() => new SurvivorTrade { Survivor = Survivor, By = By };
+    }
+
     public sealed class CivilianSpot
     {
         public string Unit { get; set; } = "";
@@ -345,6 +358,8 @@ namespace Bastion.Engine
         public List<int>? Alley { get; set; }
         /// <summary>Cuadro 190: the doors the dead broke (DoorBrokenEvent), by node: open for good, nobody closes them. Missing: none.</summary>
         public List<int>? BrokenDoors { get; set; }
+        /// <summary>Nota 2 (0.14.19): the survivor's trade open (SurvivorOffersEvent), till they go. Missing: none.</summary>
+        public SurvivorTrade? Trade { get; set; }
         /// <summary>G23.1: the unit the key is on (one of the dead in uniform), its body's to search for it.</summary>
         public string? KeyHolder { get; set; }
         /// <summary>

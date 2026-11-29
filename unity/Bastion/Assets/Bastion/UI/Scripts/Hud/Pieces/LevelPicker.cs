@@ -24,6 +24,13 @@ namespace Bastion.UI.Hud
 
         public string Level { get; private set; }
 
+        /// <summary>
+        /// Whether a new game asks its level (Arturo's note 7, 28/11; cuadro 205): off since the 0.14.19, not deleted. Off,
+        /// a new game is sent no level (the engine's Levels.Single), no screen shows the cards, and no line says a game's
+        /// level; a game saved before keeps the one it was started at.
+        /// </summary>
+        public static readonly bool Asked = false;
+
         public LevelPicker(string level)
         {
             Root = new VisualElement { name = "levels" };

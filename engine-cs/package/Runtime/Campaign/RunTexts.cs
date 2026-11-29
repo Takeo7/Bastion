@@ -29,8 +29,8 @@ namespace Bastion.Engine
         public const string UnmountAtBase = "Los accesorios se quitan en la base.";
         public const string StashFull = "No cabe en el almacén.";
         public const string NotUsable = "Eso no se usa así.";
-        public const string BetweenNodes = "Solo entre etapas.";
-        public const string LearnInFight = "Se aprende entre etapas, no en combate.";
+        public const string BetweenNodes = "Solo entre paradas.";
+        public const string LearnInFight = "Se aprende entre paradas, no en combate.";
         public const string FullHealth = "No le falta salud.";
         public const string NotInSquad = "No está en la escuadra.";
         public const string NoRun = "No hay ninguna expedición en marcha.";
@@ -40,10 +40,10 @@ namespace Bastion.Engine
         public const string UpgradeAtBase = "Las mejoras se hacen en la base.";
         public const string EmptySquad = "La escuadra está vacía.";
         public const string PickOwn = "Solo puedes elegir a tus soldados.";
-        public const string NotChoosing = "Ahora no toca elegir etapa.";
-        public const string NoNode = "Esa etapa no existe.";
-        public const string NotNext = "Desde aquí no se llega a esa etapa.";
-        public const string NotSeen = "Esa etapa aún no se ve.";
+        public const string NotChoosing = "Ahora no toca elegir parada.";
+        public const string NoNode = "Esa parada no existe.";
+        public const string NotNext = "Desde aquí no se llega a esa parada.";
+        public const string NotSeen = "Esa parada aún no se ve.";
         public const string EndFromMap = "Solo se vuelve a la base desde el mapa.";
         /// <summary>
         /// G22 (Arturo, 18/11, cuadro 72): back to the base only from a Refugio, or by itself once the chapter's boss is
@@ -66,7 +66,7 @@ namespace Bastion.Engine
         public const string NoScrap = "Hace falta la mejora «Chatarrero».";
         public const string ScrapStashOnly = "El chatarrero solo cambia lo del almacén.";
         public static string Scrapped(string what, int supplies) => $"El chatarrero da {supplies} § por {what}.";
-        public const string NotAtStop = "No estáis en una parada.";
+        public const string NotAtStop = "Aquí no hay nada que elegir.";
         public const string NothingToAnswer = "Aquí no hay nada que responder.";
         public const string Answered = "Eso ya está respondido.";
         public const string NoOption = "Esa opción no existe.";
@@ -119,7 +119,7 @@ namespace Bastion.Engine
 
         public static string UpgradeText(string id, int price) => $"hacer la mejora «{UpgradeNames[id]}» ({price} §)";
         public static string StartRunText(int chapter) => $"partir de expedición al capítulo {chapter}";
-        public static string ChooseNodeText(RunNode n) => $"elegir la etapa «{FightName(n)}»";
+        public static string ChooseNodeText(RunNode n) => $"elegir la parada «{FightName(n)}»";
         public static string AnswerText(StopState stop, int option) => $"elegir «{EventOption(stop.Event ?? "", option)}»";
         public static string Upgraded(string id, int level) => $"Nueva mejora: {UpgradeNames[id]}, nivel {level}.";
         public static string RunStarted(int chapter) => $"Parte la escuadra: expedición al capítulo {chapter}.";

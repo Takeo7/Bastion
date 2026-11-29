@@ -581,8 +581,9 @@ namespace Bastion.Engine.Tests
         {
             var c = Campaign.CreateCampaign(new[] { 0 }, new Rng(5));
             var s = c.Soldiers[0];
-            // Three bars of Disparo and two of Cuerpo a cuerpo: five points; four spent, still Novato.
-            s.Skills = SkillsWith(("shooting", Bars.BarsCost(3)), ("melee", Bars.BarsCost(2)));
+            // Five bars of Disparo and four of Cuerpo a cuerpo: nine points, for the four cells at what their rings cost
+            // (nota 4, 0.14.19: 1 to 3 a cell; three and two bars, five points, did when every cell cost one).
+            s.Skills = SkillsWith(("shooting", Bars.BarsCost(5)), ("melee", Bars.BarsCost(4)));
             s.Growth = GrowthWith(("shooting", 25), ("melee", 20));
             foreach (var cell in new[] { "steadyHand", "lightTrigger", "aimedShot", "grip" }) Run(c, new UnlockCommand { Soldier = s.Id, Cell = cell }, 0, new[] { 0 });
             // Plate armour made by the Taller (docs/FASE4.md): everyone wears it, whatever their veterancy.
@@ -593,7 +594,8 @@ namespace Bastion.Engine.Tests
             var member = Campaign.SquadMember(c, s);
             Assert.Equal(1, member.WeaponTier);
             Assert.Equal(2, member.ArmorTier);
-            Assert.Equal(0, member.Rank);
+            Assert.Equal(4, s.Board.Count);
+            Assert.Equal(Bars.VeterancyRank(Bars.Spent(s.Board)), member.Rank);
             Assert.Equal(new[] { "aimedShot" }, member.Perks);
             // 55 (60 until 31/10) grown 25 % is 68.75, and +3 of Pulso firme; 55 grown 20 % is 66, and +3 of Buen agarre.
             Assert.Equal(17, member.Mods.GunAim);
@@ -601,7 +603,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(14, member.Mods.MeleeAim);
             Assert.Equal(0, member.Mods.Damage);
             Assert.Equal(5 + 2, member.MaxHp);
-            Assert.Equal(Bars.VeteranWill(0), member.Will);
+            Assert.Equal(Bars.VeteranWill(member.Rank), member.Will);
 
             var mission = Setup.CreateMission(new MissionOptions { Map = MapSource.Handmade("plaza"), Slots = new List<int> { 0 }, Rng = new Rng(1), Squad = new List<SquadMember> { member } });
             var shooter = mission.Units.First((u) => u.CampaignId == s.Id);

@@ -38,7 +38,7 @@ namespace Bastion.UI.Start
         public const string Back = "Volver";
         public const string AskAgain = "¿Empezar de cero?";
         public const string AskAlone = "¿Empezar sin el otro jugador?";
-        public const string AloneText = "El otro jugador aún no ha entrado. Puedes empezar igualmente: cuando entre, tomará el mando de 4 soldados.";
+        public const string AloneText = "El otro jugador aún no ha entrado. Puedes empezar igualmente: cuando entre, uno de sus soldados se suma a la expedición desde el siguiente combate.";
         public const string Cancel = "Cancelar";
         public const string Wait = "Esperar";
         public const string StartAgain = "Empezar de cero";
@@ -50,8 +50,8 @@ namespace Bastion.UI.Start
             // The runs (Red, 16/11: Chapter is 0 in a campaign of before; Lore's words, TEXTOS-GUARDADO.md).
             if (s.Chapter > 0)
             {
-                if (s.InMission != null) return $"Capítulo {s.Chapter} · Etapa a medias: {s.InMission}";
-                var where = s.Row == null ? "En la base" : s.Row == 0 ? "Antes de la etapa 1" : $"Etapa {s.Row} de {Bastion.Engine.RunMap.Rows}";
+                if (s.InMission != null) return $"Capítulo {s.Chapter} · Parada a medias: {s.InMission}";
+                var where = s.Row == null ? "En la base" : s.Row == 0 ? "Antes de la parada 1" : $"Parada {s.Row} de {Bastion.Engine.RunMap.Rows}";
                 return $"Capítulo {s.Chapter} · {where} · {(s.Soldiers == 1 ? "1 soldado" : $"{s.Soldiers} soldados")} · {s.Supplies} §";
             }
             if (s.InMission != null) return $"Misión a medias: {s.InMission}";
@@ -60,7 +60,7 @@ namespace Bastion.UI.Start
         }
 
         /// <summary>«Etapa a medias: Saqueo · Campo»: a stage left half played (also the loading sheet's, R22).</summary>
-        public static string HalfPlayed(string stage) => $"Etapa a medias: {stage}";
+        public static string HalfPlayed(string stage) => $"Parada a medias: {stage}";
 
         /// <summary>
         /// Under «Continuar partida», after the chapter and level (StartText.SavedLine; cuadro 124): where the game is, «Etapa 3
@@ -70,7 +70,7 @@ namespace Bastion.UI.Start
         {
             if (s.Chapter <= 0) return Saved(s);
             if (s.InMission != null) return HalfPlayed(s.InMission);
-            var where = s.Row == null ? "En la base" : s.Row == 0 ? "Antes de la etapa 1" : $"Etapa {s.Row} de {Bastion.Engine.RunMap.Rows}";
+            var where = s.Row == null ? "En la base" : s.Row == 0 ? "Antes de la parada 1" : $"Parada {s.Row} de {Bastion.Engine.RunMap.Rows}";
             return $"{where} · {(s.Soldiers == 1 ? "1 soldado" : $"{s.Soldiers} soldados")} · {s.Supplies} §";
         }
 

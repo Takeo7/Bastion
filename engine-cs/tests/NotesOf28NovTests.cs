@@ -104,7 +104,7 @@ namespace Bastion.Engine.Tests
         /// <summary>A run's fight of two, one soldier each (the motorbike), the squad's first turn: slot 0 holds the command.</summary>
         private static GameState OfTwo()
         {
-            var c = Campaign.CreateRunsCampaign(Both, new Rng(1));
+            var c = Campaign.CreateRunsCampaign(Both, new Rng(1), Fixture);
             Start(c);
             var s = FirstFight(c);
             Assert.Equal((Teams.Xcom, (int?)0), (s.ActiveTeam, s.Command));
@@ -181,7 +181,7 @@ namespace Bastion.Engine.Tests
         [Fact(DisplayName = "notes 28/11 › 9: a new game of two, one each out, both fall: one each at the base")]
         public void BothFallOfTwo()
         {
-            var c = Campaign.CreateRunsCampaign(Both, new Rng(1));
+            var c = Campaign.CreateRunsCampaign(Both, new Rng(1), Fixture);
             Start(c);
             var s = FirstFight(c);
             Assert.Equal(new int?[] { 0, 1 }, s.Units.Where((u) => u.Team == Teams.Xcom && u.CampaignId != null).Select((u) => u.Owner).OrderBy((o) => o));
@@ -192,17 +192,18 @@ namespace Bastion.Engine.Tests
         [Fact(DisplayName = "notes 28/11 › 9: the partner comes with the run under way, one each out, both fall: one each at the base")]
         public void BothFallThePartnerLate()
         {
-            var c = Campaign.CreateRunsCampaign(Zero, new Rng(1));
+            var c = Campaign.CreateRunsCampaign(Zero, new Rng(1), Fixture);
             Start(c);
             Campaign.AddPlayer(c, 1, new Rng(2));
-            // The one of the squad he plays is his own, not lent: nothing to hand over (RunState.hands).
+            // The one of the squad he plays is his own, not lent: nothing to hand over (RunState.hands). Runs.StartSoldiers of
+            // his own (one since the 0.14.19, nota 10): that one.
             Assert.Equal(0, Runs.HandOver(c, 1, Both));
             Assert.Null(c.Run!.Hands);
-            Assert.Equal((2, 2), Owners(c));
+            Assert.Equal((Fixture - Runs.StartSoldiers, Runs.StartSoldiers), Owners(c));
             var s = FirstFight(c);
             Assert.Equal(new int?[] { 0, 1 }, s.Units.Where((u) => u.Team == Teams.Xcom && u.CampaignId != null).Select((u) => u.Owner).OrderBy((o) => o));
             Wiped(c, s);
-            Assert.Equal((1, 1), Owners(c));
+            Assert.Equal((Fixture - Runs.StartSoldiers - 1, Runs.StartSoldiers - 1), Owners(c));
         }
     }
 }

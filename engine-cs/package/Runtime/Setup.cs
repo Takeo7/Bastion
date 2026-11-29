@@ -483,6 +483,9 @@ namespace Bastion.Engine
                 layout.Tiles[p.Y * layout.Width + p.X] = TileKinds.Floor;
                 if (layout.Decor != null) layout.Decor[p.Y * layout.Width + p.X] = 0;
             }
+            // The motorbike is low, as a parked car (nota 19 del 28/11, cuadro 207: as `high` as the bus it hid the dead behind
+            // it from whoever stood by it): half cover, seen and shot over.
+            if (vehicle == Runs.Moto) foreach (var p in kept) layout.Tiles[p.Y * layout.Width + p.X] = TileKinds.Low;
             bus.Tiles = kept;
         }
 

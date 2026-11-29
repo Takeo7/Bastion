@@ -188,9 +188,10 @@ namespace Bastion.UI.Gear
             foreach (var p in v.Items)
             {
                 var (iw, ih) = Size(p.Gear, p.Turned);
-                var el = Item(p.Gear, iw * Cell, ih * Cell, p.Gear.W * Cell, p.Gear.H * Cell, p.Turned, t);
-                el.style.left = p.X * Cell;
-                el.style.top = p.Y * Cell;
+                // (Over its cells, their edges: the room between cells stays clear round it.)
+                var el = Item(p.Gear, iw * Cell - CellGap, ih * Cell - CellGap, p.Gear.W * Cell - CellGap, p.Gear.H * Cell - CellGap, p.Turned, t);
+                el.style.left = p.X * Cell + CellGap / 2;
+                el.style.top = p.Y * Cell + CellGap / 2;
                 cells.Add(el);
             }
             Redrawn();
@@ -322,7 +323,7 @@ namespace Bastion.UI.Gear
             el.EnableInClassList("gear-item--away", g.Id == pending || (press != null && press.Lifted && press.Gear.Id == g.Id));
             Picture(el, g, w, h, pw, ph, turned);
             // The weapons' names, where the tile is wide enough to read them (not on one turned on end).
-            if (g.Kind == "weapon" && !string.IsNullOrEmpty(g.Name) && w >= 2 * Cell - 1) Ui.Text(g.Name, "gear-item__name", el).pickingMode = PickingMode.Ignore;
+            if (g.Kind == "weapon" && !string.IsNullOrEmpty(g.Name) && w >= 2 * Cell - CellGap - 1) Ui.Text(g.Name, "gear-item__name", el).pickingMode = PickingMode.Ignore;
             if (g.Pile > 1) Ui.Text(g.Count.ToString(), "gear-item__count font-title", el).pickingMode = PickingMode.Ignore;
             Mods(el, g);
             // Given by the base (Botiquín de salida, cuadro 165): a lock in its corner (its card says why).
@@ -419,23 +420,31 @@ namespace Bastion.UI.Gear
             }
         }
 
+        /// <summary>The room between two cells of a grid, half on each side of a cell (Arturo's note 3, 28/11: square cells apart, not one ruled sheet).</summary>
+        public const float CellGap = 4;
+
         static void Lines(MeshGenerationContext ctx, int w, int h, float cell)
         {
             var p = ctx.painter2D;
-            p.strokeColor = new Color(1, 1, 1, 0.07f);
+            var half = CellGap / 2;
+            p.fillColor = new Color(12 / 255f, 14 / 255f, 15 / 255f, 0.94f);
+            p.strokeColor = new Color(1, 1, 1, 0.09f);
             p.lineWidth = 1;
-            p.BeginPath();
-            for (var x = 1; x < w; x++)
-            {
-                p.MoveTo(new Vector2(x * cell, 0));
-                p.LineTo(new Vector2(x * cell, h * cell));
-            }
-            for (var y = 1; y < h; y++)
-            {
-                p.MoveTo(new Vector2(0, y * cell));
-                p.LineTo(new Vector2(w * cell, y * cell));
-            }
-            p.Stroke();
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    var x0 = x * cell + half;
+                    var y0 = y * cell + half;
+                    var side = cell - CellGap;
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(x0, y0));
+                    p.LineTo(new Vector2(x0 + side, y0));
+                    p.LineTo(new Vector2(x0 + side, y0 + side));
+                    p.LineTo(new Vector2(x0, y0 + side));
+                    p.ClosePath();
+                    p.Fill();
+                    p.Stroke();
+                }
         }
 
         static (int, int) Size(GearItemView g, bool turned) => turned ? (g.H, g.W) : (g.W, g.H);
@@ -800,7 +809,7 @@ namespace Bastion.UI.Gear
         {
             // (Only what is on screen: the Taller's tab hides the chosen soldier's kit, still the board's; the 0.14.10's
             // independent review, 2.)
-            var live = targets.FindAll(t => t.Element != null && t.Element.panel != null && Shown(t.Element) && (t.Kind == TargetKind.Grid || t.Kind == TargetKind.Slot) && t.Mine && t.Slot != "give");
+            var live = targets.FindAll(t => t.Element != null && t.Element.panel != null && Shown(t.Element) && (t.Kind == TargetKind.Grid || t.Kind == TargetKind.Slot) && t.Mine && t.Slot != "give" && t.Slot != "trade");
             var there = live.FindAll(t => t.Owner != from.Owner);
             // Nothing at its feet in combat: dropped there all the same.
             if (there.Count == 0 && Ground != null && from.Kind == TargetKind.Grid && from.Owner != Ground)

@@ -287,8 +287,12 @@ namespace Bastion.UI.App
                 // 28/11): wherever that plate is drawn.
                 else
                 {
+                    // (Since the 0.14.19 neither has a band nor a «Menú» on top, Arturo's note 1 of 28/11: in the battle, the top
+                    // left corner, over the busts' column, the only one with nothing in it (top right is the mission's card); in
+                    // the base, the top right corner.)
                     var battle = SceneManager.GetActiveScene().name == BattleScene;
-                    Counter.style.right = battle ? 74 : 8;
+                    Counter.style.right = battle ? StyleKeyword.Auto : 8;
+                    Counter.style.left = battle ? 12 : StyleKeyword.Auto;
                     var top = 8f;
                     if (!battle)
                         foreach (var doc in UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))

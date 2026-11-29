@@ -15,7 +15,7 @@ namespace Bastion.Engine
         public static class ExpeditionText
         {
             public const string Name = "Expedición";
-            public const string Stage = "Etapa";
+            public const string Stage = "Parada";
             public const string Chapter = "Capítulo";
             /// <summary>
             /// The button that starts one (StartRunCommand), and the base's tab of it: «Expedición» is long for a button.
@@ -112,7 +112,7 @@ namespace Bastion.Engine
             /// <summary>The strip's help.</summary>
             public const string ObjectiveTip = "La armería tiene todos sus muebles llenos. La llave la lleva uno de los muertos de uniforme: matadlos y registrad sus cuerpos. Si cae quien la lleva, queda en el suelo. Una granada contra la pared también abre la armería, con ruido.";
             /// <summary>The key in the pack: its sheet's help.</summary>
-            public const string Help = "Abre la puerta de la armería. Se gasta al abrirla, y no sale de esta etapa.";
+            public const string Help = "Abre la puerta de la armería. Se gasta al abrirla, y no sale de esta parada.";
             /// <summary>«Abrir la puerta» on the armoury's without the key (Abilities, OpenDoor); with it, the action's name.</summary>
             public const string Locked = "Está cerrada. Hace falta la llave de la armería.";
             public const string OpenWithKey = "Abrir con la llave";
@@ -155,7 +155,7 @@ namespace Bastion.Engine
             public const string AntiviralOnlyBite = "El antiviral solo sirve contra la mordedura.";
             public const string AlreadyCured = "La mordedura ya está curada.";
             /// <summary>The antiviral in the pack: its sheet's help.</summary>
-            public const string AntiviralHelp = "Cura la mordedura: se usa desde una casilla de al lado, con «Usar». Se gasta, y no sale de esta etapa.";
+            public const string AntiviralHelp = "Cura la mordedura: se usa desde una casilla de al lado, con «Usar». Se gasta, y no sale de esta parada.";
         }
 
         /// <summary>
@@ -315,12 +315,12 @@ namespace Bastion.Engine
             public static string Stash(int left, int all) => left <= 0 ? "Alijo robado" : $"Robad el alijo: {(left == 1 ? "queda" : "quedan")} {left} de {all} {(all == 1 ? "caja" : "cajas")}";
             public const string Leave = "Salid " + Bus.In;
             /// <summary>The strip's help.</summary>
-            public const string ObjectiveTip = "Las tres cajas del alijo están en el campamento. Se abren desde una casilla de al lado, con un poco de ruido. Un ruido manda a mirar a quien lo oye, y el de la hoguera que lo oye se levanta y ve como los demás. Si uno ve a un soldado, despierta todo el campamento. Mientras la escuadra esté oculta, quien aún no está alerta no nota a quien le llega por detrás o de lado. El golpe silencioso no sirve contra el Cabecilla. Sin robar el alijo, la etapa es un Saqueo.";
+            public const string ObjectiveTip = "Las tres cajas del alijo están en el campamento. Se abren desde una casilla de al lado, con un poco de ruido. Un ruido manda a mirar a quien lo oye, y el de la hoguera que lo oye se levanta y ve como los demás. Si uno ve a un soldado, despierta todo el campamento. Mientras la escuadra esté oculta, quien aún no está alerta no nota a quien le llega por detrás o de lado. El golpe silencioso no sirve contra el Cabecilla. Sin robar el alijo, la parada es un Saqueo.";
             /// <summary>
             /// When the map had no room for the camp (MissionState.Raiders null, one in 90; Producto, 21/11): a Saqueo, with its
             /// objective, under the card still named «SAQUEADORES». UI's: the objective's note, and once in the log at the start.
             /// </summary>
-            public const string NoCamp = "Los Cuervos se han ido: no hay campamento. La etapa es un Saqueo.";
+            public const string NoCamp = "Los Cuervos se han ido: no hay campamento. La parada es un Saqueo.";
             /// <summary>
             /// Over a guard's flag (UI; Arturo, cuadro 104): the camp not woken yet, and woken. Agreed with the unit as
             /// «ESCONDIDO» is (UnitWords.Agree): «DESPREVENIDA». Where a guard looks is a fan on the ground, with no words.
@@ -343,7 +343,7 @@ namespace Bastion.Engine
                     return $"Registrad lo que queráis y salid {Bus.In}.";
                 case NodeKinds.Elimination:
                     // La Lata in it too since the cuadro 122 (Gameplay, MissionOptions.EvacAlways): leaving in it is a retreat, the run goes on.
-                    return $"Abatid a todo lo que haya. Se gana sin volver {Bus.To}. Irse antes en {Bus.Name} es retirarse: la etapa se supera sin la recompensa.";
+                    return $"Abatid a todo lo que haya. Se gana sin volver {Bus.To}. Irse antes en {Bus.Name} es retirarse: la parada se supera sin la recompensa.";
                 case NodeKinds.Recovery:
                     return $"Recuperad {item_} y volved {Bus.To}.";
                 case NodeKinds.Sabotage:
@@ -377,12 +377,12 @@ namespace Bastion.Engine
                     // guard, and those at the fire with their eyes on it (Rules.FireWatch; Gameplay, 21/11); hidden, the unaware
                     // blind behind and beside (Los.InNoticeCone), the Golpe silencioso but on the Cabecilla; the camp wakes whole;
                     // their shots too wind the horde (Rules.HordeClock). Also what the card says on arrival, as Separados'.
-                    return $"Un campamento de los Cuervos, vivos y armados, guarda su alijo en tres cajas. El alijo es la única recompensa: sin robarlo, la etapa es un Saqueo. Uno hace la ronda y otro vigila el alijo; los de la hoguera miran al fuego y solo ven a {(int)Rules.FireWatch} casillas. Mientras la escuadra esté oculta, no notan a quien les llega por detrás o de lado, y el golpe silencioso los mata sin ruido, salvo al Cabecilla. Si uno ve a un soldado, despierta todo el campamento. Los tiros, también los suyos, atraen a los muertos.";
+                    return $"Un campamento de los Cuervos, vivos y armados, guarda su alijo en tres cajas. El alijo es la única recompensa: sin robarlo, la parada es un Saqueo. Uno hace la ronda y otro vigila el alijo; los de la hoguera miran al fuego y solo ven a {(int)Rules.FireWatch} casillas. Mientras la escuadra esté oculta, no notan a quien les llega por detrás o de lado, y el golpe silencioso los mata sin ruido, salvo al Cabecilla. Si uno ve a un soldado, despierta todo el campamento. Los tiros, también los suyos, atraen a los muertos.";
                 case NodeKinds.Charges:
                     // G23 Las cargas (Arturo, cuadros 105 and 109; CARGAS.md): the nest only for now (the pass, later); three charges
                     // in the packs, set from beside the points outside, with a little noise; the third, a count; at 0 the blast,
                     // the squad too, and La Lata goes; leaving before, «superada, sin la recompensa».
-                    return $"Volad el nido: un edificio lleno de muertos dormidos. La escuadra lleva {Setup.ChargesCount} cargas en las mochilas; si cae quien lleva una, queda en el suelo. Cada una se pone con una acción, al lado de uno de los puntos marcados por fuera del edificio, y hace un poco de ruido. Al poner la tercera quedan {Setup.ChargesTurns} turnos: entonces estallan los tres puntos, con {Setup.ChargesDamage} de daño a {(int)Setup.ChargesRadius} casillas, también a los vuestros, y {Bus.Name} sale. Quien esté fuera se pierde. Si salís antes de ponerlas todas, la etapa se supera sin la recompensa.";
+                    return $"Volad el nido: un edificio lleno de muertos dormidos. La escuadra lleva {Setup.ChargesCount} cargas en las mochilas; si cae quien lleva una, queda en el suelo. Cada una se pone con una acción, al lado de uno de los puntos marcados por fuera del edificio, y hace un poco de ruido. Al poner la tercera quedan {Setup.ChargesTurns} turnos: entonces estallan los tres puntos, con {Setup.ChargesDamage} de daño a {(int)Setup.ChargesRadius} casillas, también a los vuestros, y {Bus.Name} sale. Quien esté fuera se pierde. Si salís antes de ponerlas todas, la parada se supera sin la recompensa.";
                 case NodeKinds.Refuge:
                     // G22 (cuadro 72): the only way back to the base, but beating the boss.
                     return "Un sitio seguro para descansar: todos se curan del todo. Desde aquí se puede volver a la base.";
@@ -400,7 +400,8 @@ namespace Bastion.Engine
         /// <summary>
         /// A Rescate's sheet when the squad fills La Lata (Arturo, 17/11): the map warns before going in. Its chip, short.
         /// </summary>
-        public const string RescueNoSeat = "No hay plaza libre " + Bus.In + ". Al salir, quien no quepa se queda fuera, y se pierde.";
+        /// <summary>Note 2 (Arturo, 28/11, cuadro 205): the survivor with no seat doesn't join; they trade, and go (Lore.NoSeatText).</summary>
+        public const string RescueNoSeat = "No hay plaza libre " + Bus.In + ": el superviviente no se une. Os da suministros por lo que le deis de las mochilas, y se va.";
         public const string RescueNoSeatTag = "Sin plaza libre";
 
         /// <summary>
@@ -506,6 +507,18 @@ namespace Bastion.Engine
         };
 
         /// <summary>
+        /// Note 13 (Arturo, 28/11: «La horda, desde el turno 3» → «Aparecen menos zombis durante los dos primeros turnos»), as the
+        /// engine does it: none comes in (Runs.EngineHordeFrom). The upgrade's short line, the next level's: «No llegan zombis
+        /// durante los dos primeros turnos»; the second, with what it had («…los cuatro primeros turnos (antes, dos)»).
+        /// </summary>
+        public static string EngineShort(int level) => level >= 2
+            ? $"No llegan zombis durante los {EngineTurns(level)} primeros turnos (antes, {EngineTurns(level - 1)})"
+            : $"No llegan zombis durante los {EngineTurns(1)} primeros turnos";
+
+        /// <summary>The turns with none of the horde at the Motor silencioso's `level`: «dos», «cuatro».</summary>
+        private static string EngineTurns(int level) => NumberWord(Runs.EngineHordeFrom[Math.Max(1, Math.Min(level, Runs.EngineHordeFrom.Count)) - 1] - 1);
+
+        /// <summary>
         /// What an upgrade's next level does. `now` and `next`: the soldiers who go out before and after it (Más plazas);
         /// `amount`: the health Curas en el camino heals; `level`: the level it goes to (the base's ten more, cuadro 165).
         /// </summary>
@@ -521,9 +534,13 @@ namespace Bastion.Engine
                 case UpgradeIds.Pack:
                     return "Cada mochila tiene una fila más.";
                 case UpgradeIds.Mend:
-                    return $"Tras cada etapa, todos recuperan {amount} de salud.";
+                    return $"Tras cada parada, todos recuperan {amount} de salud.";
                 case UpgradeIds.Sight:
-                    return "Se ve una etapa más del camino.";
+                    // Note 20 (Arturo, 28/11, cuadro 207): «Radio» is its level 2 now (UpgradeIds.Radio's line stays for the games
+                    // that have it).
+                    return level >= 2
+                        ? "Se ve otra parada más del camino, y en el mapa salen los avisos de todas las paradas del capítulo (de noche, mal tiempo, horda despierta), también de las que aún son «?»."
+                        : "Se ve una parada más del camino.";
                 case UpgradeIds.Haggle:
                     // M10 (cuadro 141): what is offered pays more too (Content.SellPrice).
                     return $"En el Trueque, todo cuesta un {Content.HaggleDiscount} % menos, y lo que ofrecéis se paga un {Content.HaggleSale} % más.";
@@ -538,15 +555,16 @@ namespace Bastion.Engine
                 case UpgradeIds.Route:
                     return "Desde un Trueque también se puede volver a la base, no solo desde un Refugio.";
                 case UpgradeIds.Engine:
-                    return $"La horda no llega hasta el turno {Runs.EngineHordeFrom[Math.Max(1, Math.Min(level, Runs.EngineHordeFrom.Count)) - 1]}: hasta entonces no entran muertos, ni los de cada turno ni los que trae el ruido.";
+                    // Note 13 (Arturo, 28/11): in his words, but as the engine does it (Gameplay): none of the horde comes in.
+                    return $"No llegan zombis durante los {EngineTurns(level)} primeros turnos: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.";
                 case UpgradeIds.Garden:
                     return $"Al volver de cada expedición, el almacén recibe {Runs.GardenSupplies[Math.Max(1, Math.Min(level, Runs.GardenSupplies.Count)) - 1]} §, aunque haya ido mal.";
                 case UpgradeIds.Radio:
-                    return "En el mapa se ven los avisos de todas las etapas del capítulo (de noche, mal tiempo, horda despierta), también de las que aún son «?», y una etapa más del camino.";
+                    return "En el mapa se ven los avisos de todas las paradas del capítulo (de noche, mal tiempo, horda despierta), también de las que aún son «?», y una parada más del camino.";
                 // The next three (0.14.10; Lore, 25/11, TEXTOS.md).
                 case UpgradeIds.Trunk:
                     // Gears.Target: moved between stages, never in a fight; RunRules.EndRun: home also with the squad fallen.
-                    return $"La Lata lleva un baúl de 4×{Content.TrunkRows[Math.Max(1, Math.Min(level, Content.TrunkRows.Count)) - 1]} casillas: entre etapa y etapa se deja y se coge lo que queráis. Al volver a la base, lo que lleve pasa al almacén, también si cae la escuadra.";
+                    return $"La Lata lleva un baúl de 4×{Content.TrunkRows[Math.Max(1, Math.Min(level, Content.TrunkRows.Count)) - 1]} casillas: entre parada y parada se deja y se coge lo que queráis. Al volver a la base, lo que lleve pasa al almacén, también si cae la escuadra.";
                 case UpgradeIds.Workshop:
                 {
                     var w = Content.WorkshopWares;
@@ -617,11 +635,14 @@ namespace Bastion.Engine
 
             /// <summary>
             /// At the base, for a player with no soldiers of their own: with the partner in, half the squad is theirs to lead when
-            /// it sets out; alone, they may take the partner's out and lead them.
+            /// it sets out (Runs.HandOver: rounded down, one of two); alone, they may take the partner's out and lead them. Note 10
+            /// (Arturo, 28/11: a soldier each): with a `squad` of one there is no half, and they watch till a survivor makes two
+            /// (Gameplay, 29/11; UI has it as c.Squad).
             /// </summary>
-            public static string NoneOfYourOwn(string partner, bool partnerIn) => partnerIn
-                ? $"No te quedan soldados. Al partir, mandas en la mitad de la escuadra de {partner}."
-                : $"No te quedan soldados. Puedes sacar a los de {partner} y mandarlos mientras no esté.";
+            public static string NoneOfYourOwn(string partner, bool partnerIn, int squad = 2) => !partnerIn
+                ? $"No te quedan soldados. Puedes sacar a los de {partner} y mandarlos mientras no esté."
+                : squad >= 2 ? $"No te quedan soldados. Al partir, mandas en la mitad de la escuadra de {partner}."
+                : $"No te quedan soldados. {partner} sale con uno solo, así que miras la expedición. Cuando rescate a alguien, mandarás en la mitad de su escuadra.";
         }
 
         /// <summary>

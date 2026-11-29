@@ -51,6 +51,7 @@ namespace Bastion.UI.Hud
         GameMenu menu;
         VisualElement abilitiesHost;
         VisualElement squadPlate;
+        VisualElement packHost;
         VisualElement actions;
         HudIconTable icons;
 
@@ -89,7 +90,18 @@ namespace Bastion.UI.Hud
             // The squad's plate, bottom left (UI-COMBATE UI-01): the sheet over the cards, the backpack over the sheet's end.
             // mixta.css: one of the big plates, in the steel frame with rivets (Arturo, 24/10: as the 0.10.1).
             squadPlate = root.Q("squad-plate");
-            PlateFrame.Dress(squadPlate);
+            packHost = root.Q("pack");
+            if (SquadList.Column)
+            {
+                // With the mouse (the maqueta of 28/11): the cards a column on the left, on no plate; at the foot, where they
+                // were, the inventory alone.
+                var holder = root.Q("squad");
+                squadPlate.RemoveFromHierarchy();
+                squadPlate.RemoveFromClassList("panel");
+                squadPlate.AddToClassList("squad-column");
+                root.Insert(root.IndexOf(holder), squadPlate);
+            }
+            else PlateFrame.Dress(squadPlate);
             squad = new SquadList(root.Q("squad-cards"), squadPlate, relay, tips) { Icons = Icon };
             gear = new Bastion.UI.Gear.GearBoard(root, tips, Icon, gearRelay) { Cell = 40, PictureOf = Bastion.Client.GearPictures.Of, CanThrow = false };
             unit = new UnitPanel(root.Q("unit-panel"), root.Q("pack"), relay, tips, Icon) { Gear = gear };
@@ -97,6 +109,7 @@ namespace Bastion.UI.Hud
             squad.Sheet = root.Q("unit-panel");
             squad.Pack = root.Q("pack");
             squad.SheetHelp = () => unit.Help;
+            squad.SheetOpens = () => unit.Opens;
             // A bust's help over the picked one's sheet, not on it (Producto, 18/11).
             var sheet = root.Q("unit-panel");
             tips.KeepClear.Add(() => sheet);
@@ -114,6 +127,7 @@ namespace Bastion.UI.Hud
             // started at the screen's middle and «→|» went under the eye (0.14.2, Red's photos; with two players since before).
             actions.style.translate = new Translate(0, 0);
             squadPlate.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
+            packHost.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
             actions.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
             root.RegisterCallback<GeometryChangedEvent>(_ => PlaceActions());
             cards = new Cards(root.Q("cards"), relay, s => Sound?.Invoke(s));
@@ -123,11 +137,11 @@ namespace Bastion.UI.Hud
             log = new Log(root.Q("log"), Icon);
             flags = new UnitFlags(root.Q("flags"), Icon);
             // Off the bar and the panels at the foot (the review of 23/11, C26–C27).
-            foreach (var name in new[] { "abilities", "end-slot", "squad-plate", "unit-panel", "shot-panel" }) flags.Under.Add(root.Q(name));
+            foreach (var name in new[] { "abilities", "end-slot", "squad-plate", "unit-panel", "shot-panel", "pack" }) flags.Under.Add(root.Q(name));
             flags.TargetPicked += id => TargetPicked?.Invoke(id);
             edges = new EdgeMarks(root.Q("edge-marks"), tips, at => Look?.Invoke(at), Icon);
             // The arrows off the panels (U27): the objective's card and what goes under it, the squad's plate and sheet, the bar.
-            foreach (var name in new[] { "goal", "compass", "log", "unit-panel", "squad-plate", "abilities", "end-slot", "floors" }) edges.Avoid.Add(root.Q(name));
+            foreach (var name in new[] { "goal", "compass", "log", "unit-panel", "squad-plate", "pack", "abilities", "end-slot", "floors" }) edges.Avoid.Add(root.Q(name));
             goalArrow = new GoalArrow(root.Q("goal-arrow"), tips);
             sight = new SightButton(root.Q("sight"), tips);
             sight.Toggled += () => SightToggled?.Invoke();
@@ -215,6 +229,8 @@ namespace Bastion.UI.Hud
             if (float.IsNaN(width) || float.IsNaN(row)) return;
             // The plate's frame stands 8 px out of it (PlateFrame). With the finger the plate is up on the left, out of the keys' way.
             var plate = squadPlate.resolvedStyle.display == DisplayStyle.None || Bastion.Client.GameInput.Touch ? 0 : squadPlate.layout.xMax + 8 + 12;
+            // With the mouse it is the inventory that stands at the foot's left (the cards are up the side).
+            if (SquadList.Column) plate = packHost.resolvedStyle.display == DisplayStyle.None || float.IsNaN(packHost.worldBound.xMax) || packHost.worldBound.width < 1 ? 0 : packHost.worldBound.xMax + 12;
             var middle = Mathf.Max(width / 2, plate + row / 2);
             // Never under the eye nor the goal's arrow, on its line at the bottom right (Pruebas, 0.14.4: «Interfaz» at 130 % on
             // 1280 × 800, eight keys and four busts, the eye over key 8 and the arrow over «→|»): left as far as the plate lets

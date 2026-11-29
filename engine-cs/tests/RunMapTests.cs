@@ -117,7 +117,9 @@ namespace Bastion.Engine.Tests
             Assert.InRange(Share(RunMap.Specials.ToArray()), 0.20, 0.45);
             // (Stops more since G22's Refuges, some 3 a map: cuadro 76.)
             Assert.InRange(Share(NodeKinds.Stops.ToArray()), 0.15, 0.45);
-            Assert.All(NodeKinds.Stops, (k) => Assert.True(counts.ContainsKey(k), k));
+            // No events since the 0.14.19 (nota 12, cuadro 207); the other stops, all.
+            Assert.False(counts.ContainsKey(NodeKinds.Event));
+            Assert.All(NodeKinds.Stops.Where((k) => k != NodeKinds.Event), (k) => Assert.True(counts.ContainsKey(k), k));
             Assert.All(RunMap.Specials, (k) => Assert.True(counts.ContainsKey(k), k));
             // H5's four too.
             Assert.All(RunMap.NewSpecials, (k) => Assert.True(counts.ContainsKey(k), k));

@@ -23,9 +23,9 @@ namespace Bastion.Engine
             /// <summary>The mission's name (MISSION_NAMES).</summary>
             public const string Name = "Saqueo";
             /// <summary>Objective before anything is carried.</summary>
-            public const string Objective = "Registrad lo que podáis y evacuad";
+            public const string Objective = "Registrad lo que podáis y salid en La Lata";
             /// <summary>Objective while the squad carries loot, short for the objective strip; `{n}` is how many things.</summary>
-            public const string Carrying = "Botín: {n} · registrad o evacuad";
+            public const string Carrying = "Botín: {n} · registrad o salid en La Lata";
             /// <summary>The same, in full, for its tooltip.</summary>
             /// <remarks>Fixed in C# only: since #49 a fallen soldier's backpack stays on the ground, while lore.ts (frozen) still says it is lost.</remarks>
             public const string CarryingTip = "Lo que llevan las mochilas ({n}) cuenta si sale " + Bus.In + ". La mochila de un caído se queda en el suelo y se puede registrar. Lo que lleva quien se queda fuera, se pierde.";

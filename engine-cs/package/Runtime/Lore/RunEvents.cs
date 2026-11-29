@@ -102,7 +102,7 @@ namespace Bastion.Engine
         }
 
         /// <summary>An option that marks a Rescate in the next row (Arturo, 17/11), in short.</summary>
-        public const string RescueAhead = "Una de las siguientes etapas, un Rescate";
+        public const string RescueAhead = "Una de las siguientes paradas, un Rescate";
 
         /// <summary>An option the squad can't afford: «Faltan 20 §.», as in the Trueque.</summary>
         public static string RunEventShort(int missing)
@@ -119,11 +119,11 @@ namespace Bastion.Engine
             switch (modifier)
             {
                 case Modifiers.Night:
-                    return "La siguiente etapa, de noche";
+                    return "La siguiente parada, de noche";
                 case Modifiers.Storm:
-                    return "La siguiente etapa, con mal tiempo";
+                    return "La siguiente parada, con mal tiempo";
                 case Modifiers.Awake:
-                    return "La siguiente etapa, con la horda despierta";
+                    return "La siguiente parada, con la horda despierta";
                 default:
                     throw new ArgumentException($"Unknown modifier: {modifier}");
             }

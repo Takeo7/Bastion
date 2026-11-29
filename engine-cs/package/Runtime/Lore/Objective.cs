@@ -150,7 +150,7 @@ namespace Bastion.Engine
             /// The log when the survivor dies (Arturo, 17/11: the stage goes on, without a recruit). `name` null while
             /// nobody has seen them.
             /// </summary>
-            public static string Died(string? name = null) => $"{(string.IsNullOrEmpty(name) ? "Quien pedía ayuda" : name)} ha muerto. La etapa sigue, sin recluta.";
+            public static string Died(string? name = null) => $"{(string.IsNullOrEmpty(name) ? "Quien pedía ayuda" : name)} ha muerto. La parada sigue, sin recluta.";
         }
 
         /// <summary>A sabotage's objective strip, by what sounds: «Apagad la sirena del coche patrulla».</summary>

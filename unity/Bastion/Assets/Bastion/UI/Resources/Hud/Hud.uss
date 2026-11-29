@@ -268,3 +268,15 @@
 .desk {
     --edge: 12px;
 }
+
+/* ================================================================ the maqueta of 28/11 (0.14.19) */
+
+/* The squad's cards (notes 5–7): a column down the left side, on no plate (HudRoot takes it out of the foot's holder),
+   under the turn's corner and over the inventory; at the foot's left, where they were, the inventory alone. */
+.squad-column {
+    position: absolute;
+    left: var(--edge);
+    top: 96px;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+}

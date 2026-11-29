@@ -14,7 +14,8 @@ namespace Bastion.UI.Hud
     public sealed class Log
     {
         const int Keep = 30;
-        const int Folded = 2;
+        /// <summary>Folded, no line at all, only its key with how many there are (Arturo's note 17, 28/11).</summary>
+        const int Folded = 0;
 
         readonly VisualElement host;
         readonly ScrollView lines;
@@ -87,7 +88,7 @@ namespace Bastion.UI.Hud
             for (var i = 0; i < kept.Count; i++) Ui.Show(kept[i], open || i < Folded);
             var more = kept.Count - Folded;
             Ui.Show(toggle, more > 0 || open);
-            toggleText.text = open ? HudText.Log.Fold : HudText.Log.More(more);
+            toggleText.text = open ? HudText.Log.Fold : HudText.Log.Name(kept.Count);
             toggleArrow.Up = open;
             if (open) lines.scrollOffset = Vector2.zero;
         }

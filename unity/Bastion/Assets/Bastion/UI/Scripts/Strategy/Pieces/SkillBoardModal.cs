@@ -111,7 +111,11 @@ namespace Bastion.UI.Strategy
             Ui.Text((kind + line).ToUpperInvariant(), "board-card__kind font-title", words);
             if (Lore.BoardAbout.TryGetValue(id, out var about)) Ui.Text(about, "board-card__about", card);
             Ui.Text(c.Effect, "board-card__effect", card);
-            if (last.Editable && last.Points < 1 && Bars.CellState(last.Board, id) == "open") Ui.Text("Sin puntos por gastar", "board-card__none", card);
+            // Its price by its zone (note 4, 28/11), while it isn't bought; and that the points don't reach it.
+            var cost = Board.CostOf(id);
+            var state = Bars.CellState(last.Board, id);
+            if (cost > 0 && state != "unlocked") Ui.Text(StrategyText.Board.Cost(cost), "board-card__cost font-title", card);
+            if (last.Editable && last.Points < cost && state == "open") Ui.Text(last.Points < 1 ? "Sin puntos por gastar" : StrategyText.Board.Short(cost, last.Points), "board-card__none", card);
             // N6 (cuadro 116, A): what it changes of the soldier's totals, from and to; at the card's foot, the totals with it marked.
             var gains = last.Gains.Where(g => g.Cell == id).ToList();
             if (gains.Count > 0)

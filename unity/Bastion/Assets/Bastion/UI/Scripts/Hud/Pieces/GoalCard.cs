@@ -65,7 +65,8 @@ namespace Bastion.UI.Hud
             if (m == null) return;
             var kind = Ui.Text(m.Label.ToUpperInvariant(), "mission-kind font-title", host);
             // With the mouse, the stage's plain sentence is its name's help, not a line of the card (cuadro 177).
-            var quiet = m.ObjectivePlain && !Bastion.Client.GameInput.Touch;
+            // (Always under the name since the 0.14.19: Arturo's note 15, 28/11; no stage hides its sentence.)
+            var quiet = false;
             tips.Attach(kind, quiet ? string.Join("\n", new[] { m.Objective, m.ObjectiveTip, m.Area }.Where(x => !string.IsNullOrEmpty(x))) : m.Area);
             if (m.Steps != null && m.Steps.Count > 0)
             {

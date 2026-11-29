@@ -12,7 +12,7 @@ namespace Bastion.UI.Gear
         {
             switch (slot)
             {
-                case "primary": return "PRINCIPAL";
+                case "primary": return "ARMA PRINCIPAL";
                 case "melee": return "CUERPO A CUERPO";
                 case "pistol": return "PISTOLA";
                 case "vest": return "CHALECO";
@@ -47,7 +47,5 @@ namespace Bastion.UI.Gear
         public const string Hint = "Arrastra para mover. Mientras arrastras, R o clic derecho gira. Arrastrar con Mayús mueve la mitad de la pila. Mayús + clic lo pasa entero al otro lado.";
         /// <summary>Mayús + clic with nowhere shown to send it to.</summary>
         public const string NowhereToSend = "No hay adónde pasarlo";
-        /// <summary>Where the hint's sentence was (U2, cuadro 157; Lore to confirm): «ⓘ Cómo mover», the sentence on hover.</summary>
-        public const string HintShort = "ⓘ Cómo mover";
     }
 }

@@ -75,7 +75,8 @@ namespace Bastion.UI.Combat
             var defense = t.Defense + u.Mods.Defense;
             Stat("Esquiva", dodge.ToString(), Lore.GuardText.Dodge(dodge) + "\n" + Lore.GuardText.Against);
             Stat("Defensa", defense.ToString(), Lore.GuardText.Defense(defense) + "\n" + Lore.GuardText.Against);
-            if (u.Armor > 0) Stat("Blindaje", u.Armor.ToString());
+            // (Its help too: Arturo, 28/11, note 6; Lore's GuardText.Armor.)
+            if (u.Armor > 0) Stat("Blindaje", u.Armor.ToString(), Lore.GuardText.Armor(u.Armor));
             void Carry(string key, string value, string tip = null) => v.Carries.Add(new SheetRowView { Key = key, Value = value, Tip = tip });
             var (weapon, extras) = ArmsOf(u);
             Carry("Armas", string.Join(" · ", new[] { weapon }.Concat(extras)), Content.BareHanded(u) ? HudText.Bare.Tip : null);
@@ -125,7 +126,7 @@ namespace Bastion.UI.Combat
             v.Guards.Add(new SheetFigureView { Icon = "base:will", Value = u.Will.ToString(), Name = "Voluntad" });
             v.Guards.Add(new SheetFigureView { Icon = "stat:dodge", Value = dodge.ToString(), Name = "Esquiva", Tip = Lore.GuardText.Dodge(dodge) + "\n" + Lore.GuardText.Against });
             v.Guards.Add(new SheetFigureView { Icon = "aim:defense", Value = defense.ToString(), Name = "Defensa", Tip = Lore.GuardText.Defense(defense) + "\n" + Lore.GuardText.Against });
-            if (u.Armor > 0) v.Guards.Add(new SheetFigureView { Icon = "stat:armor", Value = u.Armor.ToString(), Name = "Blindaje" });
+            if (u.Armor > 0) v.Guards.Add(new SheetFigureView { Icon = "stat:armor", Value = u.Armor.ToString(), Name = "Blindaje", Tip = Lore.GuardText.Armor(u.Armor) });
 
             // Its weapons, as it has each (its skills on the weapon's own figures): the one in its hands, the pistol, the blade.
             var hands = HandsOf(u);

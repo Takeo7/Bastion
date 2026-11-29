@@ -50,9 +50,12 @@ namespace Bastion.Engine.Tests
         [Fact]
         public void TheTestAppsCampaignIsPlayedThrough()
         {
-            var played = CampaignAutoRun.Run(30, 2);
+            // One soldier a player since the 0.14.19 (cuadro 206): a squad that falls in the first fight ends the game, and
+            // that is played through too.
+            CampaignState? last = null;
+            var played = CampaignAutoRun.Run(30, 2, watch: (c) => last = c);
             Assert.Null(CampaignAutoRun.Stuck);
-            Assert.Equal(2, played.Count);
+            Assert.True(played.Count == 2 || played.Count == 1 && last?.Outcome != null, $"{played.Count} combates, partida {last?.Outcome ?? "sin acabar"}");
             Assert.All(played, (m) => Assert.NotNull(m.Outcome));
         }
     }

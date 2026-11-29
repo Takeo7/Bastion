@@ -33,7 +33,9 @@ namespace Bastion.UI.Strategy
             if (k == key) return;
             key = k;
             host.Clear();
-            if (v == null) return;
+            // The runs have no band (Arturo's note 1, 28/11: out BASTION, «CAPÍTULO 1» and «Menú»; the menu, with Esc).
+            Ui.Show(host, v != null && v.Chapter == null);
+            if (v == null || v.Chapter != null) return;
             var brand = Ui.El("strat-brand", host);
             Ui.Text(StrategyText.Brand, "strat-brand__name font-title", brand);
             if (v.Outings > 0)

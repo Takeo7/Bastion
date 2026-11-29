@@ -232,7 +232,7 @@ namespace Bastion.Engine
             [UpgradeIds.Route] = new[] { 100 },
             [UpgradeIds.Engine] = new[] { 80, 160 },
             [UpgradeIds.Garden] = new[] { 150, 250 },
-            [UpgradeIds.Radio] = new[] { 120 },
+            // Radio (120 §) is Mapa ampliado's level 2 since the 0.14.19 (nota 20, cuadro 207): not on sale by itself.
             [UpgradeIds.Kit] = new[] { 100, 150 },
             // The next three (0.14.10).
             [UpgradeIds.Trunk] = new[] { 120, 200 },

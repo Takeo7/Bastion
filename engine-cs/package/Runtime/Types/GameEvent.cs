@@ -63,6 +63,54 @@ namespace Bastion.Engine
     /// none (nothing taken yet, or a walk that took all of it with an action: one of the dead's).
     /// </summary>
     /// <summary>
+    /// Nota 2 del 28/11 (cuadro 205): a run's survivor talked to with no seat for them on La Lata (Rules.NoSeatFor): found,
+    /// they don't join; they offer § for what whoever talked to them (`By`) carries (MissionState.Trade), and go after
+    /// (SurvivorLeftEvent). The stage counts as it does (Rules.RunsRescue: a Saqueo).
+    /// </summary>
+    public sealed class SurvivorOffersEvent : GameEvent
+    {
+        public override string T => "survivorOffers";
+        public string Unit { get; set; } = "";
+        public string By { get; set; } = "";
+    }
+
+    /// <summary>
+    /// Nota 2: what `Unit` gave the survivor (`To`): its gear `Gear` out of its pack, and its § (`Supplies`, Content.SellPrice)
+    /// into it as a search's (`Packed`, `Floor` at its feet with no room, `NextGear`).
+    /// </summary>
+    public sealed class TradedEvent : GameEvent
+    {
+        public override string T => "traded";
+        public string Unit { get; set; } = "";
+        public string To { get; set; } = "";
+        public string Gear { get; set; } = "";
+        public int Supplies { get; set; }
+        public List<Placed>? Packed { get; set; }
+        public List<Gear>? Floor { get; set; }
+        public int? NextGear { get; set; }
+    }
+
+    /// <summary>Nota 2: the survivor of a trade goes (ItemActions.Farewell, or as the squad's turn ends): off the map, the trade over.</summary>
+    public sealed class SurvivorLeftEvent : GameEvent
+    {
+        public override string T => "survivorLeft";
+        public string Unit { get; set; } = "";
+    }
+
+    /// <summary>
+    /// Nota 5 del 28/11 (cuadro 205, Arturo: «un solo motion y daño a al vez»): Hacerse sitio (AbilityIds.ElbowRoom) is one
+    /// spin, not a blow after another: this comes first, with everyone alongside it reaches (`Targets`, in the order their
+    /// blows follow), and their blows' events after it (each one's attack and its damage, as a Tajo's), to be shown as one
+    /// motion with the damage at once. Changes nothing of the state.
+    /// </summary>
+    public sealed class SpunEvent : GameEvent
+    {
+        public override string T => "spun";
+        public string Unit { get; set; } = "";
+        public List<string> Targets { get; set; } = new List<string>();
+    }
+
+    /// <summary>
     /// Cuadro 190 (Arturo, 28/11: «Un turno siempre»; cuadro 195: «Frena al primero»): one of the dead walking into a shut
     /// door stops before it and breaks it, loud (a NoiseEvent after), and its turn is over (Ap and movement spent). The
     /// door stays open for good (MissionState.BrokenDoors): nobody closes it again; whoever comes after goes through. A

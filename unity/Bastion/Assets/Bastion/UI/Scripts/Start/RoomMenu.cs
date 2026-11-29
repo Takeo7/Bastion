@@ -269,10 +269,12 @@ namespace Bastion.UI.Start
             var alone = players.Count(p => p.Connected) < 2;
             var connected = players.Count(p => p.Connected);
             var isNew = page == "new";
-            root.Q("sheet").EnableInClassList("start__form--levels", isNew);
-            root.Q("sheet").EnableInClassList("room__sheet--levels", isNew);
-            Ui.Show(root.Q("levels"), isNew);
-            if (isNew) levels.Set(StartScreen.HostLevel);
+            // (The level's cards only while a new game asks it: LevelPicker.Asked, off since the 0.14.19.)
+            var asks = isNew && LevelPicker.Asked;
+            root.Q("sheet").EnableInClassList("start__form--levels", asks);
+            root.Q("sheet").EnableInClassList("room__sheet--levels", asks);
+            Ui.Show(root.Q("levels"), asks);
+            if (asks) levels.Set(StartScreen.HostLevel);
             var ask = root.Q("ask");
             ask.Clear();
             if (isNew && alone) Ui.Text(RoomText.AloneText, "room__ask-text", ask);
@@ -306,7 +308,7 @@ namespace Bastion.UI.Start
             if (previewRoom != null) return;
             App.AppFlow.Ask(App.AppFlow.Asked.New);
             // One more game in the host's list (Red's NewGame; note 6), under the name this player came in with.
-            problem = link.NewGame(true, link.LastName, levels.Level);
+            problem = link.NewGame(true, link.LastName, LevelPicker.Asked ? levels.Level : null);
         }
 
         /// <summary>

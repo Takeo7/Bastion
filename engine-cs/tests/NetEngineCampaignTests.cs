@@ -194,11 +194,14 @@ namespace Bastion.Engine.Tests
         {
             // Gameplay, 16/11: with no run under way, the seats are shared out again whenever one comes or goes, so nobody
             // has to take soldiers out for the other's (StartRunRefusal, the most each player takes).
+            // Two each (the start before the 0.14.19), so Ana alone has one of her own for the seat Pepe leaves.
             using var host = new Host();
             var ana = host.Join("Ana");
             var pepe = host.Join("Pepe");
-            host.Say(ana, new { t = "newCampaign" });
+            var anaToken = (string)ana.Take("welcome").Single()["token"]!;
             var token = (string)pepe.Take("welcome").Single()["token"]!;
+            host.Say(ana, new { t = "newCampaign" });
+            (ana, pepe) = TwoEach(host, anaToken, token);
             int Theirs(CampaignState c, int slot) => c.Squad.Count((id) => c.Soldiers.Single((s) => s.Id == id).Owner == slot);
             Assert.Equal((1, 1), (Theirs(host.Saved(), 0), Theirs(host.Saved(), 1)));
             pepe.Close("se va");
@@ -216,20 +219,21 @@ namespace Bastion.Engine.Tests
         [Fact]
         public void APartnerJoiningARunUnderWayIsHandedHalfTheSquad()
         {
-            // Runs.AddPlayer (16/11; note 9, 28/11): Ana went out alone with two of her four (the motorbike's seats, N4);
-            // Pepe, coming, gets one of them, his own, and one on the base: nothing lent (RunState.hands).
+            // Runs.AddPlayer (16/11; note 9, 28/11; cuadro 206, 0.14.19): Ana went out alone with her one soldier; Pepe,
+            // coming, gets one of his own, and with nothing to lend it joins the run: nothing lent (RunState.hands).
             using var host = new Host();
             var ana = host.Join("Ana");
             host.Say(ana, new { t = "newCampaign" });
             host.Say(ana, Ccmd(new { type = "startRun" }));
             var squad = host.Saved().Run!.Squad;
-            Assert.Equal(2, squad.Count);
+            Assert.Single(squad);
             var pepe = host.Join("Pepe");
             var c = CampaignSent(pepe);
             Assert.Null((c["run"]!["hands"] as JObject)?.Properties().FirstOrDefault());
             var his = c["soldiers"]!.Where((s) => (int)s["owner"]! == 1).Select((s) => (string)s["id"]!).ToList();
-            Assert.Equal(2, his.Count);
-            Assert.Single(his, (id) => squad.Contains(id));
+            var mine = Assert.Single(his);
+            Assert.Contains(mine, c["run"]!["squad"]!.Select((id) => (string)id!));
+            Assert.Contains(squad.Single(), c["run"]!["squad"]!.Select((id) => (string)id!));
             Assert.NotEmpty(ana.Take("campaign"));
         }
 
@@ -584,6 +588,24 @@ namespace Bastion.Engine.Tests
         }
 
         /// <summary>
+        /// Another soldier for each player, at the base: the start of before the 0.14.19 (two each; Runs.StartSoldiers is one
+        /// since, cuadro 206), for what is measured with someone left at the base besides the one going out.
+        /// </summary>
+        private static void OneMoreEach(CampaignState c)
+        {
+            foreach (var p in c.Players.ToList()) Runs.NewSoldier(c, p, new Rng(40 + p));
+        }
+
+        /// <summary>OneMoreEach saved, the room opened again on it and gone on with, as after a restart: the two back in.</summary>
+        private static (MemoryEnd ana, MemoryEnd pepe) TwoEach(Host host, string anaToken, string pepeToken)
+        {
+            Rewrite(host, OneMoreEach);
+            var (ana, pepe) = Reopen(host, anaToken, pepeToken);
+            host.Say(ana, new { t = "continueCampaign" });
+            return (ana, pepe);
+        }
+
+        /// <summary>
         /// N9 (Red, 17/11): a survivor (N2) through the room, two players and the motorbike's two seats: a Rescate's, and one
         /// loose in a Saqueo (RunMap.LooseSurvivor). Nobody's till talked to; then the talker's on both screens, the
         /// partner's orders for them turned away; theirs still after the partner comes back and after the host closes and
@@ -640,6 +662,9 @@ namespace Bastion.Engine.Tests
             save = store.Load()!;
             var by = save.State!.Units.First((u) => u.Team == Teams.Xcom && u.CampaignId != null && u.Owner == talker);
             by.Pos = Beside(save.State, save.State.Units.Single((u) => u.Id == id));
+            // A seat free on La Lata: with it full the survivor offers a trade and goes (note 2 of the 0.14.19, cuadro 205;
+            // Gameplay's Rules.NoSeatFor), and what is measured here is one who joins.
+            save.State.Mission.Seats = save.State.Units.Count((u) => u.Team == Teams.Xcom && u.CampaignId != null && u.Alive) + 1;
             store.Save(save);
             (ana, pepe) = Reopen(host, anaToken, pepeToken);
             var players = new[] { ana, pepe };
@@ -748,8 +773,13 @@ namespace Bastion.Engine.Tests
             var anaToken = (string)ana.Take("welcome").Single()["token"]!;
             var pepeToken = (string)pepe.Take("welcome").Single()["token"]!;
             host.Say(ana, new { t = "newCampaign" });
-            // Out with four, as the 0.13.0 went (the 4 seats of now's first upgrade), and saved as the 0.13.0 had it.
-            Rewrite(host, (c) => (c.Upgrades ??= new Dictionary<string, int>())[UpgradeIds.Squad] = 1);
+            // Out with four, as the 0.13.0 went (the 4 seats of now's first upgrade, and two each as before the 0.14.19), and
+            // saved as the 0.13.0 had it.
+            Rewrite(host, (c) =>
+            {
+                (c.Upgrades ??= new Dictionary<string, int>())[UpgradeIds.Squad] = 1;
+                OneMoreEach(c);
+            });
             (ana, pepe) = Reopen(host, anaToken, pepeToken);
             host.Say(ana, new { t = "continueCampaign" });
             host.Say(ana, Ccmd(new { type = "startRun" }));
@@ -794,9 +824,11 @@ namespace Bastion.Engine.Tests
             var anaToken = (string)ana.Take("welcome").Single()["token"]!;
             var pepeToken = (string)pepe.Take("welcome").Single()["token"]!;
             host.Say(ana, new { t = "newCampaign" });
-            // Pepe's soldier who stays at the base, gone before: his only one is the one going out.
+            // Two each, as before the 0.14.19, and Pepe's soldier who stays at the base gone before: his only one is the one
+            // going out, and Ana has one at the base.
             Rewrite(host, (c) =>
             {
+                OneMoreEach(c);
                 foreach (var x in c.Soldiers.Where((x) => x.Owner == 1 && !c.Squad.Contains(x.Id))) x.Alive = false;
             });
             (ana, pepe) = Reopen(host, anaToken, pepeToken);
@@ -1123,6 +1155,8 @@ namespace Bastion.Engine.Tests
             var anaToken = (string)ana.Take("welcome").Single()["token"]!;
             var pepeToken = (string)pepe.Take("welcome").Single()["token"]!;
             host.Say(ana, new { t = "newCampaign", level = LevelIds.Medium });
+            // Two each, as before the 0.14.19: the squad falls and the game goes on with those at the base.
+            (ana, pepe) = TwoEach(host, anaToken, pepeToken);
             GoOut(host, ana, pepe);
             host.Say(ana, new { t = "backToMenu" });
             var store = new SaveStore(host.SavePath, null, new EngineCampaignRules());
@@ -1217,29 +1251,29 @@ namespace Bastion.Engine.Tests
         }
 
         /// <summary>
-        /// N9: a new game without a level, and a save from before N9 (no field at all), are Difícil, as every game before: never
-        /// Medio, the level a new one starts marked at (cuadro 125, UI's). Opened again and saved again by the room, still no
-        /// level in the file, and Difícil for the lobby and the start screen (SaveStore.Peek).
+        /// N9: a new game without a level, and a save from before N9 (no field at all), play Levels.Single since the 0.14.19
+        /// (note 7 of 28/11, cuadro 205: Fácil's dead and horde, Difícil's loot; before, Difícil). Opened again and saved
+        /// again by the room, still no level in the file, and «single» for the lobby and the start screen (SaveStore.Peek).
         /// </summary>
         [Fact]
-        public void AGameWithoutALevelIsHard()
+        public void AGameWithoutALevelIsSingle()
         {
             using var host = new Host();
             var ana = host.Join("Ana");
             var anaToken = (string)ana.Take("welcome").Single()["token"]!;
             host.Say(ana, new { t = "newCampaign" });
             Assert.Null(CampaignOf(ana).GameLevel);
-            Assert.Contains("[campaña] Nueva partida, nivel hard, con 1 jugador(es).", host.Log);
+            Assert.Contains($"[campaña] Nueva partida, nivel {Levels.Single.Id}, con 1 jugador(es).", host.Log);
             Assert.DoesNotContain("gameLevel", File.ReadAllText(host.SavePath));
             host.Room = host.Make();
             ana = host.Join("Ana", anaToken);
-            Assert.Equal(LevelIds.Hard, (string?)ana.Take("room").Last()["savedCampaign"]!["gameLevel"]);
+            Assert.Equal(Levels.Single.Id, (string?)ana.Take("room").Last()["savedCampaign"]!["gameLevel"]);
             host.Say(ana, new { t = "continueCampaign" });
-            Assert.Equal(LevelIds.Hard, Levels.Of(CampaignOf(ana)).Id);
+            Assert.Equal(Levels.Single.Id, Levels.Of(CampaignOf(ana)).Id);
             Assert.Equal("base", host.Room.Summary().phase);
             Assert.Null(host.Saved().GameLevel);
             Assert.DoesNotContain("gameLevel", File.ReadAllText(host.SavePath));
-            Assert.Equal(LevelIds.Hard, new SaveStore(host.SavePath, null, new EngineCampaignRules()).Peek()!.GameLevel);
+            Assert.Equal(Levels.Single.Id, new SaveStore(host.SavePath, null, new EngineCampaignRules()).Peek()!.GameLevel);
         }
 
         /// <summary>

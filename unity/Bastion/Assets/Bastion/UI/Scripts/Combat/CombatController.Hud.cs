@@ -381,6 +381,12 @@ namespace Bastion.UI.Combat
                 if (u.Team == Teams.Xcom)
                 {
                     // (Its cover is on the picked one's panel now, as a shield: Arturo, 7/11. CoverOf.)
+                    // Its actions under its health (note 4, 28/11): the soldiers', not a turret's nor a survivor's.
+                    if (u.Automaton == null && !u.Captive && !u.Objective)
+                    {
+                        f.Ap = u.Ap;
+                        f.ApMax = Math.Max(Content.ApPerTurnOf(u), u.Ap);
+                    }
                 }
                 void Tag(bool on, string text, string kind, string tip = null)
                 {

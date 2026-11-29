@@ -97,20 +97,7 @@ namespace Bastion.UI.Hud
             }
             host.EnableInClassList("abilities--locked", !string.IsNullOrEmpty(view.Lock));
             if (!string.IsNullOrEmpty(view.Lock)) Ui.Text(view.Lock, "abilities__lock", host).pickingMode = PickingMode.Ignore;
-            // Before the keys, the movement left in tiles, apart from the actions (Arturo, 5/11 #14), in one line (Ana, 7/11
-            // #7): «5» big, «/8» small and grey after it, and the footprints.
-            if (view.MovesMax > 0)
-            {
-                var moves = Ui.El("bar-moves", host);
-                // Grey with less than a step left (a step costs 2: the engine's Paths.CostOrtho; HasTurnLeft since the 0.12.16).
-                moves.EnableInClassList("bar-moves--none", view.Moves < 2);
-                Ui.Text(HudText.Moves.Tiles(view.Moves), "bar-moves__value font-title", moves).pickingMode = PickingMode.Ignore;
-                Ui.Text(HudText.Moves.Of(view.MovesMax), "bar-moves__of font-title", moves).pickingMode = PickingMode.Ignore;
-                var feet = Ui.El("bar-moves__feet", moves);
-                feet.pickingMode = PickingMode.Ignore;
-                feet.Add(new LineIcon("footprint"));
-                tips.Attach(moves, view.MovesTip);
-            }
+            // (No count of the movement left before the keys since the 0.14.19: Arturo's note 9, 28/11; the reach on the map says it.)
             var keys = new List<AbilityView>();
             var choices = new Dictionary<string, List<AbilityView>>();
             foreach (var a in view.Abilities)
@@ -170,6 +157,12 @@ namespace Bastion.UI.Hud
             if (options.Count == 1)
             {
                 handlers.OnAbility(options[0].Id);
+                return;
+            }
+            // Registrar with only one of its two to do (Arturo's note 11, 28/11): that one, with the same press.
+            if (a.Id == "menu:investigate" && options.FindAll(o => o.Enabled) is List<AbilityView> open && open.Count == 1)
+            {
+                handlers.OnAbility(open[0].Id);
                 return;
             }
             menu = menu == a.Id ? null : a.Id;

@@ -122,7 +122,7 @@ namespace Bastion.UI.Strategy
                 var row = new PickRowView
                 {
                     Id = s.Id, Name = Appearances.DisplayName(s.Name, s.Nickname), Accent = PlayerColor(s.Owner), Skills = SkillsOf(s),
-                    Rank = Bars.VeterancyRank(s.Board.Count), RankTip = RankTip(s), Enabled = s.Owner == Slot, Picked = s.Id == postPick,
+                    Rank = Bars.VeterancyRank(Bars.Spent(s.Board)), RankTip = RankTip(s), Enabled = s.Owner == Slot, Picked = s.Id == postPick,
                     Peek = Peek(c, s),
                 };
                 if (posts.ContainsKey(s.Id)) (row.Chip, row.ChipTone, row.ChipTip) = ("Puesto", "good", "Empieza el asedio donde está en el claro");
@@ -146,7 +146,7 @@ namespace Bastion.UI.Strategy
             var row = new PickRowView
             {
                 Id = s.Id, Name = Appearances.DisplayName(s.Name, s.Nickname), Accent = PlayerColor(s.Owner), Skills = SkillsOf(s),
-                Rank = Bars.VeterancyRank(s.Board.Count), RankTip = RankTip(s), In = on,
+                Rank = Bars.VeterancyRank(Bars.Spent(s.Board)), RankTip = RankTip(s), In = on,
                 Enabled = !(siege || s.Owner != Slot || (!ready && !on)),
                 // The belt, once a tip over the row, is on the sheet in short by the list now (Arturo, 1/11 #2).
                 Peek = Peek(c, s),

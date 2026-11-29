@@ -328,13 +328,13 @@ namespace Bastion.UI.Hud
             /// home (won, the living; lost, those out in La Lata) gives the title; the button goes on with the expedition, or
             /// back to the base when it ends (nobody home, or the boss's stage).
             /// </summary>
-            public const string StageWon = "ETAPA SUPERADA";
+            public const string StageWon = "PARADA SUPERADA";
             public const string ChapterWon = "CAPÍTULO SUPERADO";
             public const string StageShort = "SIN LA RECOMPENSA";
             public static string BossStands(string boss) => $"{boss.ToUpperInvariant()} SIGUE EN PIE";
             public const string SquadLost = "ESCUADRA PERDIDA";
             public const string SquadLostLine = "Lo que llevaban se pierde, y la expedición acaba.";
-            public const string StageAbandoned = "Etapa abandonada";
+            public const string StageAbandoned = "Parada abandonada";
             /// <summary>The Motor silencioso's turn on the noise meter (cuadro 165), short, and its help (Lore's TEXTOS.md).</summary>
             public static string HordeFromShort(int turn) => $"horda, turno {turn}";
             public static string HordeFromTip(int turn) => $"La horda llega en el turno {turn}.";
@@ -351,7 +351,8 @@ namespace Bastion.UI.Hud
             public const string ToMenuTip = "Los dos volvéis al menú principal";
             public const string Horde = "RUIDO";
             /// <summary>The noise meter's help: only the squad's noise fills it now, in every mission (Arturo, 02/11 A4).</summary>
-            public const string NoiseTip = "Solo el ruido que haces atrae a la horda. A 90 dB se oye llegar una oleada, que entra por los bordes un turno después.";
+            /// <summary>Lore's three lines (Arturo, cuadro 209 of 29/11: «Más corta»).</summary>
+            public static string NoiseTip => Bastion.Engine.Lore.HordeText.Tip;
 
             public static string Decibels(int db) => $"{db} dB";
 
@@ -418,6 +419,9 @@ namespace Bastion.UI.Hud
             public const string Fold = "Plegar";
 
             public static string More(int n) => $"{n} más";
+
+            /// <summary>Folded (note 17, 28/11): its name and how many lines it holds.</summary>
+            public static string Name(int n) => $"Registro ({n})";
 
             /// <summary>At the end of a line of the partner's: the camera there.</summary>
             public const string See = "Ver";
@@ -664,6 +668,12 @@ namespace Bastion.UI.Hud
 
         public static class Squad
         {
+            /// <summary>In a card's help, with the mouse (the column of the 0.14.19: the card shows no bars).</summary>
+            public static string Health(int hp, int max) => $"Salud {hp}/{max}";
+            public static string Actions(int ap, int max) => $"Acciones {ap}/{max}";
+            public static string Movement(int left, int max) => $"Movimiento {left}/{max}";
+            public static string Weapon(string name) => $"Arma: {name}";
+
             public static string Select => Bastion.Client.GameInput.Touch ? "Un toque: seleccionar · Dos toques: cámara al soldado" : "Seleccionar · Doble clic: cámara al soldado";
             public const string Theirs = "Soldado del otro jugador";
             public const string TheirsCommanded = "Soldado del otro jugador: lo mandas tú mientras no está";
@@ -737,6 +747,19 @@ namespace Bastion.UI.Hud
             public const string KitHead = "EQUIPO";
             public const string PackHead = "MOCHILA";
             public const string GiveHead = "DAR A";
+            /// <summary>The survivor with no seat's trade (note 2, 28/11; Lore's words of 29/11): its head in the inventory, its place, what a thing's order says, sending them off.</summary>
+            public static string TradeHead(string name) => $"CAMBIAR CON {name.ToUpperInvariant()}";
+            public const string TradeHere = "DAR AQUÍ";
+            public const string TradeTip = "Suelta aquí algo de tu mochila y te lo paga en suministros. Al pinchar en cada cosa se ve cuánto da.";
+            public static string TradeFor(int supplies) => supplies > 0 ? $"Cambiar por {supplies} §" : "Cambiar";
+            public const string Farewell = "Despedir";
+            public static string FarewellTip(string name) => $"{name} se va y ya no se cambia nada más. Si no, se va al acabar vuestro turno.";
+            /// <summary>Said over their heads, the float and the log's lines.</summary>
+            public const string TradeAnswer = "En La Lata no queda sitio para mí. Si me dais algo de lo que lleváis, os lo pago en suministros.";
+            public const string TradeFloat = "SIN PLAZA";
+            public static string TradeOpen(string name) => $"{name} no cabe en La Lata: da suministros por lo que le deis de las mochilas hasta que acabe vuestro turno.";
+            public static string Traded(string who, string thing, string name, int supplies) => $"{who} le da {thing} a {name} por {supplies} §.";
+            public static string TradeLeft(string name) => $"{name} se va.";
             /// <summary>
             /// Under a run's pack, as the Almacén's line (Pruebas, 24/11; Lore to confirm): Mayús + clic in a fight, the floor's
             /// and what is on to the pack, the pack's to the floor (equipping is from the pack, M3). No line with the finger.

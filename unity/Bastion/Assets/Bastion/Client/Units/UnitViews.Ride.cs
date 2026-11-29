@@ -187,6 +187,24 @@ namespace Bastion.Client.Units
         }
 
         /// <summary>
+        /// Those sat on the motorbike put over their seats again once everything has moved this frame (La Lata steps in its
+        /// own Update, after the figures' or before it): sat where the seat was a frame ago, they trailed behind it as it
+        /// drove off (Arturo's note 10 of 28/11, seen in the base's quick leave: Settlement.LateUpdate).
+        /// </summary>
+        void LateUpdate()
+        {
+            var lata = MapView.Current?.Lata;
+            if (lata == null || !lata.IsBike) return;
+            foreach (var v in views.Values)
+            {
+                if (v.seat < 0 || v.mounted < 1 || v.root == null || lata.Seat(v.seat) is not var (at, facing)) continue;
+                var hips = v.animator != null ? v.animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+                v.root.rotation = facing;
+                v.root.position += at - (hips != null ? hips.position : v.root.position + Vector3.up * 0.65f);
+            }
+        }
+
+        /// <summary>
         /// The rider's hands onto the handlebar's grips (Arturo, 18/11: «manos en los puños»), `k` of the way from where the
         /// pose has them (getting on, as it goes): each arm by two-bone IK (Reach), its elbow out to its side and down. The
         /// base's riders too (Settlement.Ride).

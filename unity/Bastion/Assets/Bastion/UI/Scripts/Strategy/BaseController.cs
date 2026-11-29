@@ -494,6 +494,14 @@ namespace Bastion.UI.Strategy
                     // else back to the menu.
                     if (index == 0 && shown.Buttons.Count > 1)
                     {
+                        // (No level asked since the 0.14.19, LevelPicker.Asked: another game at once, with none.)
+                        if (!Bastion.UI.Hud.LevelPicker.Asked)
+                        {
+                            if (startingSince > 0 && Time.realtimeSinceStartup - startingSince < StartingSeconds) return;
+                            send(new NewCampaignMessage());
+                            startingSince = Time.realtimeSinceStartup;
+                            break;
+                        }
                         choosingLevel = true;
                         levelPick = Levels.Of(p.State).Id;
                     }

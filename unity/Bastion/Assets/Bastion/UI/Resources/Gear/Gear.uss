@@ -23,12 +23,10 @@
 
 /* ================================================================ grids and places */
 
+/* (Its cells are drawn apart, a square each: GearBoard.Lines; Arturo's note 3, 28/11. No sheet under them.) */
 .gear-grid {
     flex-shrink: 0;
     align-self: flex-start;
-    background-color: #0c0e0f;
-    border-width: 1px;
-    border-color: #060708;
 }
 
 .gear-grid--theirs {
@@ -500,4 +498,41 @@
 
 .runpack-grid {
     align-self: flex-start;
+}
+
+/* With the mouse (the maqueta of 28/11, note 7): one low plate at the foot's left, Equipo, Mochila and Dar a from left to
+   right, each under its name. */
+.runpack-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 0;
+    padding: 4px 10px 8px 10px;
+}
+
+.runpack-group {
+    margin-right: 14px;
+}
+
+.runpack-bar .runpack-give {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+}
+
+/* (Cuadro 209: the pack under the kit. The kit in two rows: the two weapons' places, then the pistol, the vest and the belt.) */
+.runpack-bar .runpack-kit {
+    max-width: 296px;
+}
+
+.runpack-row {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+/* The survivor with no seat's trade (note 2, 28/11): its key under its place. */
+.runpack-farewell {
+    align-self: flex-start;
+    margin: 2px 0 0 0;
+    padding: 2px 10px;
+    font-size: 12px;
 }

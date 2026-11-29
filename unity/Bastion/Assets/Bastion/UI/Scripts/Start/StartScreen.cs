@@ -531,6 +531,23 @@ namespace Bastion.UI.Start
                 Go(Page.Saves);
                 return;
             }
+            // (No level asked since the 0.14.19, LevelPicker.Asked: nothing left to ask alone, the game starts at once.)
+            if (!LevelPicker.Asked)
+            {
+                // (A lab's preview only says it: nothing is opened.)
+                if (previewing)
+                {
+                    Say(StartText.Opening, false);
+                    return;
+                }
+                Attempt("", _ =>
+                {
+                    App.AppFlow.Ask(App.AppFlow.Asked.New);
+                    Solo = true;
+                    return link.NewGame(false, null, null);
+                }, StartText.Opening);
+                return;
+            }
             AskName(Page.Menu, _ =>
             {
                 App.AppFlow.Ask(App.AppFlow.Asked.New);

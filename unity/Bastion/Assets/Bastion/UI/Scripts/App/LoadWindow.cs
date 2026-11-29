@@ -40,7 +40,7 @@ namespace Bastion.UI.App
     public static class LoadText
     {
         /// <summary>Over the stage's name: «Rescate» is what to do, not a place (Lore).</summary>
-        public const string Going = "Siguiente etapa";
+        public const string Going = "Siguiente parada";
         public static string Who(int n) => n == 1 ? "Va" : "Van";
         public const string Back = "Vuelta a la base";
         /// <summary>A stage won mid-expedition: back to the map of stages, not to the base (the end card's «Seguir la expedición»).</summary>

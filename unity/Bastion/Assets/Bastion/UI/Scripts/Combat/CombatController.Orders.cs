@@ -447,6 +447,8 @@ namespace Bastion.UI.Combat
             if (v == null) return;
             if (v.Id.StartsWith("evac")) return;
             var options = bar.Where(o => o.Menu == v.Id).ToList();
+            // (Registrar with only one of its two to do: that one at once, as a press on its key; note 11, 28/11.)
+            if (v.Id == "menu:investigate" && options.Count(o => o.Enabled) == 1) options = options.Where(o => o.Enabled).ToList();
             if (options.Count > 1)
             {
                 if (v.Enabled) Hud?.ToggleAbilityMenu(v.Id);

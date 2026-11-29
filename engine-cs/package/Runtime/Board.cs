@@ -4,6 +4,7 @@
 // sectors of 28, one for each experience line. The core starts unlocked; a
 // skill can be bought, with a point, only beside one already unlocked
 // (skills.ts unlockBlocker).
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -60,6 +61,16 @@ namespace Bastion.Engine
         /// <summary>A cell's id: 'core' or its skill's.</summary>
         public const string Core = "core";
         public const int BoardRings = 7;
+
+        /// <summary>
+        /// Nota 4 del 28/11 (cuadro 205, Arturo: «como una diana. La primera zona más cerca del centro valen 1 punto, la
+        /// siguiente 2 y las ultimas 2 líneas 3 puntos»): what a cell costs by its ring, index 0 the core's (none). One a cell
+        /// till the 0.14.18.
+        /// </summary>
+        public static readonly IReadOnlyList<int> RingCosts = new[] { 0, 1, 1, 2, 2, 2, 3, 3 };
+
+        /// <summary>The skill points a cell costs (RingCosts by its ring); 0 the core and a cell that doesn't exist.</summary>
+        public static int CostOf(string id) => BoardCells.TryGetValue(id, out var cell) ? RingCosts[Math.Min(cell.Ring, RingCosts.Count - 1)] : 0;
 
         /// <summary>The lines in the order of their sectors round the core (skills.ts SKILL_IDS).</summary>
         public static readonly IReadOnlyList<string> SectorLines = new[] { SkillIds.Shooting, SkillIds.Melee, SkillIds.Throwing, SkillIds.Medicine, SkillIds.Searching, SkillIds.Fitness };

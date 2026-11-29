@@ -29,6 +29,10 @@ namespace Bastion.Engine
             public const string PileFull = "Esa pila está llena.";
             public const string OnlyMedicine = "De la mochila, solo se usan las medicinas.";
             public const string NoActions = "No le quedan acciones.";
+            /// <summary>Nota 2: the survivor's trade (Lore's words to come).</summary>
+            public const string NoTrade = "No hay nadie con quien cambiar.";
+            public const string NotYourTrade = "Solo cambia con quien le ha hablado.";
+            public const string NotWanted = "Eso no lo quiere.";
         }
 
         // ---------------------------------------------------------- what is where
@@ -36,7 +40,24 @@ namespace Bastion.Engine
         /// <summary>Whether an order of the pack takes no action: dropping, taking, arranging, and a medicine with Manos de enfermero.</summary>
         public static bool Free(Unit u, string action)
         {
-            return action == ItemActions.Drop || action == ItemActions.Take || action == ItemActions.Arrange || (action == ItemActions.Use && Rules.FreeMedicine(u));
+            return action == ItemActions.Drop || action == ItemActions.Take || action == ItemActions.Arrange || action == ItemActions.Trade || action == ItemActions.Farewell || (action == ItemActions.Use && Rules.FreeMedicine(u));
+        }
+
+        /// <summary>
+        /// Nota 2: why `u` can't give the survivor of the trade `cmd.Gear`, or let them go: only whoever talked to them, beside
+        /// them; only from the pack, only what the Trade buys (Content.SellPrice above 0). Null if it can.
+        /// </summary>
+        private static string? TradeRefusal(GameState s, Unit u, ItemCommand cmd)
+        {
+            var trade = s.Mission.Trade;
+            if (trade == null || cmd.To != trade.Survivor) return Texts.NoTrade;
+            if (trade.By != u.Id) return Texts.NotYourTrade;
+            if (cmd.Action == ItemActions.Farewell) return null;
+            var vip = Grid.GetUnit(s, trade.Survivor);
+            if (vip == null || !Aim.InMeleeReach(s, u.Pos, vip.Pos)) return "Tiene que estar a tu lado.";
+            var placed = InPack(u, cmd.Gear ?? cmd.Id);
+            if (placed == null) return Texts.PackOnly;
+            return Content.SellPrice(placed.Gear, false) <= 0 ? Texts.NotWanted : null;
         }
 
         public static Placed? InPack(Unit u, string? id)
@@ -147,6 +168,7 @@ namespace Bastion.Engine
             if (u.Pack == null || u.Kit == null) return Texts.NoPack;
             if (!ItemActions.All.Contains(cmd.Action)) return Texts.NoGear;
             if (!Free(u, cmd.Action) && u.Ap <= 0) return Texts.NoActions;
+            if (cmd.Action == ItemActions.Trade || cmd.Action == ItemActions.Farewell) return TradeRefusal(s, u, cmd);
             var id = cmd.Gear ?? cmd.Id;
             if (cmd.Action == ItemActions.Take)
             {
@@ -230,9 +252,18 @@ namespace Bastion.Engine
         {
             var s = sim.S;
             var u = Grid.GetUnit(s, cmd.Unit)!;
+            // Nota 2: the survivor's trade.
+            if (cmd.Action == ItemActions.Farewell)
+            {
+                sim.Emit(new SurvivorLeftEvent { Unit = s.Mission.Trade!.Survivor });
+                return;
+            }
             var id = (cmd.Gear ?? cmd.Id)!;
             switch (cmd.Action)
             {
+                case ItemActions.Trade:
+                    sim.Trade(u, id);
+                    break;
                 case ItemActions.Drop:
                     sim.Emit(new GearMovedEvent { Unit = u.Id, Gear = id, Action = ItemActions.Drop, Ap = 0 });
                     break;

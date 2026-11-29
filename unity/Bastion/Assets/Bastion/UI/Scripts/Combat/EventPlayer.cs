@@ -268,6 +268,25 @@ namespace Bastion.UI.Combat
             }
         }
 
+        /// <summary>
+        /// Hacerse sitio's turn round playing (note 5, 28/11): who turns, and Arte's Whirl, till an event that isn't one of its
+        /// blows nor what follows them.
+        /// </summary>
+        string whirling;
+        bool whirlOver = true;
+
+        async Awaitable WhirlThen(Awaitable turn)
+        {
+            try
+            {
+                await turn;
+            }
+            finally
+            {
+                whirlOver = true;
+            }
+        }
+
         /// <summary>El Toro that charged last: who a knockedDown falls away from (H6).</summary>
         string lastCharger;
 
@@ -2096,6 +2115,14 @@ namespace Bastion.UI.Combat
             }
             var units = Units;
             var fx = Effects;
+            // Hacerse sitio's turn round over (its blows and what they did seen): the soldier back as it stood, first.
+            if (whirling != null && !(e is ShotEvent ws && ws.Unit == whirling) && !FollowUp(e))
+            {
+                whirling = null;
+                // (On the game's clock, a second and a half at most: an Awaitable is awaited once, and Loose has it.)
+                var from = Time.time;
+                while (!whirlOver && Time.time - from < 1.5f) await Awaitable.NextFrameAsync(stop);
+            }
 
             switch (e)
             {
@@ -2172,6 +2199,25 @@ namespace Bastion.UI.Combat
                     {
                         units.Shade(u.Id, false);
                     }
+                    return;
+                }
+                case ShotEvent s when whirling != null && s.Unit == whirling:
+                {
+                    // One of Hacerse sitio's blows, landed with the turn round (above): what it did, no lunge of its own.
+                    var by2 = Unit(s.Unit);
+                    var hurt = Unit(s.Target);
+                    lastShot = (s.Target, s.Result);
+                    lastAttacker = s.Unit;
+                    if (hurt == null || !ShownToSquad(hurt)) return;
+                    var where = Chest(hurt.Id);
+                    if (s.Result == "miss")
+                    {
+                        ShowMiss(s, by2, hurt);
+                        return;
+                    }
+                    fx?.Slash(where, Fx.Hex(0xe8f6ff), false);
+                    control.Sfx.Melee("sword", where, Content.AttackWeapon(by2, s.Ability).Id);
+                    control.Sfx.Impact(Bastion.Client.Audio.CombatSound.Body(hurt), where, s.Result == "crit");
                     return;
                 }
                 case ShotEvent s:
@@ -2261,7 +2307,9 @@ namespace Bastion.UI.Combat
                     if (d.Shred > 0) Float(chest + Vector3.up * 0.45f, "BLINDAJE DAÑADO", "warn");
                     if (crit && Cam()) rig.Shake(0.18f * Board.Tile, 0.3f);
                     // (La Camilla's downed as one who dies: the stagger is GoDown's, the blow's reaction let go; 0.14.11.)
-                    if (units != null && (Dies(target.Id) || Downs(target.Id)))
+                    // (Hacerse sitio's blows: everyone staggers at once, none waited for.)
+                    if (units != null && whirling != null) Loose(units.HitReact(target.Id, crit ? 1.5f : d.Amount > 0 ? 1 : 0.4f, stop));
+                    else if (units != null && (Dies(target.Id) || Downs(target.Id)))
                     {
                         Loose(units.HitReact(target.Id, crit ? 1.5f : 1, stop));
                         await Wait(LethalBeat);
@@ -2333,6 +2381,12 @@ namespace Bastion.UI.Combat
                     if (units == null)
                     {
                         await Wait(0.7f);
+                        return;
+                    }
+                    // Felled by Hacerse sitio's turn round with another to fall after it: all at once, the last one waited for.
+                    if (whirling != null && queue.Count > 0 && queue.Peek().e is DiedEvent)
+                    {
+                        Loose(units.Die(u.Id, stop));
                         return;
                     }
                     // The Hinchado bursts as it falls: the blast (the next event) doesn't wait for the body.
@@ -2417,10 +2471,53 @@ namespace Bastion.UI.Combat
                     else await Wait(0.45f);
                     return;
                 }
+                // Hacerse sitio (Arturo, 28/11, note 5: «un solo motion y daño a la vez»; Gameplay's SpunEvent, before its blows):
+                // one turn round with the blade out (Arte's Whirl) and, as it lands, every blow's harm at once. The engine's
+                // blows come one a target, each with what it did and woke: here they are put in the order they are seen, the
+                // blows and their harm first, all together (no lunge of their own: ShotEvent and DamagedEvent while whirling),
+                // then who falls, all at once but the last, then the rest as it came.
+                case SpunEvent spun:
+                {
+                    var u = Unit(spun.Unit);
+                    if (u == null || units == null || !ShownToSquad(u)) return;
+                    var all = queue.ToList();
+                    var last = all.FindLastIndex(q => q.e is ShotEvent b && b.Unit == u.Id && spun.Targets.Contains(b.Target));
+                    if (last >= 0)
+                    {
+                        // (What follows the last blow is its own: its harm, its fall.)
+                        var end = last + 1;
+                        while (end < all.Count && (all[end].e is DamagedEvent || all[end].e is DiedEvent || all[end].e is DownedEvent) && spun.Targets.Contains(UnitOf(all[end].e))) end++;
+                        var part = all.Take(end).ToList();
+                        bool Blow((GameEvent e, int? by, int epoch) q) => (q.e is ShotEvent b && b.Unit == u.Id) || (q.e is DamagedEvent d && spun.Targets.Contains(d.Unit));
+                        bool Fall((GameEvent e, int? by, int epoch) q) => q.e is DiedEvent d && spun.Targets.Contains(d.Unit);
+                        queue.Clear();
+                        foreach (var q in part.Where(Blow)) queue.Enqueue(q);
+                        foreach (var q in part.Where(Fall)) queue.Enqueue(q);
+                        foreach (var q in part.Where(q => !Blow(q) && !Fall(q))) queue.Enqueue(q);
+                        foreach (var q in all.Skip(end)) queue.Enqueue(q);
+                    }
+                    control.Sfx.Melee("swing", Chest(u.Id), Content.AttackWeapon(u, AbilityIds.Slash).Id);
+                    var landed = false;
+                    whirling = u.Id;
+                    whirlOver = false;
+                    Loose(WhirlThen(units.Whirl(u.Id, spun.Targets, () => landed = true, stop)));
+                    // Till the blow lands (0.44 s into the turn, Arte's), on the game's clock; no longer than a second.
+                    var since = Time.time;
+                    while (!landed && Time.time - since < 1f) await Awaitable.NextFrameAsync(stop);
+                    return;
+                }
                 case AbilityUsedEvent used:
                 {
                     lastUsed = (used.Unit, used.Ability);
                     var u = Unit(used.Unit);
+                    // Hacerse sitio (note 5, 28/11): named at once; its one turn round comes with the SpunEvent that follows.
+                    if (used.Ability == AbilityIds.ElbowRoom && u != null && ShownToSquad(u))
+                    {
+                        Look(Feet(u.Id));
+                        Float(Chest(u.Id), Content.Abilities[used.Ability].Name.ToUpperInvariant(), "alert");
+                        Log($"{u.Name}: {Content.Abilities[used.Ability].Name}");
+                        return;
+                    }
                     if (used.Ability == AbilityIds.Mindspin && ShownToSquad(u))
                     {
                         // The Chillón's scream (docs/FASE2.md): what it does to the soldier comes with the `psi` that follows.
@@ -3067,6 +3164,46 @@ namespace Bastion.UI.Combat
                     if (units != null) await units.Fall(u.Id, fell.To, stop);
                     control.Sfx.Land(Board.TileToWorld(v, fell.To));
                     await Wait(Cam() ? 0.35f : 0.15f);
+                    return;
+                }
+                // The survivor with no seat (note 2, 28/11): the question, their answer, and their trade open with whoever
+                // asked (the inventory's «Cambiar con»); what is given, as a find; they go.
+                case SurvivorOffersEvent offers:
+                {
+                    var vip = Unit(offers.Unit);
+                    var asker = Unit(offers.By);
+                    if (vip == null) return;
+                    Look(Feet(vip.Id));
+                    if (asker != null)
+                    {
+                        Hud?.Say(asker.Id, vip.Id, Head(asker.Id) + Vector3.up * 0.35f, Lore.TalkText.Ask, PlayerColor(asker.Owner ?? control.MySlot), AskPin);
+                        await Wait(AskPin + 0.15f);
+                        Hud?.Say(vip.Id, asker.Id, Head(vip.Id) + Vector3.up * 0.35f, HudText.Pack.TradeAnswer, SurvivorPin, YesPin);
+                        await Wait(1.3f);
+                    }
+                    Float(Chest(vip.Id), HudText.Pack.TradeFloat, "info", over: vip.Id);
+                    Log(HudText.Pack.TradeOpen(vip.Name.Split(' ')[0]), "#ffd23a");
+                    await Wait(0.4f);
+                    return;
+                }
+                case TradedEvent traded:
+                {
+                    var giver = Unit(traded.Unit);
+                    var vip = Unit(traded.To);
+                    if (giver == null) return;
+                    // (Still in its pack if the event is played before it is applied; else just «una cosa».)
+                    var given = giver.Pack?.Items.FirstOrDefault(p => p.Gear.Id == traded.Gear)?.Gear;
+                    Float(Chest(giver.Id), $"+{traded.Supplies} §", "heal", over: giver.Id);
+                    control.Sfx.Found(Chest(giver.Id));
+                    Log(HudText.Pack.Traded(giver.Name.Split(' ')[0], given != null ? Lore.GearName(given.Kind, given.Type, given.Count).ToLowerInvariant() : "una cosa", vip?.Name.Split(' ')[0] ?? "", traded.Supplies), "#6dff9a");
+                    await Wait(0.3f);
+                    return;
+                }
+                case SurvivorLeftEvent left:
+                {
+                    var vip = Unit(left.Unit);
+                    if (vip != null) Log(HudText.Pack.TradeLeft(vip.Name.Split(' ')[0]));
+                    await Wait(0.3f);
                     return;
                 }
                 case SearchedEvent searched:
@@ -3911,13 +4048,10 @@ namespace Bastion.UI.Combat
                 // A contact: nothing (Ana, 7/11 #11: no line in the log any more).
                 case PodActivatedEvent:
                     return;
-                case ConcealmentBrokenEvent cb:
-                {
-                    var spotter = Unit(cb.By);
-                    pos = spotter?.Team == Teams.Alien ? spotter.Pos : Unit(cb.Unit ?? control.PartnerLast)?.Pos;
-                    text = $"{who} ha roto la ocultación";
-                    break;
-                }
+                // (The squad found by the partner: no notice over the bar any more; Arturo's note 18, 28/11. The log and
+                // «OCULTACIÓN ROTA» say it.)
+                case ConcealmentBrokenEvent _:
+                    return;
                 case DownedEvent downed:
                 {
                     var u = Unit(downed.Unit);

@@ -443,6 +443,11 @@ namespace Bastion.UI.Combat
             var c = clocks[slot];
             if (c == null || c.Total <= 0) return null;
             var ms = c.Running ? Math.Max(0, c.Left - (Time.realtimeSinceStartup - heard) * 1000) : c.Left;
+            // This player done for the turn, or the squad's turn over on this screen (Arturo, 28/11, note 1: «cuando no es tu
+            // turno la barra de tiempo no se resetea hasta que no te vuelve a tocar»): its bar whole again at once, not left
+            // as it ran down till the next turn fills it.
+            var st = control.State;
+            if (which == 0 && !c.Running && st != null && (st.ActiveTeam != Teams.Xcom || (slot >= 0 && slot < st.Ready.Length && st.Ready[slot]))) ms = c.Total;
             var hex = control.Players.FirstOrDefault(p => p.Slot == slot)?.Color ?? Content.PlayerColors[slot];
             return new ClockView { Shown = true, Left = (float)(ms / c.Total), Running = c.Running, Color = hex };
         }

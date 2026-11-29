@@ -95,10 +95,11 @@ namespace Bastion.Engine
         }
 
         /// <summary>
-        /// A new campaign of runs: 4 soldiers, 2 a player (the 4 of the only one alone), each with a knife and the pack empty;
+        /// A new campaign of runs: Runs.StartSoldiers a player (one each since the 0.14.19), each with a knife and the pack empty;
         /// the stash empty, 0 §, chapter 1, no run. The squad that would go out is everyone (Runs.DefaultSquad).
         /// </summary>
-        public static CampaignState CreateRunsCampaign(IReadOnlyList<int> players, Rng rng)
+        /// <remarks>`soldiers`: how many in all, shared out a player each in turn (the tests' fixtures of before: 4).</remarks>
+        public static CampaignState CreateRunsCampaign(IReadOnlyList<int> players, Rng rng, int? soldiers = null)
         {
             var c = new CampaignState
             {
@@ -119,7 +120,8 @@ namespace Bastion.Engine
                 Run = null,
                 NodesPlayed = 0,
             };
-            for (var i = 0; i < 2 * Runs.StartSoldiers; i++) Runs.NewSoldier(c, players.Count > 1 ? players[i % 2] : players[0], rng);
+            // Runs.StartSoldiers a player (nota 10, cuadro 206: one each, none more at the base).
+            for (var i = 0; i < (soldiers ?? players.Count * Runs.StartSoldiers); i++) Runs.NewSoldier(c, players[i % players.Count], rng);
             c.Squad = Runs.DefaultSquad(c, c.Players);
             Log(c, RunTexts.Welcome, LogTones.Good);
             c.Uid = Base36(Seed31(rng));

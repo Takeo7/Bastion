@@ -22,7 +22,8 @@ namespace Bastion.Engine.Tests
             var c = Campaign.CreateRunsCampaign(Zero, new Rng(1));
             Assert.Equal(Campaign.RunsCampaignVersion, c.Version);
             Assert.True(Campaign.IsRuns(c));
-            Assert.Equal(4, c.Soldiers.Count);
+            // One soldier (nota 10, 0.14.19, cuadro 206; four till then), none more at the base.
+            Assert.Single(c.Soldiers);
             Assert.All(c.Soldiers, (s) =>
             {
                 Assert.Equal(0, s.Owner);
@@ -35,7 +36,7 @@ namespace Bastion.Engine.Tests
                 Assert.Equal((4, 3), (s.Kit.Pack.W, s.Kit.Pack.H));
                 Assert.Empty(s.Kit.Pack.Items);
             });
-            Assert.Equal(4, c.Soldiers.Select((s) => s.Kit!.Melee!.Id).Distinct().Count());
+            Assert.Equal(c.Soldiers.Count, c.Soldiers.Select((s) => s.Kit!.Melee!.Id).Distinct().Count());
             Assert.Equal((10, 6), (c.Stash!.W, c.Stash.H));
             Assert.Empty(c.Stash.Items);
             Assert.Equal(0, c.Credits);
@@ -45,10 +46,10 @@ namespace Bastion.Engine.Tests
             Assert.Equal(0, c.NodesPlayed);
             Assert.Null(c.Run);
             Assert.Empty(c.Upgrades!);
-            // Two seats, on the motorbike (N4): the first two go out.
+            // Two seats, on the motorbike (N4): the one there is goes out.
             Assert.Equal(2, Runs.SeatsOf(c));
             Assert.Equal(Runs.Moto, Runs.VehicleOf(c));
-            Assert.Equal(c.Soldiers.Take(2).Select((s) => s.Id), c.Squad);
+            Assert.Equal(c.Soldiers.Select((s) => s.Id), c.Squad);
             Assert.NotNull(c.Uid);
             Assert.Equal(RunTexts.Welcome, c.Log[0].Text);
             // Nothing of the campaign of before.
@@ -60,8 +61,9 @@ namespace Bastion.Engine.Tests
         public void ANewCampaignOfTwo()
         {
             var c = Campaign.CreateRunsCampaign(Both, new Rng(1));
-            Assert.Equal(2, c.Soldiers.Count((s) => s.Owner == 0));
-            Assert.Equal(2, c.Soldiers.Count((s) => s.Owner == 1));
+            // One each (nota 10, cuadro 206).
+            Assert.Equal(1, c.Soldiers.Count((s) => s.Owner == 0));
+            Assert.Equal(1, c.Soldiers.Count((s) => s.Owner == 1));
             // Two seats, one each (N4, Arturo 17/11).
             Assert.Equal(new[] { 0, 1 }, c.Squad.Select((id) => c.Soldiers.First((s) => s.Id == id).Owner).OrderBy((o) => o));
             Assert.Equal(1, Runs.SquadLimit(c, Both));
@@ -203,19 +205,20 @@ namespace Bastion.Engine.Tests
         [Fact]
         public void APartnerWhoJoinsGetsTwoRookies()
         {
+            // Runs.StartSoldiers of the partner's soldiers, one since the 0.14.19 (nota 10): the last rookie at home.
             var c = Solo();
-            var last = c.Soldiers.Skip(2).Select((s) => s.Id).ToList();
-            Assert.Equal(2, Campaign.AddPlayer(c, 1, new Rng(5)));
+            var last = c.Soldiers.Skip(4 - Runs.StartSoldiers).Select((s) => s.Id).ToList();
+            Assert.Equal(Runs.StartSoldiers, Campaign.AddPlayer(c, 1, new Rng(5)));
             Assert.Equal(new[] { 0, 1 }, c.Players);
             Assert.Equal(last, c.Soldiers.Where((s) => s.Owner == 1).Select((s) => s.Id).OrderBy((x) => x));
-            Assert.Equal(2, c.Soldiers.Count((s) => s.Owner == 0));
+            Assert.Equal(4 - Runs.StartSoldiers, c.Soldiers.Count((s) => s.Owner == 0));
             Assert.All(c.Soldiers, (s) => Assert.NotNull(s.Kit));
             Assert.Equal(0, Campaign.AddPlayer(c, 1, new Rng(5)));
             // With the rookies gone out once, recruits with a knife.
             var d = Solo();
             foreach (var s in d.Soldiers) s.Missions = 1;
             Campaign.AddPlayer(d, 1, new Rng(5));
-            Assert.Equal(6, d.Soldiers.Count);
+            Assert.Equal(4 + Runs.StartSoldiers, d.Soldiers.Count);
             Assert.All(d.Soldiers.Where((s) => s.Owner == 1), (s) => Assert.Equal(FoundWeaponIds.Knife, s.Kit!.Melee!.Type));
         }
 

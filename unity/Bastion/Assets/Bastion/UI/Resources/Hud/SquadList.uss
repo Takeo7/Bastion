@@ -256,3 +256,31 @@
 .squad-card--sheet .squad-card__moves {
     display: none;
 }
+
+/* ================================================================ the column (0.14.19) */
+
+/* With the mouse (Arturo's note 5, 28/11): one under another, each its bust and its name; the picked one ringed in
+   white, as tall as the others (the bust's height from C#: as tall as wide). */
+.desk .squad-cards {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.desk .squad-card {
+    background-color: rgba(12, 14, 15, 0.85);
+}
+
+.desk .squad-card--selected {
+    border-top-color: #ffffff;
+    border-left-color: #ffffff;
+    border-right-color: #ffffff;
+    border-bottom-color: #ffffff;
+}
+
+.desk .squad-card--selected .squad-card__name {
+    font-size: 11px;
+}
+
+.desk .squad-card--narrow.squad-card--selected .squad-card__name {
+    font-size: 10px;
+}
