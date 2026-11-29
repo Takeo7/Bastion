@@ -32,7 +32,7 @@ namespace Bastion.UI.Strategy
         /// <summary>The last ring of each zone (Board.RingCosts: rings 1–2 cost 1, 3–5 cost 2, 6–7 cost 3) and the ground under it.</summary>
         static readonly int[] ZoneEnds = { 2, 5, 7 };
         /// <summary>A cell out of reach, by its zone: a shade lighter towards the middle, as a target's rings (Arturo's note 4, 28/11; barely, cuadro 209).</summary>
-        static readonly Color[] ZoneGround = { new Color32(0x18, 0x1c, 0x1e, 0xff), new Color32(0x14, 0x17, 0x19, 0xff), new Color32(0x10, 0x13, 0x15, 0xff) };
+        static readonly Color[] ZoneGround = { new Color32(0x22, 0x27, 0x2a, 0xff), new Color32(0x18, 0x1c, 0x1e, 0xff), new Color32(0x0f, 0x12, 0x14, 0xff) };
 
         /// <summary>The zone of a ring (0 to 2).</summary>
         static int ZoneOf(int ring) => ring <= ZoneEnds[0] ? 0 : ring <= ZoneEnds[1] ? 1 : 2;
@@ -88,12 +88,7 @@ namespace Bastion.UI.Strategy
                     if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.Space) StopHold();
                 });
             }
-            // Over the cells, a line where the price changes: along the edges between a zone's last ring and the next one.
-            var lines = new VisualElement { pickingMode = PickingMode.Ignore };
-            lines.AddToClassList("board-zone-lines");
-            lines.generateVisualContent += DrawZones;
-            Add(lines);
-            zoneLines = lines;
+            // (No line between the zones: Arturo, 29/11, «que no tenga bordes, solo un cambio ligero de color de las tiles».)
             // What each zone costs, in a corner the ring leaves free: its ground's colour and its price.
             var legend = Ui.El("board-zones", this);
             legend.pickingMode = PickingMode.Ignore;
@@ -196,45 +191,10 @@ namespace Bastion.UI.Strategy
                 c.style.height = radius * 2;
             }
             MarkDirtyRepaint();
-            zoneLines?.MarkDirtyRepaint();
         }
 
         /// <summary>A cell's centre in board units (hexBoard.ts centre): pointy tops, the first sector (Disparo) on top, r going up.</summary>
         static Vector2 Axial(int q, int r) => new Vector2(CellSize * Mathf.Sqrt(3) * (q + r / 2f), -CellSize * 1.5f * r);
-
-        VisualElement zoneLines;
-
-        static readonly (int q, int r)[] Around = { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
-
-        /// <summary>The zones' borders: each edge a cell of a zone's last ring shares with one of the next ring.</summary>
-        void DrawZones(MeshGenerationContext ctx)
-        {
-            var p = ctx.painter2D;
-            // (Thin and dull, the grounds nearly alike: Arturo, cuadro 209 of 29/11, «muchísimo más sutiles».)
-            p.strokeColor = new Color(0.85f, 0.86f, 0.84f, 0.3f);
-            p.lineWidth = 1f;
-            p.lineCap = LineCap.Round;
-            var byPlace = new Dictionary<(int, int), BoardCell>();
-            foreach (var c in Board.Cells) byPlace[(c.Q, c.R)] = c;
-            var side = CellSize * scale;
-            p.BeginPath();
-            foreach (var c in Board.Cells)
-            {
-                if (c.Ring != ZoneEnds[0] && c.Ring != ZoneEnds[1]) continue;
-                var from = middle + Axial(c.Q, c.R) * scale;
-                foreach (var (dq, dr) in Around)
-                {
-                    if (!byPlace.TryGetValue((c.Q + dq, c.R + dr), out var n) || n.Ring != c.Ring + 1) continue;
-                    var to = middle + Axial(n.Q, n.R) * scale;
-                    var mid = (from + to) / 2;
-                    var way = (to - from).normalized;
-                    var across = new Vector2(-way.y, way.x) * side / 2;
-                    p.MoveTo(mid - across);
-                    p.LineTo(mid + across);
-                }
-            }
-            p.Stroke();
-        }
 
         /// <summary>The ring: a circle, six spokes from it inwards, ticks every 5° (longer every 15°).</summary>
         void DrawRing(MeshGenerationContext ctx)
