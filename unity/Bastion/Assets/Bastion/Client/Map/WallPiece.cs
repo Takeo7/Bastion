@@ -38,6 +38,11 @@ namespace Bastion.Client.Map
         public bool broken;
         /// <summary>The way a broken door's leaf fell: 1 out of its outer face, −1 the other way, 0 not known (into its building).</summary>
         public int fell;
+        /// <summary>
+        /// A window's stretch of wall (Arturo's note 9 of 29/11): cut down in the cutaway it is drawn thinner than the wall
+        /// beside it, so where the windows are is still read (WallsView, BuildingCut.hlsl's `thin`).
+        /// </summary>
+        public bool window;
         public bool otherHinge;
         /// <summary>Its cap (the top of the wall) is drawn.</summary>
         public bool cap;

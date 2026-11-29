@@ -37,6 +37,13 @@ namespace Bastion.UI.Hud
         /// <summary>The runs' pack's grids (HudRoot's GearBoard, 40 points a cell).</summary>
         public Bastion.UI.Gear.GearBoard Gear;
 
+        /// <summary>
+        /// The rounds left in the gun in hand and in the pistol carried beside it (UnitPanel, from the sheet's figures); -1,
+        /// none to show. On their tiles, a bullet and the number (0.14.22).
+        /// </summary>
+        public int Rounds = -1, SideRounds = -1;
+        public string RoundsTip, SideRoundsTip;
+
         /// <summary>Whether its menu is open.</summary>
         public bool MenuOpen => menu != null;
 
@@ -207,17 +214,37 @@ namespace Bastion.UI.Hud
                 // What is worn, six tiles alike in three rows of two (cuadro 210, Arturo's own order): the main weapon and
                 // the second one; the vest and the hand weapon; the belt's two. Over each, the name of what it holds, or of
                 // the place while empty, with the shape of what goes there.
+                // (Each row its own element, two tiles in it: left to wrap, at a window of 2000 × 1125 the two didn't fit their
+                // row by a rounded pixel and all six stood in one column; Arturo's capture of 29/11.)
                 var equip = Ui.El("runpack-tiles", plate);
+                VisualElement tileRow = null;
                 foreach (var slot in TileOrder)
                 {
                     var s = run.Kit.Find(k => k.Slot == slot);
                     if (s == null) continue;
-                    var tile = Ui.El("runpack-tile", equip);
+                    if (tileRow == null || tileRow.childCount >= 2) tileRow = Ui.El("runpack-tilerow", equip);
+                    var tile = Ui.El("runpack-tile", tileRow);
                     tile.EnableInClassList("runpack-tile--empty", s.Gear == null);
                     var name = Ui.Text(s.Gear != null ? (s.Gear.Name ?? "").ToUpperInvariant() : HudText.Pack.TileName(slot), "runpack-tile__name font-title", tile);
                     name.pickingMode = PickingMode.Ignore;
                     var place = Ui.El("runpack-tile__place runpack-place--" + s.Slot, tile);
                     Gear.SetSlot(place, s);
+                    // The rounds left, in the gun's own tile: a bullet and the number, red at none. The gun in hand is the
+                    // main one, or the pistol with no main gun; the pistol beside a main gun has its own.
+                    if (s.Gear != null && (slot == "primary" || slot == "pistol"))
+                    {
+                        var alone = slot == "pistol" && run.Kit.Find(k => k.Slot == "primary")?.Gear == null;
+                        var left = slot == "primary" || alone ? Rounds : SideRounds;
+                        if (left >= 0)
+                        {
+                            var rounds = Ui.El(left == 0 ? "runpack-tile__rounds runpack-tile__rounds--none" : "runpack-tile__rounds", place);
+                            Ui.Icon(icon, "stat:ammo", "runpack-tile__bullet", rounds);
+                            Ui.Text(left.ToString(), "runpack-tile__count font-title", rounds);
+                            rounds.Query<VisualElement>().ForEach(x => x.pickingMode = PickingMode.Ignore);
+                            rounds.pickingMode = PickingMode.Ignore;
+                            tips.Attach(tile, slot == "primary" || alone ? RoundsTip : SideRoundsTip);
+                        }
+                    }
                     if (s.Gear == null && Bastion.Client.GearPictures.Of(GhostOf(slot).kind, GhostOf(slot).type) is Texture shape)
                     {
                         var ghost = Ui.El("runpack-tile__ghost", place);

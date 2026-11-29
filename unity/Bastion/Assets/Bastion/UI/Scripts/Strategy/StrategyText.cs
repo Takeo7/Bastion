@@ -56,7 +56,7 @@ namespace Bastion.UI.Strategy
             {
                 ["hp"] = "Salud", ["armor"] = "Blindaje", ["ap"] = "Acciones", ["moves"] = "Movimiento",
                 ["gunAim"] = "Puntería al disparar", ["meleeAim"] = "Puntería cuerpo a cuerpo", ["gunCrit"] = "Crítico al disparar",
-                ["meleeCrit"] = "Crítico cuerpo a cuerpo", ["dodge"] = "Esquiva", ["defense"] = "Defensa", ["will"] = "Voluntad",
+                ["meleeCrit"] = "Crítico cuerpo a cuerpo", ["dodge"] = "Defensa", ["defense"] = "Esquiva", ["will"] = "Voluntad",
                 ["sight"] = "Vista", ["heal"] = "Cura extra",
             };
 

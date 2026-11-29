@@ -547,6 +547,8 @@ namespace Bastion.Engine
             if (mod.Gear.Kind != GearKinds.Mod) return RunTexts.NotAMod;
             if (weapon.Gear.Kind != GearKinds.Weapon) return RunTexts.NotAWeapon;
             if (!Content.TakesMods(weapon.Gear)) return RunTexts.ModsOnGuns;
+            // The pistol, a scope and a silencer only (nota 5).
+            if (!Content.TakesMod(weapon.Gear, mod.Gear.Type!)) return RunTexts.PistolMods;
             var mounted = weapon.Gear.Mods ?? new List<string>();
             if (mounted.Contains(mod.Gear.Type!)) return RunTexts.ModOn;
             if (mounted.Count >= Content.ModSlots) return RunTexts.ModsFull(Content.ModSlots);

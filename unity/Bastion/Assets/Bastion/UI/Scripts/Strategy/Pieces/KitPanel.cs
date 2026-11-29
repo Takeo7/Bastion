@@ -99,10 +99,13 @@ namespace Bastion.UI.Strategy
             foot = Ui.El("skill-foot kit-board", body);
             if (tiles)
             {
+                // (Each row its own element: left to wrap, two tiles could miss their row by a rounded pixel; 0.14.22.)
                 var grid = Ui.El("kit-tiles", body);
+                VisualElement tileRow = null;
                 for (var i = 0; i < TileOrder.Length; i++)
                 {
-                    var tile = Ui.El("kit-tile", grid);
+                    if (i % 2 == 0) tileRow = Ui.El("kit-tilerow", grid);
+                    var tile = Ui.El("kit-tile", tileRow);
                     tileNames[i] = Ui.Text("", "kit-tile__name font-title", tile);
                     tileNames[i].pickingMode = PickingMode.Ignore;
                     holders[System.Array.IndexOf(Places, TileOrder[i])] = Ui.El("kit-tile__place", tile);

@@ -42,7 +42,7 @@ Shader "Bastion/Building"
         float3 normalOS : NORMAL;
         // Pieces: the atlas's uv. Swatches: the place on the world's plane, in periods of the patch.
         float2 uv : TEXCOORD0;
-        // Swatches: the patch (x, y, width, height in glTF's uv).
+        // Swatches: the patch (x, y, width, height in glTF's uv). Pieces: how far in a window's stretch goes once cut (m, the world's).
         float4 swatch : TEXCOORD1;
         // Pieces: the outer colour; swatches: the colour.
         float4 outer : TEXCOORD2;
@@ -82,7 +82,7 @@ Shader "Bastion/Building"
         #if defined(_SWATCH)
             if (input.inner.z > 0.5) fade = CutAbove(input.inner.x, input.inner.y);
         #else
-            PieceCut(input.cut, input.more.x, input.more.y, positionWS, top, fade);
+            PieceCut(input.cut, input.more.x, input.more.y, input.swatch.xyz, positionWS, top, fade);
         #endif
         output.positionWS = positionWS;
         output.positionCS = TransformWorldToHClip(positionWS);

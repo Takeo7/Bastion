@@ -50,6 +50,9 @@ namespace Bastion.Client.Audio
             mixer = run != null ? new Mixer(rate, block, run.script.Random, Script.Volumes, false) : new Mixer(rate, block, Random, Values(), Volumes.Muted);
             Volumes.Changed += OnVolumes;
             SceneManager.sceneLoaded += OnScene;
+            AudioSettings.OnAudioConfigurationChanged += OnAudioChanged;
+            Mixer.AsBefore = Application.isEditor && Environment.GetEnvironmentVariable("BASTION_SONIDO_COMO_ANTES") == "1";
+            if (Application.isEditor && run == null && Environment.GetEnvironmentVariable("BASTION_SONIDO_CAMBIO") is string changes) StartCoroutine(LabChanges(changes));
             Debug.Log($"[sonido] mezcla a {rate} Hz en bloques de {block}{(manifest != null ? $", {manifest.recipes.Count} recetas, {manifest.recorded.Count} grupos grabados" : "")}");
             if (manifest != null && run == null) StartCoroutine(Warm());
             if (Sound.Tracing && run == null)
@@ -63,7 +66,52 @@ namespace Bastion.Client.Audio
         {
             Volumes.Changed -= OnVolumes;
             SceneManager.sceneLoaded -= OnScene;
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioChanged;
             if (instance == this) instance = null;
+        }
+
+        /// <summary>
+        /// The output changed with the game open (Arturo's note 10 of 29/11: Bluetooth headphones gone to another mode; a
+        /// device plugged in, another rate or block): Unity sets its sound up again and stops every source. The mix is made
+        /// anew, once, if its rate is no longer Unity's (its samples and its clock went at the old one); the music and the
+        /// ambience begin again. What was sounding of the old mix (a shot's tail, a siren's loop) is lost.
+        /// </summary>
+        private void OnAudioChanged(bool deviceChanged)
+        {
+            AudioSettings.GetDSPBufferSize(out var block, out _);
+            var rate = AudioSettings.outputSampleRate;
+            var was = mixer;
+            Debug.Log($"[sonido] la salida ha cambiado ({(deviceChanged ? "otro dispositivo" : "otra configuración")}): {rate} Hz en bloques de {block}; la mezcla iba a {was?.Rate ?? 0} Hz{(was != null && was.Rate != rate ? ", se rehace" : "")}");
+            if (run != null || was == null) return;
+            if (was.Rate != rate)
+            {
+                var made = new Mixer(rate, block, Random, Values(), Volumes.Muted) { metering = was.metering };
+                mixer = made;
+            }
+            if (manifest == null) return;
+            Music.Restart(this);
+            Ambience.Restart(this);
+        }
+
+        /// <summary>
+        /// BASTION_SONIDO_CAMBIO=seconds:rate:block[,…] (a lab's, in the editor): Unity's sound set up again so that long into
+        /// the app, as an output changed would (AudioSettings.Reset): the mix has to go on.
+        /// </summary>
+        private IEnumerator LabChanges(string changes)
+        {
+            float waited = 0;
+            foreach (var change in changes.Split(','))
+            {
+                var parts = change.Split(':');
+                if (parts.Length != 3 || !float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var at)
+                    || !int.TryParse(parts[1], out var rate) || !int.TryParse(parts[2], out var block)) continue;
+                yield return new WaitForSecondsRealtime(Mathf.Max(0, at - waited));
+                waited = at;
+                var config = AudioSettings.GetConfiguration();
+                config.sampleRate = rate;
+                config.dspBufferSize = block;
+                Debug.Log($"[sonido] laboratorio: la salida a {rate} Hz en bloques de {block}: {(AudioSettings.Reset(config) ? "hecho" : "Unity no lo deja")}");
+            }
         }
 
         /// <summary>The mix, for Sound, Music and Ambience (main thread).</summary>
@@ -134,11 +182,19 @@ namespace Bastion.Client.Audio
         /// <summary>Each bus's level every ten seconds, for the tests (Sound.Tracing).</summary>
         private IEnumerator Meter()
         {
+            int collections = GC.CollectionCount(0);
             while (true)
             {
                 yield return new WaitForSecondsRealtime(10);
                 var levels = Mix.Levels();
                 Debug.Log("[sonido] niveles · " + string.Join(" · ", Enum.GetValues(typeof(Bus)).Cast<Bus>().Select((b) => $"{b} {(double.IsNegativeInfinity(levels[(int)b]) ? "—" : $"{levels[(int)b]:F1} dB")}")));
+                // (What the mix costs and whether its streams keep up: Arturo's note 10 of 29/11, the sound breaking up back at the menu.)
+                var cost = Mix.Cost();
+                AudioSettings.GetDSPBufferSize(out var block, out _);
+                int sources = FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Length, taps = GetComponentsInChildren<Tap>(true).Length;
+                int listeners = FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Count((l) => l.enabled);
+                Debug.Log(FormattableString.Invariant($"[sonido] carga · escena {SceneManager.GetActiveScene().name} · bloques {cost.blocks} de {cost.frames} (Unity {block} a {AudioSettings.outputSampleRate} Hz, la mezcla a {Mix.Rate}) · tamaño cambiado {cost.resized} · voces {cost.voices} · mezcla {cost.mean * 100:F1} % del bloque, peor {cost.worst * 100:F1} % · reverbs nuevas {cost.reverbs} · fuentes {sources}, flujos {taps}, oyentes {listeners} · flujos sin datos {System.Threading.Interlocked.Read(ref Tap.Starved)} muestras, saltadas {System.Threading.Interlocked.Read(ref Tap.Skipped)} · recogidas de memoria {GC.CollectionCount(0) - collections} en 10 s, {GC.GetTotalMemory(false) / 1048576.0:F0} MB · objetos {FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length}"));
+                collections = GC.CollectionCount(0);
             }
         }
 

@@ -986,6 +986,7 @@ namespace Bastion.Client.Map
                 }
                 else if (kind == TileKinds.Window || kind == TileKinds.WindowBroken)
                 {
+                    int firstOfWindow = Pieces.Count;
                     if (front)
                     {
                         foreach (string id in kit.window) Put(id, cx, cz, @base, o, between, b, thick: kit.thick, tint: false);
@@ -999,6 +1000,8 @@ namespace Bastion.Client.Map
                     if (shuttered) Put("houseShutters", cx, cz, @base, o, between, b, thick: kit.thick);
                     // (A broken one, what is left of its glass: before, none, and it looked as a whole one. Arturo's play-test of 14/11.)
                     Pane(counter >= 0 ? CounterKit : between ? KitIds.House : plaza ? PlazaKit : front ? KitIds.ShopFront : KitIdOf(building), cx, cz, @base, o, b, false, between, kind == TileKinds.WindowBroken);
+                    // (Thinner than the wall once the cutaway lowers it: Arturo's note 9 of 29/11.)
+                    for (int n = firstOfWindow; n < Pieces.Count; n++) Pieces[n].window = true;
                 }
                 else if (broken)
                 {

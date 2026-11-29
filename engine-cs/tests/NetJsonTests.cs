@@ -131,9 +131,9 @@ namespace Bastion.Engine.Tests
             // run's Rescate's `survivorFound`, N2; La Lata's `boarded` and `alighted`, T24; La llave's `unlocked`, G23.1; El
             // herido's `carried` and `setDown`, G23.3; Evacuación's `civilianFound`, `civilianPanicked` and `civilianHid`, G23.6;
             // Las cargas' `chargePlaced`, `chargesTick` and `chargesBlown`; La Camilla's `downed`, 0.14.11; a walk cut short,
-            // `walkBlocked`, 0.14.15; a door the dead broke, `doorBroken`, 0.14.16; Hacerse sitio's spin, `spun`, and the survivor with no seat's `survivorOffers`, `traded` and `survivorLeft`, 0.14.19).
+            // `walkBlocked`, 0.14.15; a door the dead broke, `doorBroken`, 0.14.16; Hacerse sitio's spin, `spun`, and the survivor with no seat's `survivorOffers`, `traded` and `survivorLeft`, 0.14.19; a mod on or off a weapon in a fight, `modMoved`, 0.14.22).
             var converter = new TagConverter<GameEvent>("t", (e) => e.T);
-            Assert.Equal(106, converter.Tags.Count);
+            Assert.Equal(107, converter.Tags.Count);
         }
 
         [Fact]

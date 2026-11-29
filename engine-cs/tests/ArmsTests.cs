@@ -228,7 +228,8 @@ namespace Bastion.Engine.Tests
             // What is mounted and how worn it is count.
             var plain = Aim.WeaponProfileOf(FoundWeaponIds.AssaultRifle, 100, new string[0]);
             var fitted = Aim.WeaponProfileOf(FoundWeaponIds.AssaultRifle, 100, new[] { WeaponModIds.Scope, WeaponModIds.ExtMag, WeaponModIds.Silencer });
-            Assert.Equal((plain.Aim + 10, plain.Clip + 2, (int)Math.Ceiling(plain.Noise / 2.0)), (fitted.Aim, fitted.Clip, fitted.Noise));
+            // A silencer silences (0.14.22; it halved the noise till then).
+            Assert.Equal((plain.Aim + 10, plain.Clip + 2, 0), (fitted.Aim, fitted.Clip, fitted.Noise));
             Assert.Equal(plain.Aim - 10, Aim.WeaponProfileOf(FoundWeaponIds.AssaultRifle, 10, new string[0]).Aim);
             // A good find comes with its mod: the scoped rifle aims better than the plain one.
             Assert.Equal(Aim.WeaponProfileOf(FoundWeaponIds.PrecisionRifle).Aim + 10, Aim.WeaponProfileOf(FoundWeaponIds.ScopedRifle).Aim);

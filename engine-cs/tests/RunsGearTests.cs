@@ -275,7 +275,10 @@ namespace Bastion.Engine.Tests
             Refused(RunTexts.ModOn, c, new MountCommand { Mod = scopes.Id, Weapon = rifle.Id });
             Ok(c, new MountCommand { Mod = silencer.Id, Weapon = rifle.Id });
             Assert.DoesNotContain(c.Stash!.Items, (p) => p.Gear == silencer);
-            Refused(RunTexts.ModsFull(2), c, new MountCommand { Mod = stock.Id, Weapon = rifle.Id });
+            // Nota 8 (cuadro 215): one of each kind, all of them (two till the 0.14.21).
+            Ok(c, new MountCommand { Mod = stock.Id, Weapon = rifle.Id });
+            Assert.Equal(new[] { WeaponModIds.Scope, WeaponModIds.Silencer, WeaponModIds.Stock }, rifle.Mods);
+            Ok(c, new UnmountCommand { Weapon = rifle.Id, Mod = WeaponModIds.Stock });
             // Off, into the stash: onto the pile of its own.
             Refused(RunTexts.ModOff, c, new UnmountCommand { Weapon = rifle.Id, Mod = WeaponModIds.Stock });
             Ok(c, new UnmountCommand { Weapon = rifle.Id, Mod = WeaponModIds.Scope });

@@ -211,9 +211,16 @@ namespace Bastion.Engine
         /// <summary>Whether mods go on a weapon gear: only the firearms for the hands, as in the Armería (Supplies.cs ModBlocker).</summary>
         public static bool TakesMods(Gear g)
         {
-            // Arco y ballesta: nothing on them (ARCO-Y-BALLESTA.md: «sin mejoras»; not firearms, RunTexts.ModsOnGuns).
-            return GearWeapon(g) is FoundWeaponDef d && d.Slot == FoundWeaponSlots.Primary && !Weapons[d.Weapon].Arrows;
+            // Arco y ballesta: nothing on them (ARCO-Y-BALLESTA.md: «sin mejoras»; not firearms, RunTexts.ModsOnGuns). The
+            // pistol, its scope and its silencer (nota 5 del 29/11, cuadro 215).
+            return GearWeapon(g) is FoundWeaponDef d && (d.Slot == FoundWeaponSlots.Primary && !Weapons[d.Weapon].Arrows || d.Id == FoundWeaponIds.Pistol);
         }
+
+        /// <summary>The mods the pistol takes (nota 5): a scope and a silencer, not a stock nor a bigger magazine.</summary>
+        public static readonly IReadOnlyList<string> PistolTakes = new[] { WeaponModIds.Scope, WeaponModIds.Silencer };
+
+        /// <summary>Whether `g` takes mod `mod`: a long firearm any, the pistol PistolTakes; one of each (Content.ModSlots).</summary>
+        public static bool TakesMod(Gear g, string mod) => TakesMods(g) && (g.Type != FoundWeaponIds.Pistol || PistolTakes.Contains(mod));
 
         // ------------------------------------------------------------ the upgrades
 

@@ -60,6 +60,19 @@ namespace Bastion.Engine
             return healed != 0 ? $"{what}: +{healed} de salud." : $"{what}.";
         }
 
+        /// <summary>
+        /// A weapon's mod put on or taken off in a fight (0.14.22, cuadro 215: «Gratis, arrastrando»; ModMovedEvent): «Ana le
+        /// pone el silenciador a la pistola.», «Ana le quita la mira al fusil de asalto.» `weapon`: the gun's FoundWeaponIds.
+        /// </summary>
+        public static string ModMovedLine(string who, string mod, string weapon, bool on)
+        {
+            var gun = Content.FoundWeapons.TryGetValue(weapon, out var w) ? w.Find : "un arma";
+            var the = gun.StartsWith("una ") ? "la " + gun.Substring(4) : gun.StartsWith("un ") ? "el " + gun.Substring(3) : gun;
+            var to = the.StartsWith("el ") ? "al " + the.Substring(3) : "a " + the;
+            var piece = PiledGear.TryGetValue(mod, out var words) ? words.The : "el accesorio";
+            return $"{who} le {(on ? "pone" : "quita")} {piece} {to}.";
+        }
+
         /// <summary>Taking up a found weapon in the field: «Ana empuña un fusil de asalto.»</summary>
         public static string WeaponEquippedLine(string who, string kind)
         {

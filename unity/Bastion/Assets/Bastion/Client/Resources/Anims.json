@@ -1652,7 +1652,13 @@
     0,
     0.053,
     0.205
-   ]
+   ],
+   "scope": [
+    0,
+    0.075,
+    0.06
+   ],
+   "scopeShort": true
   },
   "knife": {
    "fbx": "SM_Wep_Melee_HuntingKnife_01",

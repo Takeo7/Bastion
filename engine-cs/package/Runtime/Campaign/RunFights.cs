@@ -158,6 +158,7 @@ namespace Bastion.Engine
                 MeleeId = kit.Melee?.Id,
                 Pistol = kit.Pistol != null,
                 PistolId = kit.Pistol?.Id,
+                PistolMods = kit.Pistol?.Mods != null && kit.Pistol.Mods.Count > 0 ? new List<string>(kit.Pistol.Mods) : null,
             };
         }
 
@@ -567,15 +568,14 @@ namespace Bastion.Engine
         private static SkillLines SurvivorLines(RunNode node) => Bars.RecruitSkills(new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0x11e5))));
 
         /// <summary>
-        /// The one a Rescate brought out, a soldier now (Runs.NewSoldier): by their name and look and bars, of whoever talked
-        /// to them (N2), or the partner if they have no bed; into the squad with the health they had (they got a seat on La
-        /// Lata, Rules.NoSeat). Null with no bed for them.
+        /// The one a Rescate brought out, a soldier now (Runs.NewSoldier): by their name and look and bars, of the player with
+        /// fewest soldiers, whoever talked to them on a tie (SurvivorOwner); into the squad with the health they had (they got
+        /// a seat on La Lata, Rules.NoSeat). Null with no bed for them.
         /// </summary>
         private static CampaignSoldier? Rescued(CampaignState c, RunNode node, Unit vip, Rng rng, RunReport report)
         {
-            bool Bed(int p) => HasBed(c, p, null);
             var talker = vip.Owner ?? Campaign.RunsNeediest(c);
-            int? owner = Bed(talker) ? talker : c.Players.Where((p) => p != talker && Bed(p)).Select((p) => (int?)p).FirstOrDefault();
+            var owner = SurvivorOwner(c, talker, null);
             // Every player at the cap: they don't stay, and the log says so (cuadro 140, M7; Lore's line).
             if (owner == null)
             {
@@ -602,6 +602,19 @@ namespace Bastion.Engine
             return s;
         }
 
+        /// <summary>
+        /// Whom a survivor brought out joins (Arturo, 29/11, 0.14.22: «se asigna a quien tenga menos soldados, en caso de tener
+        /// la misma cantidad se asigna a quien habla con el»; till then, whoever talked to them, the partner if they had no
+        /// bed): of the players with a bed, the one with fewest soldiers left, `talker` on a tie. Null with no bed anywhere.
+        /// </summary>
+        public static int? SurvivorOwner(CampaignState c, int talker, ICollection<string>? gone)
+        {
+            int Left(int p) => c.Soldiers.Count((s) => s.Owner == p && s.Alive && (gone == null || !gone.Contains(s.Id)));
+            var beds = c.Players.Where((p) => HasBed(c, p, gone)).ToList();
+            if (beds.Count == 0) return null;
+            return beds.OrderBy(Left).ThenBy((p) => p == talker ? 0 : 1).ThenBy((p) => p).First();
+        }
+
         /// <summary>Whether `player` has a bed for one more soldier: under the soldiers' cap, without those in `gone`.</summary>
         private static bool HasBed(CampaignState c, int player, ICollection<string>? gone)
         {
@@ -610,7 +623,7 @@ namespace Bastion.Engine
 
         /// <summary>
         /// Whether the survivor of a run's fight, brought out on La Lata, stays (Rescued's rule, cuadro 140): a bed with
-        /// whoever talked to them, else with the partner. The beds as ApplyFight will count them, without the squad's soldiers
+        /// either player (SurvivorOwner). The beds as ApplyFight will count them, without the squad's soldiers
         /// fallen or left behind in `mission`. For the card at the fight's end, before the room applies it (UI, 24/11).
         /// </summary>
         public static bool SurvivorStays(CampaignState c, GameState mission)

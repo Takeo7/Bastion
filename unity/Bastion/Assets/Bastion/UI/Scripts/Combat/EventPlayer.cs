@@ -509,6 +509,9 @@ namespace Bastion.UI.Combat
                 // (After a Load, the pump that plays is the new state's.)
                 if (load == loads)
                 {
+                    // Nothing left to see: the camera back at the player's own distance, whoever's action brought it near
+                    // (Arturo, 29/11; a partner's shot or a walk cut short left it near till the turn changed).
+                    control.Rig?.RestoreZoom();
                     playing = false;
                     current = null;
                     grouped = false;
@@ -2713,7 +2716,7 @@ namespace Bastion.UI.Combat
                     {
                         fx?.Shield(Chest(target.Id));
                         control.Sfx.Shield(Chest(target.Id));
-                        Float(Chest(target.Id), $"+{amount} DEFENSA", "info");
+                        Float(Chest(target.Id), $"+{amount} ESQUIVA", "info");
                         Log($"{u.Name} protege a {target.Name}", "#54d1ff");
                     }
                     await Wait(0.45f);
@@ -3168,6 +3171,19 @@ namespace Bastion.UI.Combat
                 }
                 // The survivor with no seat (note 2, 28/11): the question, their answer, and their trade open with whoever
                 // asked (the inventory's «Cambiar con»); what is given, as a find; they go.
+                // A thing put on a gun or taken off it in the fight (0.14.22, note 6): a word over the soldier and a line.
+                case ModMovedEvent moved:
+                {
+                    var who = Unit(moved.Unit);
+                    if (who == null) return;
+                    Float(Chest(who.Id), (moved.On ? "+ " : "− ") + Lore.GearName(GearKinds.Mod, moved.Mod, 1).ToUpperInvariant(), "info", over: who.Id);
+                    // (Lore's line: «Ana le pone el silenciador a la pistola.»; the gun, the one in that place of its kit.)
+                    var gun = who.Kit != null ? Gears.InSlot(who.Kit, moved.Slot)?.Type : null;
+                    // (The whole name, as the log's other lines; no gun known, «…al arma»: Lore, 29/11.)
+                    Log(Lore.ModMovedLine(who.Name, moved.Mod, gun ?? (moved.Slot == KitSlots.Pistol ? FoundWeaponIds.Pistol : ""), moved.On));
+                    await Wait(0.2f);
+                    return;
+                }
                 case SurvivorOffersEvent offers:
                 {
                     var vip = Unit(offers.Unit);

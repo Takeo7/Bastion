@@ -294,6 +294,8 @@ namespace Bastion.Engine
                 if (Content.HasMod(shooter, WeaponModIds.Scope)) mods.Add(new Modifier { Label = "Mira", Value = Content.ModAim });
                 if (opts.Reaction && Content.HasMod(shooter, WeaponModIds.Stock)) mods.Add(new Modifier { Label = "Culata", Value = Content.ModAim });
             }
+            // The pistol's scope (nota 5).
+            else if (Content.PistolHasMod(shooter, ability, WeaponModIds.Scope)) mods.Add(new Modifier { Label = "Mira", Value = Content.ModAim });
             if (shooter.Disoriented != 0) mods.Add(new Modifier { Label = "Desorientación", Value = -Content.DisorientedAim });
             if (!string.IsNullOrEmpty(shooter.SuppressedBy))
             {
@@ -324,7 +326,8 @@ namespace Bastion.Engine
                 if (beyond != 0) mods.Add(new Modifier { Label = "Visión de escuadra", Value = Math.Min(0, Content.SquadsightDistanceMod + sm.SquadsightKeep) * beyond });
             }
             var defense = tt.Defense + target.Mods.Defense;
-            if (defense != 0) mods.Add(new Modifier { Label = "Defensa", Value = -defense });
+            // The names the player reads swapped (Arturo, 29/11, 0.14.22): Defense is «Esquiva», Dodge «Defensa»; the rules as they were.
+            if (defense != 0) mods.Add(new Modifier { Label = "Esquiva", Value = -defense });
             if (target.Overwatch && target.Mods.WatchDefense != 0) mods.Add(new Modifier { Label = "Puesto fijo", Value = -target.Mods.WatchDefense });
             if (target.Mods.PairDefense != 0 && PartnerNear(s, target, target.Pos)) mods.Add(new Modifier { Label = "Parapeto", Value = -target.Mods.PairDefense });
             if (cover == 1) mods.Add(new Modifier { Label = "Cobertura baja", Value = -Content.LowCoverBonus });
@@ -512,7 +515,7 @@ namespace Bastion.Engine
             {
                 Template = u.Template,
                 Mods = u.Mods,
-                Arms = a != null ? new Arms { Primary = a.Primary, PrimaryId = a.PrimaryId, Condition = a.Condition, Mods = a.Mods != null ? new List<string>(a.Mods) : null, Melee = a.Melee, MeleeId = a.MeleeId, Pistol = a.Pistol, PistolId = a.PistolId } : new Arms(),
+                Arms = a != null ? new Arms { Primary = a.Primary, PrimaryId = a.PrimaryId, Condition = a.Condition, Mods = a.Mods != null ? new List<string>(a.Mods) : null, PistolMods = a.PistolMods != null ? new List<string>(a.PistolMods) : null, Melee = a.Melee, MeleeId = a.MeleeId, Pistol = a.Pistol, PistolId = a.PistolId } : new Arms(),
                 Kit = kit,
             };
             var before = Gears.InSlot(kit, slot);
@@ -534,6 +537,7 @@ namespace Bastion.Engine
                 if (Content.ConditionOf(probe) < Content.WornBelow) aim -= Content.WornAim;
                 if (Content.HasMod(probe, WeaponModIds.Scope)) aim += Content.ModAim;
             }
+            else if (Content.PistolHasMod(probe, ability, WeaponModIds.Scope)) aim += Content.ModAim;
             var damage = ShotDamage(probe, ability);
             var crit = st.Crit + CritOf(probe.Mods) + weapon.Crit;
             // The knife is no weapon of the Armería's (Content.Knife): its card as every soldier's (UI, 25/11).
@@ -584,7 +588,7 @@ namespace Bastion.Engine
 
         /// <summary>
         /// A weapon's card for the Armería: `condition` and `mods` as the weapon is
-        /// (a worn one aims worse, a scope better, a silencer halves the noise, an
+        /// (a worn one aims worse, a scope better, a silencer makes no noise, an
         /// extended magazine holds more); without them, as found, with the mod a good
         /// find comes with.
         /// </summary>
@@ -616,7 +620,7 @@ namespace Bastion.Engine
                 Aim = w.Aim + (gun && mods.Contains(WeaponModIds.Scope) ? Content.ModAim : 0) - (gun && condition < Content.WornBelow ? Content.WornAim : 0),
                 Clip = w.Clip + (gun && w.Clip > 0 && mods.Contains(WeaponModIds.ExtMag) ? Content.ExtMag : 0),
                 Actions = w.ApCost,
-                Noise = gun && mods.Contains(WeaponModIds.Silencer) ? (int)Math.Ceiling(w.Noise / 2.0) : w.Noise,
+                Noise = gun && mods.Contains(WeaponModIds.Silencer) ? 0 : w.Noise,
                 Shred = w.Shred,
                 Reach = w.Range,
                 Range = w.Melee ? new List<RangeAim>() : ProfileTiles.Select((tiles) => new RangeAim { Tiles = tiles, Aim = Content.RangeModifier(w.Range, tiles) }).ToList(),

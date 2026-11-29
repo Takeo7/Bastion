@@ -73,8 +73,9 @@ namespace Bastion.UI.Combat
             // With what each does under the pointer, and the defence beside it (M6, Lore.GuardText): it wasn't shown.
             var dodge = t.Dodge + u.Mods.Dodge;
             var defense = t.Defense + u.Mods.Defense;
-            Stat("Esquiva", dodge.ToString(), Lore.GuardText.Dodge(dodge) + "\n" + Lore.GuardText.Against);
-            Stat("Defensa", defense.ToString(), Lore.GuardText.Defense(defense) + "\n" + Lore.GuardText.Against);
+            // (The names the other way round since the 0.14.22, Arturo 29/11: what the code calls Dodge is shown «Defensa», and Defense, «Esquiva»; no «Vale contra…» line.)
+            Stat("Defensa", dodge.ToString(), Lore.GuardText.Dodge(dodge));
+            Stat("Esquiva", defense.ToString(), Lore.GuardText.Defense(defense));
             // (Its help too: Arturo, 28/11, note 6; Lore's GuardText.Armor.)
             if (u.Armor > 0) Stat("Blindaje", u.Armor.ToString(), Lore.GuardText.Armor(u.Armor));
             void Carry(string key, string value, string tip = null) => v.Carries.Add(new SheetRowView { Key = key, Value = value, Tip = tip });
@@ -124,8 +125,8 @@ namespace Bastion.UI.Combat
             var dodge = t.Dodge + u.Mods.Dodge;
             var defense = t.Defense + u.Mods.Defense;
             v.Guards.Add(new SheetFigureView { Icon = "base:will", Value = u.Will.ToString(), Name = "Voluntad" });
-            v.Guards.Add(new SheetFigureView { Icon = "stat:dodge", Value = dodge.ToString(), Name = "Esquiva", Tip = Lore.GuardText.Dodge(dodge) + "\n" + Lore.GuardText.Against });
-            v.Guards.Add(new SheetFigureView { Icon = "aim:defense", Value = defense.ToString(), Name = "Defensa", Tip = Lore.GuardText.Defense(defense) + "\n" + Lore.GuardText.Against });
+            v.Guards.Add(new SheetFigureView { Icon = "stat:dodge", Value = dodge.ToString(), Name = "Defensa", Tip = Lore.GuardText.Dodge(dodge) });
+            v.Guards.Add(new SheetFigureView { Icon = "aim:defense", Value = defense.ToString(), Name = "Esquiva", Tip = Lore.GuardText.Defense(defense) });
             if (u.Armor > 0) v.Guards.Add(new SheetFigureView { Icon = "stat:armor", Value = u.Armor.ToString(), Name = "Blindaje", Tip = Lore.GuardText.Armor(u.Armor) });
 
             // Its weapons, as it has each (its skills on the weapon's own figures): the one in its hands, the pistol, the blade.
@@ -193,7 +194,7 @@ namespace Bastion.UI.Combat
             // Its dodge too when it has some (M6); what either does under the pointer, never their zero's lines, which are a
             // soldier's (Lore, 23/11).
             var dodge = t.Dodge + u.Mods.Dodge;
-            var stats = new[] { $"Salud {u.Hp}/{u.MaxHp}", u.Armor > 0 ? $"Blindaje {u.Armor}" : "", $"Puntería {t.Aim}", t.Defense > 0 ? $"Defensa {t.Defense}" : t.Defense < 0 ? $"Defensa −{-t.Defense}" : "", dodge != 0 ? $"Esquiva {dodge}" : "" };
+            var stats = new[] { $"Salud {u.Hp}/{u.MaxHp}", u.Armor > 0 ? $"Blindaje {u.Armor}" : "", $"Puntería {t.Aim}", t.Defense > 0 ? $"Esquiva {t.Defense}" : t.Defense < 0 ? $"Esquiva −{-t.Defense}" : "", dodge != 0 ? $"Defensa {dodge}" : "" };
             var guard = new[] { t.Defense != 0 ? Lore.GuardText.Defense(t.Defense) : null, dodge != 0 ? Lore.GuardText.Dodge(dodge) : null }.Where(x => x != null).ToList();
             // Its own name: one of ours, risen, keeps it («Zombi · Clara Bosch»).
             Hud.ShowEnemyFile(new EnemyFileView

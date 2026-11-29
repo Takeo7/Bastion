@@ -408,6 +408,9 @@ namespace Bastion.Client.Map
         /// the view as the last whole Show had it, till the walk's end brings it up to date (Los.TeamView works out the
         /// walker's own anew each tile, some 6 ms of the 9 a tile cost on city-7: NieblaLab.Coste).
         /// </summary>
+        /// <summary>The squad's sight as it was the last time any of it was on foot (Show keeps it once all are aboard La Lata).</summary>
+        bool[] sightKept;
+
         public void Show(GameState seen, bool instant = false, bool sightOnly = false)
         {
             using var shown = ShowMarker.Auto();
@@ -416,6 +419,17 @@ namespace Bastion.Client.Map
             // (What the figures worked out for this same state just before, when they did: UnitViews.Sync, as UI's
             // ShowSeen calls them; UI, 7/11: worked out again, 2.5 ms a Settle.)
             using (SightMarker.Auto()) visible = Units.UnitViews.Current?.SightOf(seen) ?? Los.TeamVisibility(seen, "xcom");
+            // (Everyone left aboard La Lata, nobody on foot to see: what was in sight when the last of them got on stays so.
+            // Those aboard are no eyes to the rules, and with the last one on the motorbike the whole map went grey as it
+            // drove off: Arturo, 29/11, «se tendría que poner todo de color normal».)
+            bool eyes = false, aboard = false;
+            foreach (var u in seen.Units)
+            {
+                if (Los.IsViewer(u, "xcom")) eyes = true;
+                else if (u.Team == "xcom" && (u.Aboard == true || u.Evacuated)) aboard = true;
+            }
+            if (eyes || !aboard || sightKept == null || sightKept.Length != visible.Length) sightKept = eyes ? (bool[])visible.Clone() : sightKept;
+            if (!eyes && aboard && sightKept != null && sightKept.Length == visible.Length) visible = sightKept;
             // Lit at night (the engine's lit mask: street lights, a Bengala, a fire, as far as their light reaches).
             lights = Night ? Los.LitMask(seen) : null;
             if (!sightOnly || view == null || view.Length != visible.Length)

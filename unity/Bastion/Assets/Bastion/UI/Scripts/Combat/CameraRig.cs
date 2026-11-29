@@ -21,7 +21,7 @@ namespace Bastion.UI.Combat
         const float OverheadPitch = 89f;
         const float MinDistance = 9f * 1.5f;
         /// <summary>How much closer a unit of the wheel takes the camera (0.001 till 18/11), and how fast the distance follows (7, the rest's).</summary>
-        const float WheelZoom = 0.0025f, WheelFollow = 12f;
+        const float WheelZoom = 0.0045f, WheelFollow = 16f;
         /// <summary>
         /// The farthest: 33.5 tiles at 45°, which looks as far beyond the point looked at as the 0.10.1's 42 did at 52°
         /// (about 27 tiles), so neither the sky nor the map's edge comes in round the middle of a map.
@@ -106,6 +106,13 @@ namespace Bastion.UI.Combat
         Camera cam;
         /// <summary>The player's distance while an action's comes closer (CinematicZoom); none, none taken.</summary>
         float? savedDistance;
+        /// <summary>
+        /// The distance the player left with the wheel (or the fingers): where the camera goes back to after every zoom of
+        /// the game's (Arturo, 29/11: «quiero que vuelva al scroll que yo hice manualmente con la rueda»). Till the 0.14.21
+        /// a move of the player's while an action had the camera near (an arrow, a pick: TakeControl) forgot the distance
+        /// kept, and the camera stayed near for good.
+        /// </summary>
+        float playerDistance = 24f * 1.5f;
         float shakeStrength;
         float shakeTime;
         (Vector3 pos, Vector3 look)? close;
@@ -226,7 +233,7 @@ namespace Bastion.UI.Combat
             springing = false;
             var back = from - target;
             yaw = desiredYaw = Mathf.Atan2(back.x, -back.z) * Mathf.Rad2Deg;
-            distance = desiredDistance = Mathf.Clamp(back.magnitude, MinDistance, MaxDistance);
+            distance = desiredDistance = playerDistance = Mathf.Clamp(back.magnitude, MinDistance, MaxDistance);
             distanceVel = 0;
             zoomSpring = false;
             savedDistance = null;
@@ -340,10 +347,12 @@ namespace Bastion.UI.Combat
                 {
                     TakeControl();
                     // A turn of the wheel goes further, and the camera gets there sooner (Arturo, 18/11 T19: «que hacer
-                    // scroll cueste menos»): from the farthest to the nearest in about four notches (it took about ten), no
-                    // more than a good step a frame, so a trackpad's flick doesn't jump.
-                    var step = Mathf.Clamp(wheel * WheelZoom, -0.45f, 0.45f);
+                    // scroll cueste menos»; 29/11: «que el scroll vaya más rápido o escalone más»: nearly twice the step of
+                    // the 0.14.21, from the farthest to the nearest in two or three notches), no more than a good step a
+                    // frame, so a trackpad's flick doesn't jump.
+                    var step = Mathf.Clamp(wheel * WheelZoom, -0.6f, 0.6f);
                     desiredDistance = Mathf.Clamp(desiredDistance * (1 - step), MinDistance, MaxDistance);
+                    if (!Overhead) playerDistance = desiredDistance;
                 }
                 // The right button held drags the ground under it.
                 var at = GameInput.Point;
@@ -377,6 +386,7 @@ namespace Bastion.UI.Combat
                 {
                     TakeControl();
                     desiredDistance = Mathf.Clamp(desiredDistance / GameInput.Pinch, MinDistance, MaxDistance);
+                    if (!Overhead) playerDistance = desiredDistance;
                 }
                 if (GameInput.Twist != 0) Rotate(-GameInput.Twist);
                 if (GameInput.Busy) TakeControl();
@@ -388,7 +398,7 @@ namespace Bastion.UI.Combat
         public void CinematicZoom(float metres)
         {
             if (Overhead || Still) return;
-            if (savedDistance == null) savedDistance = desiredDistance;
+            savedDistance = playerDistance;
             desiredDistance = Mathf.Clamp(Mathf.Min(metres, savedDistance.Value), MinDistance, MaxDistance);
             zoomSpring = true;
             zoomStiffness = Spring;
@@ -402,7 +412,7 @@ namespace Bastion.UI.Combat
         public void FrameZoom(Vector3 centre, System.Collections.Generic.IList<Vector3> points, float room = 0.72f, bool closer = false)
         {
             if (Overhead || Still) return;
-            if (savedDistance == null) savedDistance = desiredDistance;
+            savedDistance = playerDistance;
             // The camera's axes at the turn it is going to and the rig's pitch (Place).
             var rad = desiredYaw * Mathf.Deg2Rad;
             var pitch = Pitch * Mathf.Deg2Rad;
@@ -429,8 +439,9 @@ namespace Bastion.UI.Combat
 
         public void RestoreZoom()
         {
-            if (Overhead || Still || savedDistance == null) return;
-            desiredDistance = savedDistance.Value;
+            // (To the player's own distance, whether or not a zoom is remembered: a move of theirs meanwhile forgets it.)
+            if (Overhead || Still || (savedDistance == null && Mathf.Abs(desiredDistance - playerDistance) < 0.05f)) return;
+            desiredDistance = playerDistance;
             savedDistance = null;
             zoomSpring = true;
             zoomStiffness = Spring;
@@ -543,6 +554,7 @@ namespace Bastion.UI.Combat
                 }
             }
             desiredDistance = after;
+            if (!Overhead) playerDistance = after;
         }
 
         void Pan(float right, float forward)

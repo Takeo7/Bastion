@@ -107,7 +107,7 @@ namespace Bastion.Engine.Tests
 
         // ------------------------------------------------------------ improvements
 
-        [Fact(DisplayName = "improvements › a scope aims, a stock steadies on watch, a bigger magazine holds two more, a silencer halves the noise")]
+        [Fact(DisplayName = "improvements › a scope aims, a stock steadies on watch, a bigger magazine holds two more, a silencer silences (0.14.22)")]
         public void AScopeAimsAStockSteadiesOnWatch()
         {
             var s = Field();
@@ -134,7 +134,8 @@ namespace Bastion.Engine.Tests
             Assert.False(HasMod(Aim.PreviewShot(s, fitted, z)!, "Culata", 10));
             Assert.True(HasMod(Aim.PreviewShot(s, fitted, z, new ShotOptions { Reaction = true })!, "Culata", 10));
             Assert.Equal(Content.ClipOf(plain, AbilityIds.Shoot) + 2, Content.ClipOf(quiet, AbilityIds.Shoot));
-            Assert.Equal((int)Math.Ceiling(Abilities.NoiseOf(s, plain, AbilityIds.Shoot) / 2.0), Abilities.NoiseOf(s, quiet, AbilityIds.Shoot));
+            Assert.True(Abilities.NoiseOf(s, plain, AbilityIds.Shoot) > 0);
+            Assert.Equal(0, Abilities.NoiseOf(s, quiet, AbilityIds.Shoot));
         }
 
         [Fact(DisplayName = "improvements › a good weapon found comes with its improvement, and any one somewhat worn")]
@@ -188,7 +189,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Está como nueva.", Campaign.RepairBlocker(c, 0, "w1"));
         }
 
-        [Fact(DisplayName = "the Armería › improvements found wait in the Armería, two at most on a weapon, and come off again")]
+        [Fact(DisplayName = "the Armería › improvements found wait in the Armería, one of each kind on a weapon (0.14.22), and come off again")]
         public void ImprovementsFoundWaitInTheArmeria()
         {
             var c = Campaign.CreateCampaign(new[] { 0 }, new Rng(1));
@@ -196,11 +197,12 @@ namespace Bastion.Engine.Tests
             c.WeaponMods = new Dictionary<string, int> { [WeaponModIds.Scope] = 1, [WeaponModIds.Stock] = 1, [WeaponModIds.Silencer] = 1 };
             Run(c, new ModCommand { Weapon = "w1", Mod = WeaponModIds.Scope, On = true });
             Run(c, new ModCommand { Weapon = "w1", Mod = WeaponModIds.Stock, On = true });
-            Assert.Matches("quita una antes", Assert.Throws<InvalidOperationException>(() => Run(c, new ModCommand { Weapon = "w1", Mod = WeaponModIds.Silencer, On = true })).Message);
+            // Nota 8 of 29/11: one of each kind, all of them (two till the 0.14.21).
+            Run(c, new ModCommand { Weapon = "w1", Mod = WeaponModIds.Silencer, On = true });
             Run(c, new ModCommand { Weapon = "w1", Mod = WeaponModIds.Scope, On = false });
             Assert.Matches("No queda ningún cargador ampliado", Assert.Throws<InvalidOperationException>(() => Run(c, new ModCommand { Weapon = "w1", Mod = WeaponModIds.ExtMag, On = true })).Message);
-            Assert.Equal(new[] { WeaponModIds.Stock }, c.FoundWeapons[0].Mods!);
-            Assert.Equal(new[] { "scope=1", "silencer=1", "stock=0" }, c.WeaponMods.OrderBy((e) => e.Key, StringComparer.Ordinal).Select((e) => $"{e.Key}={e.Value}"));
+            Assert.Equal(new[] { WeaponModIds.Stock, WeaponModIds.Silencer }, c.FoundWeapons[0].Mods!);
+            Assert.Equal(new[] { "scope=1", "silencer=0", "stock=0" }, c.WeaponMods.OrderBy((e) => e.Key, StringComparer.Ordinal).Select((e) => $"{e.Key}={e.Value}"));
         }
     }
 }

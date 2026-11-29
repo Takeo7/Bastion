@@ -393,7 +393,8 @@ namespace Bastion.Engine
             if (!silent && target.Team == Teams.Alien) ActivatePodOf(target, attacker);
             CheckOutcome();
             // Shots on someone else's move (overwatch, suppression, covering fire) are heard on their own; the rest with their ability.
-            if (reaction && attacker.Alive) MakeNoise(preview.Origin, weapon.Noise, attacker);
+            // A silencer's, none (0.14.22: it was heard whole till then).
+            if (reaction && attacker.Alive) MakeNoise(preview.Origin, Abilities.NoiseOf(S, attacker, ability), attacker);
             return result;
         }
 
@@ -1843,7 +1844,9 @@ namespace Bastion.Engine
                 var k = u.Owner != null && !Connected.Contains(u.Owner.Value) ? null : u.Owner;
                 if (Paths.HasTurnLeft(u) && !pending.Contains(k)) pending.Add(k);
             }
-            var allConnectedReady = Connected.All((slot) => S.Ready[slot]);
+            // The shared ones wait for whoever here has a turn (Fielded; 0.14.22), for all of those here if none has.
+            var turnHolders = Connected.Where(Fielded).ToList();
+            var allConnectedReady = (turnHolders.Count > 0 ? turnHolders : Connected.ToList()).All((slot) => S.Ready[slot]);
             var done = pending.All((k) => k == null ? allConnectedReady : S.Ready[k.Value]);
             if (done) RunAlienTurn();
         }
@@ -1996,21 +1999,28 @@ namespace Bastion.Engine
         {
             var first = turn % 2 == 1 ? 0 : 1;
             var order = new[] { first, first == 0 ? 1 : 0 };
-            // One aboard La Lata with actions too: it has a turn, to come down (T24; Red and Producto, 18/11). Never one who
-            // can't act (La Camilla's downed, El herido's wounded: Lame; Producto's review of 26/11, C4).
-            bool Fielded(int slot) => Grid.Combatants(S, Teams.Xcom).Any((u) => u.Owner == slot && u.Lame != true) || S.Units.Any((u) => u.Aboard == true && u.Owner == slot && u.Ap > 0);
             foreach (var slot in order) if (Connected.Contains(slot) && Fielded(slot)) return slot;
             foreach (var slot in order) if (Connected.Contains(slot)) return slot;
             return first;
         }
 
         /// <summary>
-        /// Whether `slot` has a soldier (or a shared unit) that can still act or move; or one aboard La Lata with an action, to
-        /// come down (T24: it has a turn, and the command comes to it; it doesn't hold the turn: MaybeEndXcomTurn).
+        /// Whether `slot` has soldiers of their own on the field, a turn (Fielded is Rules.Fielded): one aboard La Lata with
+        /// actions too, to come down (T24; Red and Producto, 18/11); never one who can't act (La Camilla's downed, El herido's
+        /// wounded: Lame; Producto's review of 26/11, C4). One with none has no turn (Arturo, 29/11, 0.14.22: «Si en
+        /// multiplayer uno de los dos jugadores no tiene soldados no tiene turno»): the command doesn't come to them, nor does
+        /// the turn wait on them.
+        /// </summary>
+        public bool Fielded(int slot) => Rules.Fielded(S, slot);
+
+        /// <summary>
+        /// Whether `slot` has a soldier (or a shared unit, with a soldier of their own on the field: Fielded) that can still
+        /// act or move; or one aboard La Lata with an action, to come down (T24: it has a turn, and the command comes to it; it
+        /// doesn't hold the turn: MaybeEndXcomTurn).
         /// </summary>
         public bool HasActions(int slot)
         {
-            return Grid.Combatants(S, Teams.Xcom).Any((u) => Paths.HasTurnLeft(u) && (u.Owner == slot || u.Owner == null))
+            return Grid.Combatants(S, Teams.Xcom).Any((u) => Paths.HasTurnLeft(u) && (u.Owner == slot || u.Owner == null && Fielded(slot)))
                 || S.Units.Any((u) => u.Aboard == true && u.Owner == slot && u.Ap > 0 && Rules.LaLataHere(S));
         }
 
@@ -2158,6 +2168,12 @@ namespace Bastion.Engine
         }
 
         public static bool HoldsCommand(GameState s, int slot, IReadOnlyList<int> connected) => s.Command == slot || s.Command == null || !connected.Contains(s.Command.Value);
+
+        /// <summary>Whether `slot` has a turn in `s`: a soldier of their own on the field who can act, or aboard La Lata with actions (Sim.Fielded).</summary>
+        public static bool Fielded(GameState s, int slot)
+        {
+            return Grid.Combatants(s, Teams.Xcom).Any((u) => u.Owner == slot && u.Lame != true) || s.Units.Any((u) => u.Aboard == true && u.Owner == slot && u.Ap > 0);
+        }
 
         /// <summary>
         /// «Terminar turno» (note 10, Arturo, cuadro 189: «solo con el mando en tu mano»): the squad's turn, the fight going
@@ -2447,7 +2463,7 @@ namespace Bastion.Engine
                 sim.MaybeEndXcomTurn();
                 // Done for this turn (and it goes on): the partner, if still playing, gets the command.
                 var goesOn = s.Turn == turn && s.ActiveTeam == Teams.Xcom && s.Outcome == null;
-                if (end.Ready && holds && goesOn && sim.CanReceiveCommand(partner)) sim.PassCommand(partner);
+                if (end.Ready && holds && goesOn && sim.CanReceiveCommand(partner) && sim.Fielded(partner)) sim.PassCommand(partner);
                 return CommandResult.Success(sim.Events);
             }
 
@@ -2641,7 +2657,7 @@ namespace Bastion.Engine
             sim.Emit(new ReadyEvent { Slot = slot, Ready = true });
             sim.MaybeEndXcomTurn();
             var partner = slot == 0 ? 1 : 0;
-            if (s.Turn == turn && s.ActiveTeam == Teams.Xcom && s.Outcome == null && sim.CanReceiveCommand(partner)) sim.PassCommand(partner);
+            if (s.Turn == turn && s.ActiveTeam == Teams.Xcom && s.Outcome == null && sim.CanReceiveCommand(partner) && sim.Fielded(partner)) sim.PassCommand(partner);
             return sim.Events;
         }
 

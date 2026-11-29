@@ -87,9 +87,9 @@ namespace Bastion.Engine.Tests
             Assert.False(Content.SlotTakes(KitSlots.Pack, G(GearKinds.Item, ItemIds.TracerRounds)));
             Assert.True(Content.IsGear(GearKinds.Supplies, null));
             Assert.False(Content.IsGear(GearKinds.Supplies, "gold"));
-            // Mods go on the firearms for the hands only.
+            // Mods go on the firearms, the pistol too (nota 5 of 29/11: a scope and a silencer, Content.TakesMod).
             Assert.True(Content.TakesMods(Rifle()));
-            Assert.False(Content.TakesMods(pistol));
+            Assert.True(Content.TakesMods(pistol));
             Assert.False(Content.TakesMods(knife));
         }
 

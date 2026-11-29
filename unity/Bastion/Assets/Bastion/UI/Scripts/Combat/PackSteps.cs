@@ -22,6 +22,14 @@ namespace Bastion.UI.Combat
             var at = step.IndexOf('=');
             var what = at < 0 ? step : step.Substring(0, at);
             var arg = at < 0 ? "" : step.Substring(at + 1);
+            // «volver»: the game menu's «Menú principal» chosen (alone, at once; with a partner, its question): back to the
+            // start screen, for the labs that listen to what is left sounding there (0.14.22, Arturo's note 10; a key held
+            // doesn't reach the editor with no window).
+            if (what == "volver")
+            {
+                control.MenuChose(Bastion.UI.Hud.GameMenu.Leave);
+                return true;
+            }
             if (what == "pick")
             {
                 control.Pick(arg);

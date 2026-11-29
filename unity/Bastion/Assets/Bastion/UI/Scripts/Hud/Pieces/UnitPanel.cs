@@ -188,6 +188,14 @@ namespace Bastion.UI.Hud
             foreach (var m in view.WeaponMarks)
                 tips.Attach(Ui.Text(m.Text, "weapon-mark weapon-mark--" + m.Kind, marks), m.Tip);
             Ui.Show(marks, view.WeaponMarks.Count > 0);
+            // The rounds left in its guns, for their tiles of the inventory (Arturo, 29/11: «con un símbolo de bala y un
+            // número»): the main gun's clip and the pistol's beside it, as the sheet counted them.
+            var main = view.Stats.Find(s => s.Kind == "ammo");
+            var side = view.Stats.Find(s => s.Kind == "sidearm");
+            backpack.Rounds = main != null && main.Total > 0 ? main.Filled : -1;
+            backpack.RoundsTip = main?.Tip;
+            backpack.SideRounds = side != null ? side.Filled : -1;
+            backpack.SideRoundsTip = side?.Tip;
             backpack.Set(packHost, view.Id, view.Pack);
             // The backpack's mark at the line's end, its slots over it: in its help, what it carries and what the squad does.
             var packMark = tree.Q("pack-mark");

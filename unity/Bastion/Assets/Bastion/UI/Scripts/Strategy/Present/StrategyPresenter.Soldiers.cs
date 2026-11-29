@@ -357,7 +357,7 @@ namespace Bastion.UI.Strategy
             var v = new SoldierSheetView
             {
                 Name = Appearances.DisplayName(s.Name, s.Nickname),
-                NameTip = $"Misiones: {s.Missions} · Bajas: {s.Kills}\nPuntería al disparar {aim + stats.Mods.Aim + stats.Mods.GunAim} · cuerpo a cuerpo {aim + stats.Mods.Aim + stats.Mods.MeleeAim}\nVoluntad {stats.Will} · Esquiva {dodge}",
+                NameTip = $"Misiones: {s.Missions} · Bajas: {s.Kills}\nPuntería al disparar {aim + stats.Mods.Aim + stats.Mods.GunAim} · cuerpo a cuerpo {aim + stats.Mods.Aim + stats.Mods.MeleeAim}\nVoluntad {stats.Will} · Defensa {dodge}",
                 Hp = stats.MaxHp, HpTip = $"Salud: {stats.MaxHp}",
                 Ap = ap, ApTip = $"{ap} acciones por turno",
                 Moves = moves, MovesTip = $"Movimiento: {moves} casillas por turno",
@@ -612,8 +612,8 @@ namespace Bastion.UI.Strategy
 
         /// <summary>What a soldier's dodge or defence does, with its number (M6, Lore.GuardText); null for the other totals.</summary>
         public static string GuardTip(string key, int value) =>
-            key == "dodge" ? Lore.GuardText.Dodge(value) + "\n" + Lore.GuardText.Against
-            : key == "defense" ? Lore.GuardText.Defense(value) + "\n" + Lore.GuardText.Against
+            key == "dodge" ? Lore.GuardText.Dodge(value)
+            : key == "defense" ? Lore.GuardText.Defense(value)
             : null;
 
         static List<(string key, int value, string unit, bool shown)> TotalsOf(CampaignState c, CampaignSoldier s)

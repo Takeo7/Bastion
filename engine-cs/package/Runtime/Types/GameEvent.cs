@@ -90,6 +90,25 @@ namespace Bastion.Engine
         public int? NextGear { get; set; }
     }
 
+    /// <summary>
+    /// Nota 6 del 29/11 (cuadro 215): a mod `Mod` put on (`On`) the weapon in kit place `Slot` from the pack (`Gear`, the pile
+    /// it came from, one less), or taken off it into the pack (`Gear`, the new gear's id, laid at `X`, `Y`, `Turned`; the gear
+    /// counter after it, `NextGear`).
+    /// </summary>
+    public sealed class ModMovedEvent : GameEvent
+    {
+        public override string T => "modMoved";
+        public string Unit { get; set; } = "";
+        public string Slot { get; set; } = "";
+        public string Mod { get; set; } = "";
+        public bool On { get; set; }
+        public string Gear { get; set; } = "";
+        public int? X { get; set; }
+        public int? Y { get; set; }
+        public bool? Turned { get; set; }
+        public int? NextGear { get; set; }
+    }
+
     /// <summary>Nota 2: the survivor of a trade goes (ItemActions.Farewell, or as the squad's turn ends): off the map, the trade over.</summary>
     public sealed class SurvivorLeftEvent : GameEvent
     {

@@ -259,6 +259,9 @@ namespace Bastion.Engine
                     s.Mission.Trade = new SurvivorTrade { Survivor = ev.Unit, By = ev.By };
                     break;
                 }
+                case ModMovedEvent ev:
+                    RunPack.Apply(s, ev);
+                    break;
                 case TradedEvent ev:
                 {
                     var u = UnitOf(s, ev.Unit);
@@ -1409,7 +1412,7 @@ namespace Bastion.Engine
                 Mags = u.Mags,
                 Arrows = u.Arrows,
                 ArrowsIn = u.ArrowsIn,
-                Arms = u.Arms != null ? new Arms { Primary = u.Arms.Primary, PrimaryId = u.Arms.PrimaryId, Condition = u.Arms.Condition, Mods = CopyStrings(u.Arms.Mods), Melee = u.Arms.Melee, MeleeId = u.Arms.MeleeId, Pistol = u.Arms.Pistol, PistolId = u.Arms.PistolId } : null,
+                Arms = u.Arms != null ? new Arms { Primary = u.Arms.Primary, PrimaryId = u.Arms.PrimaryId, Condition = u.Arms.Condition, Mods = CopyStrings(u.Arms.Mods), PistolMods = CopyStrings(u.Arms.PistolMods), Melee = u.Arms.Melee, MeleeId = u.Arms.MeleeId, Pistol = u.Arms.Pistol, PistolId = u.Arms.PistolId } : null,
                 PistolAmmo = u.PistolAmmo,
                 Charges = new Dictionary<string, int>(u.Charges),
                 Overwatch = u.Overwatch,

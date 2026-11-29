@@ -581,3 +581,58 @@
 .runpack-tile .gear-slot__label {
     display: none;
 }
+
+/* (0.14.22) The tiles' rows are elements of their own, never wrapped: three rows of two at any window's size. */
+.runpack-tiles {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    width: auto;
+}
+
+.runpack-tilerow {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.runpack-tile {
+    flex-shrink: 0;
+}
+
+/* The rounds left in a gun, in its tile (0.14.22, Arturo: «en el mismo cuadrado del icono del arma… con un símbolo de bala
+   y un número»): bottom right, over the picture; red at none. */
+.runpack-tile__rounds {
+    position: absolute;
+    right: 3px;
+    bottom: 1px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 3px 0 1px;
+    background-color: rgba(6, 7, 8, 0.78);
+}
+
+.runpack-tile__bullet {
+    width: 12px;
+    height: 12px;
+    margin-right: 2px;
+    -unity-background-scale-mode: scale-to-fit;
+    -unity-background-image-tint-color: #e9e8e2;
+}
+
+.runpack-tile__count {
+    font-size: 12px;
+    color: #ffffff;
+}
+
+.runpack-tile__rounds--none .runpack-tile__count {
+    color: #ff6b5a;
+}
+
+.runpack-tile__rounds--none .runpack-tile__bullet {
+    -unity-background-image-tint-color: #ff6b5a;
+}
+
+/* (The rounds bottom left: bottom right are the marks of what is mounted on the gun, since things are mounted in the fight.) */
+.runpack-tile__rounds {
+    right: auto;
+    left: 3px;
+}

@@ -683,10 +683,11 @@ namespace Bastion.Engine
             else if (Content.IsAttack(ability)) noise = Content.AttackWeapon(u, ability).Noise;
             else if (ability == AbilityIds.Suppression) noise = Content.AttackWeapon(u, AbilityIds.Shoot).Noise;
             else noise = !string.IsNullOrEmpty(def.Explosive) ? Content.Weapons[def.Explosive!].Noise : 0;
-            // Sin hacer ruido (docs/FASE9.md): searching and opening boxes in silence. A silencer halves a shot's noise.
+            // Sin hacer ruido (docs/FASE9.md): searching and opening boxes in silence. A silencer's shot makes none (Arturo, 29/11,
+            // 0.14.22: «si el arma tiene silenciador no hace ruido»; it halved it till the 0.14.21).
             if (u.Mods.Quiet != 0 && (ability == AbilityIds.Search || ability == AbilityIds.SearchRoom || ability == AbilityIds.PatchUp)) return 0;
             if (ability == AbilityIds.Stone) noise += u.Mods.StoneNoise;
-            if (Content.FiresPrimary(u, ability) && Content.HasMod(u, WeaponModIds.Silencer)) noise = (int)Math.Ceiling(noise / 2.0);
+            if (Content.FiresPrimary(u, ability) && Content.HasMod(u, WeaponModIds.Silencer) || Content.PistolHasMod(u, ability, WeaponModIds.Silencer)) noise = 0;
             return noise;
         }
     }

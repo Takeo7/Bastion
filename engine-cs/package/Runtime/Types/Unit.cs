@@ -109,6 +109,8 @@ namespace Bastion.Engine
         /// </summary>
         public bool? Pistol { get; set; }
         public string? PistolId { get; set; }
+        /// <summary>What is mounted on the pistol (nota 5 del 29/11, cuadro 215: a scope and a silencer; Content.TakesMod).</summary>
+        public List<string>? PistolMods { get; set; } // WeaponModIds
     }
 
     /// <summary>

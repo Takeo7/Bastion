@@ -624,7 +624,7 @@ namespace Bastion.Engine
             // Fase 10 (docs/FASE10.md §4): the reach is the throw's (abilityRange), the noise grows with Señuelo and Reclamo.
             [AbilityIds.Stone] = new AbilityDef { Id = AbilityIds.Stone, Name = "Piedra", Description = "Lanza una piedra que suena donde cae: los zombis van a mirar. No hace daño, salvo con Canto afilado, Pedrusco, Pedrada u Honda.", Target = AbilityTargets.Tile, Ap = 1, EndsTurn = false, Range = 10, Noise = 8 },
             [AbilityIds.OverwatchMelee] = new AbilityDef { Id = AbilityIds.OverwatchMelee, Name = "Vigilancia cuerpo a cuerpo", Description = "Golpea al primer enemigo que se le ponga al lado.", Target = AbilityTargets.Self, Ap = 1, EndsTurn = true },
-            [AbilityIds.Hunker] = new AbilityDef { Id = AbilityIds.Hunker, Name = "Cubrirse", Description = "+30 de defensa y +50 de esquiva hasta tu próximo turno. No oculta: para eso, Esconderse.", Target = AbilityTargets.Self, Ap = 1, EndsTurn = true },
+            [AbilityIds.Hunker] = new AbilityDef { Id = AbilityIds.Hunker, Name = "Cubrirse", Description = "+30 de esquiva y +50 de defensa hasta tu próximo turno. No oculta: para eso, Esconderse.", Target = AbilityTargets.Self, Ap = 1, EndsTurn = true },
             // Ana's #1 of 1/11 (Arturo: a new action, Cubrirse as it was).
             [AbilityIds.Hide] = new AbilityDef { Id = AbilityIds.Hide, Name = "Esconderse", Description = "Se agacha y se esconde hasta tu próximo turno: los enemigos tienen que estar a la mitad de la distancia de siempre para verlo o notarlo. No se suma a la cobertura: detrás de cobertura alta, no oculta más de los zombis. A diferencia de Cubrirse, no da defensa ni esquiva.", Target = AbilityTargets.Self, Ap = 1, EndsTurn = true },
             [AbilityIds.Reload] = new AbilityDef { Id = AbilityIds.Reload, Name = "Recargar", Description = "Mete un cargador lleno y gasta uno de repuesto: primero en el arma principal y, si está llena, en la pistola. Los de repuesto los hace el Taller; registrando aparecen más.", Target = AbilityTargets.Self, Ap = 1, EndsTurn = false },
@@ -795,9 +795,13 @@ namespace Bastion.Engine
             [WeaponModIds.Scope] = new WeaponModDef { Id = WeaponModIds.Scope, Name = "Mira", Line = "+10 de puntería.", None = "ninguna mira" },
             [WeaponModIds.Stock] = new WeaponModDef { Id = WeaponModIds.Stock, Name = "Culata", Line = "+10 de puntería en vigilancia: el arma apoyada no tiembla.", None = "ninguna culata" },
             [WeaponModIds.ExtMag] = new WeaponModDef { Id = WeaponModIds.ExtMag, Name = "Cargador ampliado", Line = "Dos disparos más en cada cargador.", None = "ningún cargador ampliado" },
-            [WeaponModIds.Silencer] = new WeaponModDef { Id = WeaponModIds.Silencer, Name = "Silenciador", Line = "El disparo hace la mitad de ruido. Casero: un tubo, arandelas y cinta.", None = "ningún silenciador" },
+            [WeaponModIds.Silencer] = new WeaponModDef { Id = WeaponModIds.Silencer, Name = "Silenciador", Line = "El disparo no hace ruido. Casero: un tubo, arandelas y cinta.", None = "ningún silenciador" },
         };
-        public const int ModSlots = 2;
+        /// <summary>
+        /// The mods a weapon takes: one of each kind (nota 8 del 29/11, cuadro 215: «un arma puede tener todos los accesorios que
+        /// se quiera, uno de cada tipo»), the pistol fewer (TakesMod). Two till the 0.14.21.
+        /// </summary>
+        public static int ModSlots => WeaponMods.Count;
         public const int ModAim = 10;
         public const int ExtMag = 2;
         /// <summary>Below this a weapon is «Gastada»: −WORN_AIM aim. At 0, «Rota»: it doesn't fire.</summary>
@@ -858,6 +862,19 @@ namespace Bastion.Engine
         public static bool HasMod(Unit u, string mod)
         {
             return !string.IsNullOrEmpty(u.Arms?.Primary) && u.Arms!.Mods != null && u.Arms.Mods.Contains(mod);
+        }
+
+        /// <summary>
+        /// Nota 5 (cuadro 215): whether the pistol fires with `ability` (its own shot, or the shot with nothing else in the
+        /// hand) with mod `mod` on it (Arms.PistolMods).
+        /// </summary>
+        public static bool PistolHasMod(Unit u, string ability, string mod)
+        {
+            var arms = u.Arms;
+            if (arms?.Pistol != true || arms.PistolMods == null || !arms.PistolMods.Contains(mod)) return false;
+            var weapon = Abilities[ability].Weapon ?? AbilityWeapons.Primary;
+            var attack = IsAttack(ability) || ability == AbilityIds.Overwatch || ability == AbilityIds.KillZone || ability == AbilityIds.Suppression;
+            return attack && (weapon == AbilityWeapons.Secondary || weapon == AbilityWeapons.Primary && string.IsNullOrEmpty(arms.Primary));
         }
 
         /// <summary>The Armería's plain weapon of each class weapon: what an older campaign's soldiers keep (docs/FASE8.md §A).</summary>

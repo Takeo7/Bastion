@@ -158,7 +158,7 @@ namespace Bastion.Engine
             [SkillIds.Medicine] = new SkillDef { Id = SkillIds.Medicine, Name = "Curar", Short = "CUR", Line = "Se llena curando con el botiquín o con medicinas; más si es a otro.", Stat = "Curación" },
             // T2 (Arturo, 18/11): Investigar is Registrar, its figure the luck of finding something more.
             [SkillIds.Searching] = new SkillDef { Id = SkillIds.Searching, Name = "Registrar", Short = "REG", Line = "Se llena registrando habitaciones y cuerpos, abriendo cajas y maleteros, y apagando alarmas.", Stat = "Suerte al registrar" },
-            [SkillIds.Fitness] = new SkillDef { Id = SkillIds.Fitness, Name = "Forma física", Short = "FOR", Line = "Se llena cubriéndose, gastando todo el movimiento del turno y recibiendo daño; más si la esquiva deja el impacto en rozadura.", Stat = "Esquiva" },
+            [SkillIds.Fitness] = new SkillDef { Id = SkillIds.Fitness, Name = "Forma física", Short = "FOR", Line = "Se llena cubriéndose, gastando todo el movimiento del turno y recibiendo daño; más si la defensa deja el impacto en rozadura.", Stat = "Defensa" },
         };
 
         /// <summary>The first bar takes BAR_FIRST, and every next one BAR_STEP more.</summary>

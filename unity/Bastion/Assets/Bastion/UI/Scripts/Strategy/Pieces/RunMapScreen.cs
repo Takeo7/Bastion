@@ -536,9 +536,15 @@ namespace Bastion.UI.Strategy
             // mockup's nor so small that they can't be told apart.
             field.style.width = size.x;
             field.style.height = size.y;
-            fit = new Vector2((room.x - 2 * Edge) / (Right - Left + 2 * Around), (room.y - HeadRoom - Edge) / (Foot - Top + 2 * Around));
-            origin = new Vector2(Edge - (Left - Around) * fit.x, HeadRoom - (Top - Around) * fit.y);
-            scale = Mathf.Clamp(Mathf.Min(fit.y * 1.5f, fit.x), 0.3f, 1f);
+            // (One scale for both axes since the 0.14.22, the mockup's proportions, taller than wide: fitted by itself on
+            // each axis the map came out flattened; Arturo, 29/11: «parece achatado… que entre en pantalla pero que se vea
+            // bien». What room is left over stays at its sides, the map in its middle.)
+            var boxW = Right - Left + 2 * Around;
+            var boxH = Foot - Top + 2 * Around;
+            var both = Mathf.Min((room.x - 2 * Edge) / boxW, (room.y - HeadRoom - Edge) / boxH);
+            fit = new Vector2(both, both);
+            origin = new Vector2(Edge + (room.x - 2 * Edge - boxW * both) / 2 - (Left - Around) * both, HeadRoom + (room.y - HeadRoom - Edge - boxH * both) / 2 - (Top - Around) * both);
+            scale = Mathf.Clamp(both * 1.5f, 0.3f, 1f);
             var rows = Math.Max(1, view.Nodes.Count > 0 ? view.Nodes.Max(n => n.Row) : RunMap.Rows);
             unit.Clear();
             at.Clear();

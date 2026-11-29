@@ -40,7 +40,58 @@ namespace Bastion.Engine
         /// <summary>Whether an order of the pack takes no action: dropping, taking, arranging, and a medicine with Manos de enfermero.</summary>
         public static bool Free(Unit u, string action)
         {
-            return action == ItemActions.Drop || action == ItemActions.Take || action == ItemActions.Arrange || action == ItemActions.Trade || action == ItemActions.Farewell || (action == ItemActions.Use && Rules.FreeMedicine(u));
+            return action == ItemActions.Drop || action == ItemActions.Take || action == ItemActions.Arrange || action == ItemActions.Trade || action == ItemActions.Farewell
+                || action == ItemActions.Mount || action == ItemActions.Unmount || (action == ItemActions.Use && Rules.FreeMedicine(u));
+        }
+
+        /// <summary>ModMovedEvent on any copy of the state (nota 6): the mod onto the weapon from its pile, or off it into the pack; the arms with it.</summary>
+        public static void Apply(GameState s, ModMovedEvent ev)
+        {
+            var u = Grid.GetUnit(s, ev.Unit);
+            var weapon = u?.Kit != null ? Gears.InSlot(u.Kit, ev.Slot) : null;
+            if (u == null || weapon == null || u.Pack == null) return;
+            if (ev.On)
+            {
+                var pile = InPack(u, ev.Gear);
+                if (pile != null && --pile.Gear.Count <= 0) u.Pack.Items.Remove(pile);
+                if (!(weapon.Mods ?? new List<string>()).Contains(ev.Mod)) weapon.Mods = (weapon.Mods ?? new List<string>()).Append(ev.Mod).ToList();
+            }
+            else
+            {
+                weapon.Mods = (weapon.Mods ?? new List<string>()).Where((m) => m != ev.Mod).ToList();
+                if (weapon.Mods.Count == 0) weapon.Mods = null;
+                Put(u.Pack, new Gear { Id = ev.Gear, Kind = GearKinds.Mod, Type = ev.Mod, Count = 1 }, ev.X ?? 0, ev.Y ?? 0, ev.Turned == true);
+                if (s.Run != null && ev.NextGear != null) s.Run.NextGear = ev.NextGear.Value;
+            }
+            var arms = u.Arms ??= new Arms();
+            var mods = weapon.Mods != null && weapon.Mods.Count > 0 ? new List<string>(weapon.Mods) : null;
+            if (ev.Slot == KitSlots.Primary) arms.Mods = mods;
+            else arms.PistolMods = mods;
+            // A bigger magazine off: no more rounds in the gun than it holds.
+            u.Ammo = Math.Min(u.Ammo, Content.ClipOf(u, AbilityIds.Shoot));
+        }
+
+        /// <summary>
+        /// Nota 6 (cuadro 215): why `u` can't put the mod `cmd.Gear` of its pack on the weapon in `cmd.Slot`, or take `cmd.Mod`
+        /// off it into the pack: a long firearm any of them, the pistol a scope or a silencer, one of each (Content.TakesMod).
+        /// </summary>
+        private static string? ModRefusal(GameState s, Unit u, ItemCommand cmd)
+        {
+            if (cmd.Slot != KitSlots.Primary && cmd.Slot != KitSlots.Pistol) return RunTexts.NotAWeapon;
+            var weapon = Gears.InSlot(u.Kit!, cmd.Slot);
+            if (weapon == null || weapon.Kind != GearKinds.Weapon) return RunTexts.NotAWeapon;
+            if (!Content.TakesMods(weapon)) return RunTexts.ModsOnGuns;
+            var mounted = weapon.Mods ?? new List<string>();
+            if (cmd.Action == ItemActions.Mount)
+            {
+                var placed = InPack(u, cmd.Gear ?? cmd.Id);
+                if (placed == null) return Texts.PackOnly;
+                if (placed.Gear.Kind != GearKinds.Mod || string.IsNullOrEmpty(placed.Gear.Type)) return RunTexts.NotAMod;
+                if (!Content.TakesMod(weapon, placed.Gear.Type!)) return RunTexts.PistolMods;
+                return mounted.Contains(placed.Gear.Type!) ? RunTexts.ModOn : null;
+            }
+            if (string.IsNullOrEmpty(cmd.Mod) || !mounted.Contains(cmd.Mod!)) return RunTexts.ModOff;
+            return Spot(u.Pack!, new Gear { Kind = GearKinds.Mod, Type = cmd.Mod, Count = 1 }, cmd.X, cmd.Y, cmd.Turned) == null ? (cmd.X != null ? Texts.NoRoomThere : Texts.NoRoom) : null;
         }
 
         /// <summary>
@@ -169,6 +220,7 @@ namespace Bastion.Engine
             if (!ItemActions.All.Contains(cmd.Action)) return Texts.NoGear;
             if (!Free(u, cmd.Action) && u.Ap <= 0) return Texts.NoActions;
             if (cmd.Action == ItemActions.Trade || cmd.Action == ItemActions.Farewell) return TradeRefusal(s, u, cmd);
+            if (cmd.Action == ItemActions.Mount || cmd.Action == ItemActions.Unmount) return ModRefusal(s, u, cmd);
             var id = cmd.Gear ?? cmd.Id;
             if (cmd.Action == ItemActions.Take)
             {
@@ -256,6 +308,22 @@ namespace Bastion.Engine
             if (cmd.Action == ItemActions.Farewell)
             {
                 sim.Emit(new SurvivorLeftEvent { Unit = s.Mission.Trade!.Survivor });
+                return;
+            }
+            // Nota 6: a mod on or off a weapon.
+            if (cmd.Action == ItemActions.Mount)
+            {
+                var mod = InPack(u, cmd.Gear ?? cmd.Id)!.Gear;
+                sim.Emit(new ModMovedEvent { Unit = u.Id, Slot = cmd.Slot!, Mod = mod.Type!, On = true, Gear = mod.Id });
+                return;
+            }
+            if (cmd.Action == ItemActions.Unmount)
+            {
+                var g = new Gear { Kind = GearKinds.Mod, Type = cmd.Mod, Count = 1 };
+                var at = Spot(u.Pack!, g, cmd.X, cmd.Y, cmd.Turned)!.Value;
+                var maker = new RunLoot.Maker(s.Run!.NextGear);
+                var made = maker.Make(GearKinds.Mod, cmd.Mod)[0];
+                sim.Emit(new ModMovedEvent { Unit = u.Id, Slot = cmd.Slot!, Mod = cmd.Mod!, On = false, Gear = made.Id, X = at.X, Y = at.Y, Turned = at.Turned, NextGear = maker.Next });
                 return;
             }
             var id = (cmd.Gear ?? cmd.Id)!;
@@ -454,6 +522,7 @@ namespace Bastion.Engine
                 case KitSlots.Pistol:
                     arms.Pistol = after != null;
                     arms.PistolId = after?.Id;
+                    arms.PistolMods = after?.Mods != null && after.Mods.Count > 0 ? new List<string>(after.Mods) : null;
                     if (string.IsNullOrEmpty(arms.Primary)) u.Ammo = after != null ? Content.PistolClip : 0;
                     else u.PistolAmmo = after != null ? Content.PistolClip : (int?)null;
                     u.WeaponName = WeaponName(u.Kit);

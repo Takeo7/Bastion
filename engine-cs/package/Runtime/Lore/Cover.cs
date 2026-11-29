@@ -49,20 +49,21 @@ namespace Bastion.Engine
         public static class GuardText
         {
             /// <summary>
-            /// Note 6 (Arturo, 28/11: «quiero que explique mejor lo que hacen»; cuadro 209: «pero defensa y esquiva no es lo
-            /// mismo?»): the difference at a glance, a sentence each. Defence, they miss more; dodge, they hit as often, but some
-            /// hits only graze. «Defensa 10: le fallan más. Quien le ataca acierta 10 puntos menos.»
+            /// Note 6 (Arturo, 28/11) and note 7 of 29/11 («No se entiende nada»): cuadro 215, «Una palabra cada una», his own
+            /// two sentences with their figures. And then (Arturo, 29/11: «Esquiva es que te den menos y Defensa que te hagan la
+            /// mitad de daño»): the names swapped where the player sees them, the rules and the code's names as they were. So
+            /// Defense (the code's, Unit.Defense) is shown as «Esquiva»: «Te dan menos veces. −10 a la puntería de quien te ataca.»
             /// </summary>
             public static string Defense(int n) => n > 0
-                ? $"Defensa {n}: le fallan más. Quien le ataca acierta {n} {(n == 1 ? "punto" : "puntos")} menos."
-                : n < 0 ? $"Defensa {n}: le fallan menos. Quien le ataca acierta {-n} {(n == -1 ? "punto" : "puntos")} más."
-                : "Defensa 0: sin defensa propia. Cuentan la cobertura y «Cubrirse».";
-            /// <summary>«Esquiva 20: no le fallan más, pero 20 de cada 100 aciertos solo le rozan y le hacen la mitad de daño.»</summary>
+                ? $"Te dan menos veces. −{n} a la puntería de quien te ataca."
+                : n < 0 ? $"Te dan más veces. +{-n} a la puntería de quien te ataca."
+                : "Sin esquiva propia: cuentan la cobertura y «Cubrirse».";
+            /// <summary>Dodge (the code's), shown as «Defensa» since 29/11: «Te duele menos. 20 % de recibir solo medio daño cuando te dan.»</summary>
             public static string Dodge(int n) => n > 0
-                ? $"Esquiva {n}: no le fallan más, pero {n} de cada 100 aciertos solo le {(n == 1 ? "roza" : "rozan")} y le {(n == 1 ? "hace" : "hacen")} la mitad de daño."
-                : "Esquiva 0: sin esquiva. Se gana con las barras de Forma física y en el tablero.";
-            /// <summary>Note 6: «Blindaje 1: cada golpe que le llega le hace 1 menos de daño.» The rest (shredding, falls), the Glossary's.</summary>
-            public static string Armor(int n) => n <= 0 ? "Sin blindaje." : $"Blindaje {n}: cada golpe que le llega le hace {n} menos de daño.";
+                ? $"Te duele menos. {n} % de recibir solo medio daño cuando te dan."
+                : "Sin defensa: se gana con las barras de Forma física y en el tablero.";
+            /// <summary>Armour in the same tone (cuadro 215): «Cada golpe te hace menos daño. −1 de daño a cada golpe que te llega.»</summary>
+            public static string Armor(int n) => n <= 0 ? "Sin blindaje." : $"Cada golpe te hace menos daño. −{n} de daño a cada golpe que te llega.";
             /// <summary>The line under either: what they count against.</summary>
             public const string Against = "Vale contra disparos, golpes y mordiscos. No contra explosiones, fuego ni caídas.";
         }

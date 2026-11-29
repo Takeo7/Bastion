@@ -27,11 +27,12 @@ namespace Bastion.Engine
             // Of the living too since G23.5 (Arturo, cuadro 99): the Saqueador and the Cazador, never the Cabecilla.
             ["Golpe silencioso"] = "Mata siempre, sin ruido y sin romper la ocultación, a un Zombi, un Corredor, un Saqueador o un Cazador que tengas al lado, si aún no está alerta y no te tiene delante. No sirve contra el Cabecilla ni con la motosierra.",
             // M6 (Arturo, 23/11): what defence and dodge do, with their numbers (Lore.GuardText; Gameplay's rule, M5-M7.md).
-            ["Defensa"] = $"Hace que le fallen más: quien le ataca acierta tantos puntos menos como defensa tenga. Con defensa 10, un 65 % se queda en 55 %. Se suma a la cobertura, que solo vale contra disparos (la baja quita {Content.LowCoverBonus} y la alta, {Content.HighCoverBonus}). «Cubrirse» da {Content.HunkerDefense} más. Vale contra disparos, golpes y mordiscos; no contra explosiones, fuego ni caídas.",
-            ["Esquiva"] = $"No hace que le fallen más, sino que algunos aciertos solo rocen: con esquiva 20, de cada 100 ataques que le aciertan, 20 se quedan en rozadura, con la mitad de daño. Un crítico nunca roza. Se gana con las barras de Forma física y en el tablero; «Cubrirse» da {Content.HunkerDodge} más. Vale contra disparos, golpes y mordiscos; no contra explosiones, fuego ni caídas.",
-            // Note 6 (Arturo, 28/11): what armour does, with Gameplay's figures (Aim.DamageTakenBy).
-            ["Blindaje"] = "Quita daño a cada ataque que alcanza: con blindaje 1, un golpe de 4 hace 3. A un soldado se lo da el chaleco con placas; los Acorazados lo llevan puesto. No se gasta, salvo con las armas que rompen blindaje, que lo quitan para siempre. Las caídas lo atraviesan.",
-            ["Rozadura"] = "Un ataque que acierta, pero solo roza: hace la mitad de daño, como mínimo 1. Con más esquiva, salen más.",
+            // Cuadro 215 (Arturo, 29/11: «Una palabra cada una»): his sentences, with an example's figures; the names swapped
+            // the same day («Esquiva es que te den menos y Defensa que te hagan la mitad de daño»): «Esquiva» is Unit.Defense.
+            ["Esquiva"] = "Te dan menos veces. Con esquiva 10, −10 a la puntería de quien te ataca.",
+            ["Defensa"] = "Te duele menos. Con defensa 20, 20 % de recibir solo medio daño cuando te dan.",
+            ["Blindaje"] = "Cada golpe te hace menos daño. Con blindaje 1, −1 de daño a cada golpe que te llega.",
+            ["Rozadura"] = "Un ataque que acierta, pero solo roza: hace la mitad de daño, como mínimo 1. Con más defensa, salen más.",
             // Arco y ballesta (cuadro 102): the kill with arrows nobody else sees (Rules.Attack, SilentKill), and their ammunition.
             ["Tiro callado"] = "Un tiro de arco o de ballesta que mata no rompe la ocultación ni despierta al grupo del muerto, si no os ve ningún otro enemigo. Es como el golpe silencioso, pero de lejos. Si no mata, o alguien os ve, es un tiro como otro.",
             ["Flechas"] = $"La munición del arco y la ballesta, {Content.ArrowsPile} en cada casilla de la mochila. El arco gasta una en cada tiro, y la ballesta, una al recargar. La que acierta se recupera al registrar el cuerpo; la que falla se pierde.",
@@ -44,7 +45,7 @@ namespace Bastion.Engine
             ["Peligro"] = "Lo dura que es una parada: sube con la fila del mapa y con el capítulo. Con más peligro, los enemigos son más y más duros, la horda trae más muertos y se encuentran algo más de suministros. No es la dificultad de la partida.",
             // The expeditions' boss of chapter 1 (H6).
             ["El Toro"] = "El jefe del capítulo 1: un muerto enorme que embiste y tumba. Matarlo supera el capítulo.",
-            ["En el suelo"] = "Tras una embestida, el soldado queda en el suelo hasta vuestro turno: −20 de defensa y sin vigilancia. Levantarse le cuesta una acción.",
+            ["En el suelo"] = "Tras una embestida, el soldado queda en el suelo hasta vuestro turno: −20 de esquiva y sin vigilancia. Levantarse le cuesta una acción.",
             // Note 9 (Arturo, 28/11; cuadro 209: «Más corta»): three lines, as Lore.HordeText.
             ["Horda"] = HordeText.Lines[0] + " " + HordeText.Lines[1] + " " + HordeText.Lines[2],
             ["Saqueo"] = "Misión de registrar y volver con el botín. Entran zombis por los bordes, y antes cuanto más ruido hagas.",

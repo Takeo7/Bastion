@@ -198,8 +198,11 @@ namespace Bastion.Client.Map
                 case ShedDetailKinds.Shelving:
                 {
                     // Military's racking, along its row, and what is left on it.
+                    // (Searched one by one since the 0.14.22, Arturo's note 3 of 29/11, as the evidence room's shelf: boxes on it
+                    // while it holds something; bare once searched, or empty from the start. A map of before, as it was drawn.)
                     var rack = Put(low ? "inShelvesLow" : "inShelves", cx, 0, cz, YawOf(mark.Facing));
-                    if (rack != null) Stock(k, i, cx, cz, floor, mark.Facing, low);
+                    var held = PieceOf(k, i);
+                    if (rack != null && (held == Piece.None || held == Piece.Full)) Stock(k, i, cx, cz, floor, mark.Facing, low, held == Piece.Full);
                     return true;
                 }
                 case ShedDetailKinds.Pallet:
@@ -261,7 +264,7 @@ namespace Bastion.Client.Map
         /// top at 1.74 (InterioresLab.Superficies): stood 1.35 tiles high, 0.52 and 0.94 tiles up; the low one, as it is,
         /// 0.45.
         /// </summary>
-        void Stock(int k, int i, float cx, float cz, float floor, int facing, bool low)
+        void Stock(int k, int i, float cx, float cz, float floor, int facing, bool low, bool holds = false)
         {
             int x = i % s.Width, y = i / s.Width;
             float T = MapSpace.Tile;
@@ -271,7 +274,8 @@ namespace Bastion.Client.Map
             var boards = low ? new[] { 0f, 0.45f } : new[] { 0f, 0.52f, 0.94f };
             var ids = new[] { "inShelfBox", "inShelfBox2", "inShelfBox3" };
             // Some racks stripped bare, the rest as full as they were left.
-            float full = R(0) < 0.15f ? 0 : 0.45f + R(1) * 0.45f;
+            // (One that holds something to search, never bare: at least two in three of its places taken.)
+            float full = holds ? 0.67f + R(1) * 0.33f : R(0) < 0.15f ? 0 : 0.45f + R(1) * 0.45f;
             int salt = 2;
             foreach (float up in boards)
                 for (int slot = -1; slot <= 1; slot += 2)

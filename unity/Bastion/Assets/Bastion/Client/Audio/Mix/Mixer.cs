@@ -76,6 +76,14 @@ namespace Bastion.Client.Audio.Mix
             _ => volumes[4],
         };
 
+        /// <summary>The reverb's own block once the output's isn't a whole one (Render): its queue, in and out, and how full.</summary>
+        private const int Steady = 512;
+        /// <summary>For a lab (BASTION_SONIDO_COMO_ANTES=1, the editor's): the reverb made anew every block that isn't a whole one, as till the 0.14.21, to measure what it cost.</summary>
+        public static bool AsBefore;
+        private bool steady;
+        private readonly float[] heldL = new float[Steady], heldR = new float[Steady], doneL = new float[Steady], doneR = new float[Steady];
+        private int held;
+
         private static int ReverbBlock(int frames)
         {
             var b = 512;
@@ -102,6 +110,23 @@ namespace Bastion.Client.Audio.Mix
                 levels[b] = e > 0 ? 10 * Math.Log10(e / (2.0 * n)) : double.NegativeInfinity;
             }
             return levels;
+        }
+
+        // What the mix costs, for the tests (metering; Arturo's note 10 of 29/11: the sound breaking up back at the menu).
+        private long blocks, busyTicks, worstTicks, reverbsMade;
+        private int voicesNow, framesNow, framesChanged;
+
+        /// <summary>
+        /// Since the last call (and back to zero): the blocks rendered, the frames of the last one and how often a block's
+        /// size differed from the one before, the voices in the last one, the mean and the worst share of a block's time
+        /// its render took (1: all of it, the sound breaks up), and the reverbs made anew. Any thread.
+        /// </summary>
+        public (long blocks, int frames, int resized, int voices, double mean, double worst, long reverbs) Cost()
+        {
+            long n = Interlocked.Exchange(ref blocks, 0), busy = Interlocked.Exchange(ref busyTicks, 0), worst = Interlocked.Exchange(ref worstTicks, 0);
+            int frames = Volatile.Read(ref framesNow);
+            double block = frames > 0 ? (double)frames / Rate * System.Diagnostics.Stopwatch.Frequency : 1;
+            return (n, frames, Interlocked.Exchange(ref framesChanged, 0), Volatile.Read(ref voicesNow), n > 0 ? busy / (double)n / block : 0, worst / block, Interlocked.Exchange(ref reverbsMade, 0));
         }
 
         /// <summary>The mix's seconds so far (on the audio thread, the block being made).</summary>
@@ -330,6 +355,13 @@ namespace Bastion.Client.Audio.Mix
         public void Render(float[] data, int channels)
         {
             var frames = data.Length / channels;
+            long began = metering ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            if (metering)
+            {
+                if (framesNow != 0 && framesNow != frames) Interlocked.Increment(ref framesChanged);
+                Volatile.Write(ref framesNow, frames);
+                Volatile.Write(ref voicesNow, voices.Count);
+            }
             Room(frames);
             var now = Time;
             while (asked.TryDequeue(out var what)) what(now);
@@ -372,8 +404,44 @@ namespace Bastion.Client.Audio.Mix
                 inR[i] = sr;
             }
             if (metering) Interlocked.Add(ref metered, frames);
-            if (frames % reverb.Block != 0) reverb = new Reverb(impulseL, impulseR, impulseScale, ReverbBlock(frames));
-            reverb.Run(inL, inR, wetL, wetR, frames);
+            // A block the reverb can't be run in whole (not a multiple of 32 frames: an output of another rate, a headset
+            // gone to its hands-free mode) made it anew every block, the whole convolution's set-up each time, and the sound
+            // broke up (Arturo's note 10 of 29/11, on Bluetooth headphones). From the first such block on, the reverb runs
+            // in blocks of its own, Steady frames, fed and read through a queue: its wet sound that much later (10 ms), made
+            // once. A block of a whole size keeps the way it had: another whole size makes it anew, once.
+            if (!steady && !AsBefore && frames % 32 != 0)
+            {
+                steady = true;
+                reverb = new Reverb(impulseL, impulseR, impulseScale, Steady);
+                Interlocked.Increment(ref reverbsMade);
+                Array.Clear(heldL, 0, Steady);
+                Array.Clear(heldR, 0, Steady);
+                Array.Clear(doneL, 0, Steady);
+                Array.Clear(doneR, 0, Steady);
+                held = 0;
+            }
+            if (steady)
+            {
+                for (var i = 0; i < frames; i++)
+                {
+                    heldL[held] = inL[i];
+                    heldR[held] = inR[i];
+                    wetL[i] = doneL[held];
+                    wetR[i] = doneR[held];
+                    if (++held < Steady) continue;
+                    reverb.Run(heldL, heldR, doneL, doneR, Steady);
+                    held = 0;
+                }
+            }
+            else
+            {
+                if (frames % reverb.Block != 0)
+                {
+                    reverb = new Reverb(impulseL, impulseR, impulseScale, ReverbBlock(frames));
+                    Interlocked.Increment(ref reverbsMade);
+                }
+                reverb.Run(inL, inR, wetL, wetR, frames);
+            }
             for (var i = 0; i < frames; i++)
             {
                 var m = master.At(now + i * dt);
@@ -394,6 +462,13 @@ namespace Bastion.Client.Audio.Mix
                 for (var c = 2; c < channels; c++) data[at + c] = 0;
             }
             frame += frames;
+            if (metering)
+            {
+                long took = System.Diagnostics.Stopwatch.GetTimestamp() - began;
+                Interlocked.Increment(ref blocks);
+                Interlocked.Add(ref busyTicks, took);
+                if (took > Interlocked.Read(ref worstTicks)) Interlocked.Exchange(ref worstTicks, took);
+            }
         }
 
         private void Room(int frames)

@@ -430,7 +430,8 @@ namespace Bastion.Engine
                     return $"{ByRoom} Registrando, salen más suministros y accesorios de arma.";
                 case Places.Shed:
                     // The shed's floor is one room, found whole (ShedUses.Floor).
-                    return "Solo por dentro: la nave se ve entera nada más entrar. Registrando, salen más cargadores, accesorios de arma y suministros.";
+                    // 0.14.22: its shelving searched one by one (Looting.RollPiece, SearchPieces.Shelving).
+                    return "Solo por dentro: la nave se ve entera nada más entrar. Sus estanterías se registran una a una: salen suministros, cargadores, cosas para el cinturón y algún accesorio de arma.";
                 case Places.Police:
                     return $"{ByRoom} En la armería salen armas y cargadores, y en las taquillas, chalecos. Los coches patrulla de delante pueden llevar un arma en el maletero.";
                 case Places.Plaza:

@@ -217,7 +217,9 @@ namespace Bastion.Client.Units
                 // (Its silencer and its scope on it, the primary's: Mods; once its middle and its butt are measured, the gun's own:
                 // with them on, the butt rose with the scope and the middle went a hand along with the silencer. The flash from
                 // the silencer's end.)
-                if (carry == MainCarry && (u.Id != null && ModsForLab.TryGetValue(u.Id, out var shown) ? (IEnumerable<string>)shown : !string.IsNullOrEmpty(u.Arms?.Primary) ? u.Arms.Mods : null) is IEnumerable<string> mods
+                // (The pistol's own, wherever it rides, in the hand or at the side: Arms.PistolMods, Arturo's note 5 of 29/11.)
+                var own = id == "pistol" ? u.Arms?.PistolMods : carry == MainCarry && !string.IsNullOrEmpty(u.Arms?.Primary) ? u.Arms.Mods : null;
+                if ((carry == MainCarry && u.Id != null && ModsForLab.TryGetValue(u.Id, out var shown) ? (IEnumerable<string>)shown : own) is IEnumerable<string> mods
                     && Mods(model, art, mods, catalog))
                     muzzle = new Vector3(art.silencer[0], art.silencer[1], art.silencer[2] + SilencerLength);
                 v.muzzles[carry] = muzzle;
@@ -1985,7 +1987,8 @@ namespace Bastion.Client.Units
         /// </summary>
         // (Its mods too: another gun of the same kind taken from the pack or off the floor, with or without a silencer or
         // a scope, is drawn again, its flash from where its muzzle now is. Producto's review of the 0.14.4.)
-        static string ArmsKey(Unit u) => u.Arms != null ? $"{u.Arms.Primary}|{u.Arms.Melee}|{(u.Arms.Mods != null ? string.Join(",", u.Arms.Mods) : "")}" : "";
+        static string ArmsKey(Unit u) => u.Arms != null
+            ? $"{u.Arms.Primary}|{u.Arms.Melee}|{(u.Arms.Mods != null ? string.Join(",", u.Arms.Mods) : "")}|{(u.Arms.PistolMods != null ? string.Join(",", u.Arms.PistolMods) : "")}" : "";
 
         /// <summary>
         /// A weapon taken in hand from the backpack (unitViews.ts equip): the one it held turned over and down as a reload's

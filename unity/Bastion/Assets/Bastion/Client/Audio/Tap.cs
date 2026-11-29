@@ -18,6 +18,8 @@ namespace Bastion.Client.Audio
         private float[] right = new float[4096 * Blocks];
         private long written;
         private long read;
+        /// <summary>For the tests: the frames asked for with none written to give (silence in a stream: it breaks up), and those skipped for being too far behind, by all the taps since the app began.</summary>
+        internal static long Starved, Skipped;
 
         private void OnAudioFilterRead(float[] data, int channels)
         {
@@ -43,11 +45,16 @@ namespace Bastion.Client.Audio
         {
             var size = left.Length;
             // Too far behind (the mix missed blocks): from the newest frames.
-            if (written - read > size - frames) read = written - Math.Min(written, frames);
+            if (written - read > size - frames)
+            {
+                System.Threading.Interlocked.Add(ref Skipped, written - Math.Min(written, frames) - read);
+                read = written - Math.Min(written, frames);
+            }
             for (var i = 0; i < frames; i++)
             {
                 if (read >= written)
                 {
+                    if (written > 0) System.Threading.Interlocked.Increment(ref Starved);
                     l[i] = r[i] = 0;
                     continue;
                 }

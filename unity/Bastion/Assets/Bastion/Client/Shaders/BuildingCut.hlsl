@@ -37,8 +37,9 @@ float CutAbove(float building, float level)
 
 // A kit piece's cut (wallCutPatch): `cut` its building (+1), the way its outer face looks (x, z; none between rooms,
 // ON_ROOF on a façade's upper storeys) and its floor (m); `level` its storey; a cap (`cap` 1) comes down with its wall.
-// How high the piece is drawn up to (`top`), and how far it has faded (`fade`, dithered).
-void PieceCut(float4 cut, float level, float cap, inout float3 positionWS, out float top, out float fade)
+// How high the piece is drawn up to (`top`), and how far it has faded (`fade`, dithered). `thin`: how far the vertex goes
+// towards its wall's middle once its wall is down (a window's stretch, thinner than the wall beside it; zero else).
+void PieceCut(float4 cut, float level, float cap, float3 thin, inout float3 positionWS, out float top, out float fade)
 {
     top = 1e4;
     fade = 0;
@@ -58,6 +59,7 @@ void PieceCut(float4 cut, float level, float cap, inout float3 positionWS, out f
         if (k > 0.0)
         {
             top = cut.w + lerp(CUT_STOREY, CUT_LOW, k);
+            positionWS += thin * k;
             // A cap stands at the cut itself: it goes down with its wall, and is never cut away by it.
             if (cap > 0.5) positionWS.y = min(positionWS.y, top);
         }

@@ -107,7 +107,7 @@ namespace Bastion.UI.Combat
             }
             // What covers it (Gameplay's P5: «Cobertura alta −40» and the shelf it is).
             if (!crit && m.Label.StartsWith("Cobertura")) v.Note = Bastion.UI.Hud.HudText.Shot.CoverPiece(shot.CoverPiece);
-            if (!crit && m.Label == "Defensa" && m.Value > 0) v.Label = Bastion.UI.Hud.HudText.Shot.WeakDefense;
+            if (!crit && m.Label == "Esquiva" && m.Value > 0) v.Label = Bastion.UI.Hud.HudText.Shot.WeakDefense;
             return v;
         }
 
@@ -137,7 +137,7 @@ namespace Bastion.UI.Combat
                 case "Cobertura baja": return "aim:coverLow";
                 case "Cobertura alta": return "aim:coverHigh";
                 case "Humo": return "aim:smoke";
-                case "Defensa":
+                case "Esquiva":
                 case "Puesto fijo":
                 case "Parapeto":
                 case "Cubriéndose":

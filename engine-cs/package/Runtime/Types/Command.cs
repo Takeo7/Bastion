@@ -74,6 +74,8 @@ namespace Bastion.Engine
         public bool? Turned { get; set; }
         /// <summary>Equip: the kit place (KitSlots: a belt place; the rest follow from the gear); absent, the gear's own.</summary>
         public string? Slot { get; set; } // KitSlots
+        /// <summary>Unmount (nota 6): the mod's kind taken off.</summary>
+        public string? Mod { get; set; } // WeaponModIds
     }
 
     /// <summary>ItemCommand.action: `'drop' | 'take' | 'give' | 'use' | 'equip'`.</summary>
@@ -93,8 +95,15 @@ namespace Bastion.Engine
         public const string Trade = "trade";
         /// <summary>Nota 2: the trade over, the survivor goes (`To`); no `Gear`. Free.</summary>
         public const string Farewell = "farewell";
+        /// <summary>
+        /// Nota 6 del 29/11 (cuadro 215): a mod of the pack (`Gear`, a gear of kind mod; one of its pile) onto the weapon in the
+        /// kit place `Slot` (KitSlots.Primary or KitSlots.Pistol), in its turn, free.
+        /// </summary>
+        public const string Mount = "mount";
+        /// <summary>Nota 6: the mod `Mod` (WeaponModIds) off the weapon in `Slot`, into the pack (where it first fits, or `X`, `Y`); free.</summary>
+        public const string Unmount = "unmount";
 
-        public static readonly IReadOnlyList<string> All = new[] { Drop, Take, Give, Use, Equip, Arrange, Trade, Farewell };
+        public static readonly IReadOnlyList<string> All = new[] { Drop, Take, Give, Use, Equip, Arrange, Trade, Farewell, Mount, Unmount };
     }
 
     /// <summary>

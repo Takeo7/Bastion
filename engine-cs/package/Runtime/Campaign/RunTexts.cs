@@ -24,6 +24,8 @@ namespace Bastion.Engine
         public const string NotAMod = "Eso no es un accesorio.";
         public const string NotAWeapon = "Eso no es un arma.";
         public const string ModsOnGuns = "Solo las armas de fuego llevan accesorios.";
+        /// <summary>Nota 5 (0.14.22): the pistol takes a scope and a silencer only (Lore's words to come).</summary>
+        public const string PistolMods = "A la pistola solo se le pone mira o silenciador.";
         public const string ModOn = "El arma ya lleva ese accesorio.";
         public const string ModOff = "El arma no lleva ese accesorio.";
         public const string UnmountAtBase = "Los accesorios se quitan en la base.";

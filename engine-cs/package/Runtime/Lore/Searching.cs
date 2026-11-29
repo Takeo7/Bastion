@@ -77,6 +77,8 @@ namespace Bastion.Engine
             [SearchPieces.TentDome] = new SearchSpot("la tienda de campaña", new[] { "un saco de dormir y una linterna", "latas y un hornillo", "botellas de agua y pilas", "ropa de abrigo y una manta" }, open: false),
             [SearchPieces.TentLong] = new SearchSpot("la tienda familiar", new[] { "una nevera portátil con latas", "mantas y sacos de dormir", "un hornillo de gas y cerillas", "garrafas de agua y pilas" }, open: false),
             [SearchPieces.TentMilitary] = new SearchSpot("la tienda militar", new string[0], open: false),
+            // The shed's shelving, searched one by one (0.14.22; Looting.RollPiece): what was left on a warehouse's shelves.
+            [SearchPieces.Shelving] = new SearchSpot("la estantería", new[] { "cajas de tornillos y cinta americana", "rollos de cable y bridas", "garrafas de aceite y trapos", "una caja de herramientas" }, open: false),
         };
 
         /// <summary>What isn't in SearchSpots reads as a box.</summary>
@@ -306,6 +308,9 @@ namespace Bastion.Engine
                     return "Registra una tienda de campaña que tengas al lado. Puede haber suministros o un botiquín, o nada. Hace un poco de ruido.";
                 case SearchPieces.TentLong:
                     return "Registra una tienda familiar que tengas al lado. Puede haber suministros o un botiquín, o nada. Hace un poco de ruido.";
+                // 0.14.22: supplies, a magazine, a belt's thing or a weapon's mod, or nothing (Looting.RollPiece).
+                case SearchPieces.Shelving:
+                    return "Registra una estantería que tengas al lado. Puede haber suministros, un cargador, algo para el cinturón o un accesorio de arma, o nada. Hace un poco de ruido.";
                 case SearchPieces.TentMilitary:
                     return "Registra una tienda militar que tengas al lado. Da siempre algo: un arma larga con un cargador, un chaleco o una medicina. Hace un poco de ruido.";
                 default:

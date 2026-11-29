@@ -85,7 +85,7 @@ namespace Bastion.Client.Map
                 {
                     h = h * 31 + p.id.GetHashCode();
                     h = h * 31 + p.matrix.GetHashCode();
-                    h = h * 31 + (p.open ? 1 : 0) + (p.otherHinge ? 2 : 0) + (p.broken ? 4 : 0) + (p.fell + 1) * 8;
+                    h = h * 31 + (p.open ? 1 : 0) + (p.otherHinge ? 2 : 0) + (p.broken ? 4 : 0) + (p.fell + 1) * 8 + (p.window ? 64 : 0);
                 }
                 // (Whole or broken: a window broken in the mission makes its chunk again.)
                 foreach (var p in glass) h = (h * 31 + p.kit.GetHashCode() * 7 + p.matrix.GetHashCode()) * 3 + (p.broken ? 1 : 0) + (p.fallOutside ? 1 : 0);
@@ -125,6 +125,9 @@ namespace Bastion.Client.Map
                 float ruin = RuinTop(piece);
                 var more = new Vector4(StoreyOf(piece.building, piece.floor), 0, 0, ruin);
                 var cut = CutOf(piece.building, piece.roof, piece.between, piece.outward, piece.floor);
+                // (A window's stretch, thinner once cut: towards its wall's middle plane, WindowThin of the way.)
+                var whole = MapSpace.FromGame(at);
+                var thin = piece.window ? new Plane(whole.MultiplyVector(Vector3.forward).normalized, whole.MultiplyPoint3x4(Vector3.zero)) : (Plane?)null;
                 Material first = null;
                 foreach (var part in parts)
                 {
@@ -142,14 +145,14 @@ namespace Bastion.Client.Map
                         if (part.materials[k] == null) continue;
                         var material = MaterialOf?.Invoke(part.materials[k], piece.building) ?? part.materials[k];
                         first ??= material;
-                        BatchOf(material).Add(part.mesh, k, world, outer, inner, cut, more);
+                        BatchOf(material).Add(part.mesh, k, world, outer, inner, cut, more, thin);
                     }
                 }
                 // Its cap (buildWalls CAP_QUAD): a lid over its footprint at its top, which the cutaway lowers with the wall.
                 if (piece.cap && ruin <= 0 && first != null && CapBox(piece, parts, thicken) is Bounds box)
                 {
                     var lid = Matrix4x4.Translate(new Vector3(box.min.x, box.max.y, box.min.z)) * Matrix4x4.Scale(new Vector3(box.size.x, 1, box.size.z));
-                    BatchOf(first).AddCap(MapSpace.FromGame(at * lid), inner, cut, new Vector4(more.x, 1, 0, 0));
+                    BatchOf(first).AddCap(MapSpace.FromGame(at * lid), inner, cut, new Vector4(more.x, 1, 0, 0), thin);
                 }
             }
             var clear = PieceCatalog.Load()?.glass;
@@ -293,9 +296,16 @@ namespace Bastion.Client.Map
             readonly List<Vector4> inner = new List<Vector4>();
             readonly List<Vector4> cuts = new List<Vector4>();
             readonly List<Vector4> mores = new List<Vector4>();
+            /// <summary>How far each vertex goes towards its wall's middle once cut (a window's stretch; zero else): TEXCOORD1.</summary>
+            readonly List<Vector3> thins = new List<Vector3>();
             readonly List<int> triangles = new List<int>();
 
-            public void Add(Mesh mesh, int subMesh, Matrix4x4 world, Vector4 outerColour, Vector4 innerColour, Vector4 cut, Vector4 more)
+            /// <summary>How much of its thickness a window's stretch of wall loses once the cutaway lowers it (Arturo's note 9 of 29/11).</summary>
+            const float WindowThin = 0.62f;
+
+            static Vector3 Thin(Plane? middle, Vector3 at) => middle is Plane p ? -WindowThin * p.GetDistanceToPoint(at) * p.normal : Vector3.zero;
+
+            public void Add(Mesh mesh, int subMesh, Matrix4x4 world, Vector4 outerColour, Vector4 innerColour, Vector4 cut, Vector4 more, Plane? thin = null)
             {
                 var source = Source.Of(mesh);
                 int start = positions.Count;
@@ -303,6 +313,7 @@ namespace Bastion.Client.Map
                 for (int k = 0; k < source.positions.Length; k++)
                 {
                     positions.Add(world.MultiplyPoint3x4(source.positions[k]));
+                    thins.Add(Thin(thin, positions[positions.Count - 1]));
                     normals.Add(k < source.normals.Length ? turn.MultiplyVector(source.normals[k]).normalized : Vector3.up);
                     uvs.Add(k < source.uvs.Length ? source.uvs[k] : Vector2.zero);
                     outer.Add(outerColour);
@@ -314,13 +325,14 @@ namespace Bastion.Client.Map
             }
 
             /// <summary>A cap: the unit square facing up (0.10.1's CAP_QUAD, turned round for Unity's mirrored world), placed.</summary>
-            public void AddCap(Matrix4x4 world, Vector4 innerColour, Vector4 cut, Vector4 more)
+            public void AddCap(Matrix4x4 world, Vector4 innerColour, Vector4 cut, Vector4 more, Plane? thin = null)
             {
                 int start = positions.Count;
                 var up = world.inverse.transpose.MultiplyVector(Vector3.up).normalized;
                 foreach (var corner in new[] { new Vector3(0, 0, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, 0) })
                 {
                     positions.Add(world.MultiplyPoint3x4(corner));
+                    thins.Add(Thin(thin, positions[positions.Count - 1]));
                     normals.Add(up);
                     uvs.Add(Vector2.zero);
                     outer.Add(Vector4.one);
@@ -337,6 +349,7 @@ namespace Bastion.Client.Map
                 mesh.SetVertices(positions);
                 mesh.SetNormals(normals);
                 mesh.SetUVs(0, uvs);
+                mesh.SetUVs(1, thins);
                 mesh.SetUVs(2, outer);
                 mesh.SetUVs(3, inner);
                 mesh.SetUVs(4, cuts);

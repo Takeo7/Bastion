@@ -78,6 +78,12 @@ namespace Bastion.Engine
         public const string TentDome = CampDetailKinds.TentDome;
         public const string TentLong = CampDetailKinds.TentLong;
         public const string TentMilitary = CampDetailKinds.TentMilitary;
+        /// <summary>
+        /// Nota 3 of the 0.14.22 (Arturo, 29/11: «que los estantes se puedan lootear con el mismo sistema que la comisaría o
+        /// el hospital»): a shed's shelving, a mark of its InteriorSite on the shelf's tile, some of them holding something
+        /// (Setup.PlacePieces).
+        /// </summary>
+        public const string Shelving = ShedDetailKinds.Shelving;
 
         /// <summary>A police station's: marks of its InteriorSite.</summary>
         public static readonly IReadOnlyList<string> Police = new[] { WeaponRack, WeaponLocker, GunCase, AmmoCase, EvidenceShelf, LockerRow, CorpseOfficer };
@@ -87,13 +93,15 @@ namespace Bastion.Engine
         public static readonly IReadOnlyList<string> Tents = new[] { TentDome, TentLong, TentMilitary };
         /// <summary>A camping site's: its tents (cuadro 188), and a raiders' camp's crates (G23.5).</summary>
         public static readonly IReadOnlyList<string> Camp = new[] { StashCrate, TentDome, TentLong, TentMilitary };
-        public static readonly IReadOnlyList<string> All = Police.Concat(Medical).Concat(Camp).ToList();
+        /// <summary>A shed's: its shelving (nota 3 of the 0.14.22).</summary>
+        public static readonly IReadOnlyList<string> Shed = new[] { Shelving };
+        public static readonly IReadOnlyList<string> All = Police.Concat(Medical).Concat(Camp).Concat(Shed).ToList();
 
         /// <summary>Furniture: its room isn't searched whole (LootRoom.Pieces). All but the officer's body.</summary>
         public static bool Furniture(string kind) => kind != CorpseOfficer;
 
         /// <summary>The tall ones (a `high` tile); the rest stand `low`.</summary>
-        public static readonly IReadOnlyList<string> Tall = new[] { WeaponRack, WeaponLocker, EvidenceShelf, LockerRow, MedicalCabinet, MedicalShelf, TentMilitary };
+        public static readonly IReadOnlyList<string> Tall = new[] { WeaponRack, WeaponLocker, EvidenceShelf, LockerRow, MedicalCabinet, MedicalShelf, TentMilitary, Shelving };
 
         /// <summary>
         /// Whether the piece of `kind` on `p` still stands to be searched (Arte, 18/11): a blast knocks a tall one down to low
@@ -409,7 +417,8 @@ namespace Bastion.Engine
 
         /// <summary>
         /// G19: the piece searched one by one on `p` (SearchPieces), whether it holds something or is empty from the start:
-        /// a police station's mark there, or medical furniture whose anchor `p` is (`anyTile`: any of its tiles). Null with no
+        /// a police station's mark there (a camping's, a shed's), or medical furniture whose anchor `p` is (`anyTile`: any of
+        /// its tiles). Null with no
         /// MissionState.Pieces (a fight of the 0.13.2's), as if there were none.
         /// </summary>
         public static string? PieceAt(GameState s, Pos at, bool anyTile = false)
@@ -419,8 +428,8 @@ namespace Bastion.Engine
             if (!Grid.InBounds(s, p.X, p.Y)) return null;
             foreach (var site in s.Interiors ?? new List<InteriorSite>())
             {
-                if (site.Kind != InteriorKinds.Police && site.Kind != InteriorKinds.Camping) continue;
-                var kinds = site.Kind == InteriorKinds.Police ? SearchPieces.Police : SearchPieces.Camp;
+                if (site.Kind != InteriorKinds.Police && site.Kind != InteriorKinds.Camping && site.Kind != InteriorKinds.Shed) continue;
+                var kinds = site.Kind == InteriorKinds.Police ? SearchPieces.Police : site.Kind == InteriorKinds.Shed ? SearchPieces.Shed : SearchPieces.Camp;
                 foreach (var d in site.Dressing)
                 {
                     if (d.Z != p.Z || !kinds.Contains(d.Kind)) continue;
@@ -597,6 +606,8 @@ namespace Bastion.Engine
         /// quarantine tent's long gun and vest in 100, the rest a medicine. One campers' tent in TentEmpty is empty from the start.
         /// </summary>
         public const int TentSupplies = 55, TentFirstAid = 20, TentGun = 30, TentVest = 30, TentEmpty = 3;
+        /// <summary>Nota 3 of the 0.14.22: a shed's shelving's supplies, magazine, belt's thing and improvement in 100; the rest, nothing.</summary>
+        public const int ShelvingSupplies = 50, ShelvingMag = 20, ShelvingBelt = 15, ShelvingMod = 5;
 
         /// <summary>
         /// G19 (CONTRATO.md §3, cuadro 67): what searching a piece that holds something turns up, and the chance in 100 of a
@@ -678,6 +689,19 @@ namespace Bastion.Engine
                     }
                     if (roll < TentGun + TentVest) return (null, 100);
                     return (new Loot { Medicines = 1 }, 0);
+                }
+                // Nota 3 of the 0.14.22: what a warehouse keeps: a box's supplies, a magazine, a belt's thing, now and then
+                // an improvement, or nothing.
+                case SearchPieces.Shelving:
+                {
+                    var roll = rng.Int(100);
+                    if (roll < ShelvingSupplies) return (new Loot { Supplies = Supplies(d, rng, night) }, 0);
+                    roll -= ShelvingSupplies;
+                    if (roll < ShelvingMag) return (mags ? new Loot { Mags = 1 } : null, 0);
+                    roll -= ShelvingMag;
+                    if (roll < ShelvingBelt) return (new Loot { Item = rng.Pick(Content.BeltItems) }, 0);
+                    roll -= ShelvingBelt;
+                    return (roll < ShelvingMod ? FoundMod(rng) : null, 0);
                 }
                 default:
                     return (null, 0);

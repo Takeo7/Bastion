@@ -216,6 +216,7 @@ namespace Bastion.Engine
                 PrimaryId = a.PrimaryId,
                 Condition = a.Condition,
                 Mods = a.Mods != null ? new List<string>(a.Mods) : null,
+                PistolMods = a.PistolMods != null ? new List<string>(a.PistolMods) : null,
                 Melee = a.Melee,
                 MeleeId = a.MeleeId,
                 Pistol = a.Pistol,
@@ -1205,7 +1206,9 @@ namespace Bastion.Engine
                 // The dead know where the base is.
                 Concealed = siege == null,
                 Ready = new[] { false, false },
-                Command = opts.Slots.Count > 0 ? opts.Slots[0] : 0,
+                // The first with soldiers of their own (Arturo, 29/11, 0.14.22: one with none has no turn; Rules.Fielded), the
+                // first of all if none has.
+                Command = opts.Slots.Where((slot) => units.Any((u) => u.Alive && u.Team == Teams.Xcom && u.Owner == slot && u.Lame != true)).Select((slot) => (int?)slot).FirstOrDefault() ?? (opts.Slots.Count > 0 ? opts.Slots[0] : 0),
                 Solo = opts.Slots.Count == 1 ? true : (bool?)null,
                 Outcome = null,
                 OutcomeReason = null,
@@ -1285,14 +1288,17 @@ namespace Bastion.Engine
         public const int CabinetShare = 4;
         /// <summary>One evidence shelf in so many is empty from the start.</summary>
         public const int EvidenceEmpty = 6;
+        /// <summary>Nota 3 of the 0.14.22: one shed's shelving in so many holds something, never fewer nor more than these (but all there are).</summary>
+        public const int ShelvingShare = 4;
+        public static readonly IReadOnlyList<int> ShelvingHeld = new[] { 4, 8 };
 
         /// <summary>
         /// G19 (CONTRATO.md §1, §3; cuadros 65–67): which of the pieces searched one by one hold something
         /// (MissionState.Pieces): of a police station's racks, one (the one drawn with its rifles); of its evidence shelves,
         /// five in six; of the medicine cabinets anywhere, one in CabinetShare and at least one in each medical building;
         /// the rest always (some of them may still turn up nothing: Looting.RollPiece). Never one knocked down
-        /// (SearchPieces.Standing: drawn fallen, nothing in it; Producto, 18/11); a camping's tents (cuadro 188). Null on a map
-        /// with none. (Public for its test.)
+        /// (SearchPieces.Standing: drawn fallen, nothing in it; Producto, 18/11); a camping's tents (cuadro 188); a shed's
+        /// shelving, one in ShelvingShare (nota 3 of the 0.14.22). Null on a map with none. (Public for its test.)
         /// </summary>
         public static void PlacePieces(GameState s, Rng rng)
         {
@@ -1352,6 +1358,25 @@ namespace Bastion.Engine
                     any = true;
                     if (!SearchPieces.Standing(s, at, d.Kind)) continue;
                     if (d.Kind == SearchPieces.TentMilitary || rng.Int(Looting.TentEmpty) != 0) held.Add(Grid.NodeOf(s, at));
+                }
+            }
+            // Nota 3 of the 0.14.22: a shed's shelving, one in ShelvingShare holding something, between ShelvingHeld's bounds;
+            // after the rest, so nothing above moves.
+            foreach (var site in (s.Interiors ?? new List<InteriorSite>()).Where((x) => x.Kind == InteriorKinds.Shed))
+            {
+                var shelves = new List<int>();
+                foreach (var d in site.Dressing.Where((d) => SearchPieces.Shed.Contains(d.Kind)))
+                {
+                    var at = new Pos { X = d.X, Y = d.Y, Z = d.Z };
+                    any = true;
+                    if (SearchPieces.Standing(s, at, d.Kind)) shelves.Add(Grid.NodeOf(s, at));
+                }
+                var count = Math.Min(shelves.Count, Math.Max(ShelvingHeld[0], Math.Min(ShelvingHeld[1], shelves.Count / ShelvingShare)));
+                for (var k = 0; k < count; k++)
+                {
+                    var node = rng.Pick(shelves);
+                    shelves.Remove(node);
+                    held.Add(node);
                 }
             }
             s.Mission.Pieces = any ? held.OrderBy((n) => n).ToList() : null;

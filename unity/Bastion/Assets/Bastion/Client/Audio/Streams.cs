@@ -47,6 +47,13 @@ namespace Bastion.Client.Audio
         /// <summary>To `level` over `seconds`, in a straight line.</summary>
         public void Fade(SoundPlayer player, float level, double seconds) => player.Mix.Fade(voice, level, seconds);
 
+        /// <summary>Gone at once, its voice with it (the mix made anew, or Unity's sound started again: SoundPlayer.OnAudioChanged).</summary>
+        public void Drop(SoundPlayer player)
+        {
+            player.Mix.Fade(voice, 0, 0, true);
+            UnityEngine.Object.Destroy(holder);
+        }
+
         /// <summary>Faded out over `seconds`, then gone (`after` more seconds, as music.ts and ambience.ts left them).</summary>
         public void End(SoundPlayer player, double seconds, double after)
         {
@@ -87,6 +94,20 @@ namespace Bastion.Client.Audio
             var beds = piece != null && Beds.TryGetValue(piece, out var wanted) && p.manifest.recorded.ContainsKey("bed.ambience") ? wanted : null;
             Score(p, beds != null ? null : piece, fade);
             Layers(p, beds, fade);
+        }
+
+        /// <summary>
+        /// What plays, begun again from nothing (Unity stops every source when its sound is set up again, an output changed
+        /// with the game open; the mix may be a new one): the piece asked for last, in over a second.
+        /// </summary>
+        internal static void Restart(SoundPlayer p)
+        {
+            playing?.Drop(p);
+            playing = null;
+            score = null;
+            foreach (var layer in layers.Values) layer.stream.Drop(p);
+            layers.Clear();
+            Play(Current, 1);
         }
 
         /// <summary>music.ts apply: the score to `piece` (null: none), the old one fading out as the new one fades in.</summary>
@@ -137,6 +158,16 @@ namespace Bastion.Client.Audio
 
         /// <summary>Whether the sound folder has `bed` (a bed new since it was generated may not be there yet).</summary>
         public static bool Has(string bed) => SoundPlayer.Instance?.manifest?.pieces.ContainsKey($"ambience.{bed}") == true;
+
+        /// <summary>The bed playing, begun again from nothing (Music.Restart's).</summary>
+        internal static void Restart(SoundPlayer p)
+        {
+            var bed = running;
+            playing?.Drop(p);
+            playing = null;
+            running = null;
+            Play(bed, 1);
+        }
 
         /// <summary>ambience.ts play: to `bed` (null: none), fading over `fade` seconds.</summary>
         public static void Play(string? bed, double fade = 2)

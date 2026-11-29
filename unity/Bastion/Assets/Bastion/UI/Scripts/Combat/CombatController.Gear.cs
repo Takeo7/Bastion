@@ -93,8 +93,15 @@ namespace Bastion.UI.Combat
         ItemCommand ItemOf(GearMove m)
         {
             var u = UnitById(State, packUnit);
-            if (u == null || m.Onto != null || m.Throw) return null;
+            if (u == null || m.Throw) return null;
             var inPack = RunPack.InPack(u, m.Gear) != null;
+            // A thing of the pack let go on the gun in hand or the pistol: mounted on it (0.14.22, Arturo's note 6: «durante
+            // la partida quiero poder ponerle las mejoras… a las armas»); the engine says whether it goes (RunPack.Refusal).
+            if (m.Onto != null)
+            {
+                var slot = RunPack.SlotOf(u, m.Onto);
+                return inPack && (slot == KitSlots.Primary || slot == KitSlots.Pistol) ? new ItemCommand { Unit = u.Id, Action = ItemActions.Mount, Slot = slot, Gear = m.Gear } : null;
+            }
             var onFloor = RunPack.OnFloor(State, m.Gear) != null;
             var inKit = RunPack.SlotOf(u, m.Gear) != null;
             if (m.Slot == "give") return inPack ? new ItemCommand { Unit = u.Id, Action = ItemActions.Give, Gear = m.Gear, To = m.To } : null;
@@ -134,8 +141,15 @@ namespace Bastion.UI.Combat
             var list = new List<GearActionView>();
             var u = UnitById(State, packUnit);
             var placed = u != null ? RunPack.InPack(u, gear) : null;
-            if (placed == null) return list;
             string Why(ItemCommand c) => !HasCommand() ? CommandLock() : RunPack.Refusal(State, c, MySlot, ActiveSlots());
+            // The gun in hand or the pistol: each thing mounted on it, taken off into the pack (note 6).
+            if (placed == null && u?.Kit != null && RunPack.SlotOf(u, gear) is string worn && (worn == KitSlots.Primary || worn == KitSlots.Pistol) && Gears.InSlot(u.Kit, worn)?.Mods is List<string> mods)
+            {
+                foreach (var mod in mods)
+                    list.Add(new GearActionView { Id = "unmount:" + worn + "/" + mod, Label = StrategyText.Stash.Unmount(Lore.GearThe(GearKinds.Mod, mod, 1)), Why = Why(new ItemCommand { Unit = u.Id, Action = ItemActions.Unmount, Slot = worn, Mod = mod }) });
+                return list;
+            }
+            if (placed == null) return list;
             var near = State.Units.Where(o => o.Id != u.Id && o.Alive && o.Team == Teams.Xcom && !o.Captive && o.Pack != null && Aim.InMeleeReach(State, u.Pos, o.Pos)).ToList();
             // Mordido's bitten beside (U23), found, before talking to them too: a medicine heals their health, not the bite
             // (the engine's why, Lore's MedicineNo), and the antiviral cures them.
@@ -173,6 +187,12 @@ namespace Bastion.UI.Combat
             {
                 case "use": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Use, Gear = gear, To = to }); break;
                 case "give": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Give, Gear = gear, To = to }); break;
+                case "unmount":
+                {
+                    var parts = (to ?? "").Split('/');
+                    if (parts.Length == 2) Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Unmount, Slot = parts[0], Mod = parts[1] });
+                    break;
+                }
                 case "trade": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Trade, Gear = gear, To = to }); break;
                 case "drop": Send(new ItemCommand { Unit = u.Id, Action = ItemActions.Drop, Gear = gear }); break;
             }

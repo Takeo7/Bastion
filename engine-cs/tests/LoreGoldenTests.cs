@@ -3247,6 +3247,13 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Ana registra la tienda militar: un fusil de asalto.", Lore.SearchLine("Ana", SearchPieces.TentMilitary, new Loot { Weapon = FoundWeaponIds.AssaultRifle }, 0));
             Assert.Equal("Registra una tienda de campaña que tengas al lado. Puede haber suministros o un botiquín, o nada. Hace un poco de ruido.", Lore.SearchEffect(SearchPieces.TentDome));
             Assert.Equal("Registra una tienda militar que tengas al lado. Da siempre algo: un arma larga con un cargador, un chaleco o una medicina. Hace un poco de ruido.", Lore.SearchEffect(SearchPieces.TentMilitary));
+            // 0.14.22: the shed's shelving, and a mod put on or taken off in a fight.
+            Assert.Equal("Registrar la estantería", Lore.BoxTitle(SearchPieces.Shelving));
+            Assert.Equal("Ana registra la estantería: cajas de tornillos y cinta americana (+12 §).", Lore.SearchLine("Ana", SearchPieces.Shelving, new Loot { Supplies = 12 }, 0));
+            Assert.Equal("Ana registra la estantería. Está vacía.", Lore.SearchLine("Ana", SearchPieces.Shelving, null, 0));
+            Assert.Equal("Registra una estantería que tengas al lado. Puede haber suministros, un cargador, algo para el cinturón o un accesorio de arma, o nada. Hace un poco de ruido.", Lore.SearchEffect(SearchPieces.Shelving));
+            Assert.Equal("Ana le pone el silenciador a la pistola.", Lore.ModMovedLine("Ana", WeaponModIds.Silencer, FoundWeaponIds.Pistol, true));
+            Assert.Equal("Ana le quita la mira al fusil de asalto.", Lore.ModMovedLine("Ana", WeaponModIds.Scope, FoundWeaponIds.AssaultRifle, false));
             // Note 12 (28/11): the walk cut short.
             Assert.Equal("CAMINO CORTADO", Lore.WalkText.Float);
             Assert.Equal("Mara Ilić se para: un corredor le corta el paso. Recupera el movimiento que no ha andado.", Lore.WalkText.Blocked("Mara Ilić", "un corredor", true));
@@ -3276,19 +3283,18 @@ namespace Bastion.Engine.Tests
             Assert.Equal(49, Lore.Glossary.Count);
             // M7 (cuadro 140) and M6 (23/11).
             Assert.Equal("Iker no se queda: en el Bastion ya no caben más soldados.", RunTexts.SurvivorNoRoom("Iker"));
-            Assert.Equal("Defensa 10: le fallan más. Quien le ataca acierta 10 puntos menos.", Lore.GuardText.Defense(10));
-            Assert.Equal("Defensa 1: le fallan más. Quien le ataca acierta 1 punto menos.", Lore.GuardText.Defense(1));
-            Assert.Equal("Defensa 0: sin defensa propia. Cuentan la cobertura y «Cubrirse».", Lore.GuardText.Defense(0));
-            Assert.Equal("Esquiva 20: no le fallan más, pero 20 de cada 100 aciertos solo le rozan y le hacen la mitad de daño.", Lore.GuardText.Dodge(20));
-            Assert.Equal("Esquiva 1: no le fallan más, pero 1 de cada 100 aciertos solo le roza y le hace la mitad de daño.", Lore.GuardText.Dodge(1));
-            Assert.Equal("Esquiva 0: sin esquiva. Se gana con las barras de Forma física y en el tablero.", Lore.GuardText.Dodge(0));
-            Assert.Equal("Blindaje 1: cada golpe que le llega le hace 1 menos de daño.", Lore.GuardText.Armor(1));
-            Assert.Equal("Blindaje 5: cada golpe que le llega le hace 5 menos de daño.", Lore.GuardText.Armor(5));
+            Assert.Equal("Te dan menos veces. −10 a la puntería de quien te ataca.", Lore.GuardText.Defense(10));
+            Assert.Equal("Te dan más veces. +5 a la puntería de quien te ataca.", Lore.GuardText.Defense(-5));
+            Assert.Equal("Sin esquiva propia: cuentan la cobertura y «Cubrirse».", Lore.GuardText.Defense(0));
+            Assert.Equal("Te duele menos. 20 % de recibir solo medio daño cuando te dan.", Lore.GuardText.Dodge(20));
+            Assert.Equal("Sin defensa: se gana con las barras de Forma física y en el tablero.", Lore.GuardText.Dodge(0));
+            Assert.Equal("Cada golpe te hace menos daño. −1 de daño a cada golpe que te llega.", Lore.GuardText.Armor(1));
+            Assert.Equal("Sin blindaje.", Lore.GuardText.Armor(0));
             Assert.Equal("Vale contra disparos, golpes y mordiscos. No contra explosiones, fuego ni caídas.", Lore.GuardText.Against);
-            Assert.Equal("Hace que le fallen más: quien le ataca acierta tantos puntos menos como defensa tenga. Con defensa 10, un 65 % se queda en 55 %. Se suma a la cobertura, que solo vale contra disparos (la baja quita 20 y la alta, 40). «Cubrirse» da 30 más. Vale contra disparos, golpes y mordiscos; no contra explosiones, fuego ni caídas.", Lore.Glossary["Defensa"]);
-            Assert.Equal("No hace que le fallen más, sino que algunos aciertos solo rocen: con esquiva 20, de cada 100 ataques que le aciertan, 20 se quedan en rozadura, con la mitad de daño. Un crítico nunca roza. Se gana con las barras de Forma física y en el tablero; «Cubrirse» da 50 más. Vale contra disparos, golpes y mordiscos; no contra explosiones, fuego ni caídas.", Lore.Glossary["Esquiva"]);
-            Assert.Equal("Quita daño a cada ataque que alcanza: con blindaje 1, un golpe de 4 hace 3. A un soldado se lo da el chaleco con placas; los Acorazados lo llevan puesto. No se gasta, salvo con las armas que rompen blindaje, que lo quitan para siempre. Las caídas lo atraviesan.", Lore.Glossary["Blindaje"]);
-            Assert.Equal("Un ataque que acierta, pero solo roza: hace la mitad de daño, como mínimo 1. Con más esquiva, salen más.", Lore.Glossary["Rozadura"]);
+            Assert.Equal("Te dan menos veces. Con esquiva 10, −10 a la puntería de quien te ataca.", Lore.Glossary["Esquiva"]);
+            Assert.Equal("Te duele menos. Con defensa 20, 20 % de recibir solo medio daño cuando te dan.", Lore.Glossary["Defensa"]);
+            Assert.Equal("Cada golpe te hace menos daño. Con blindaje 1, −1 de daño a cada golpe que te llega.", Lore.Glossary["Blindaje"]);
+            Assert.Equal("Un ataque que acierta, pero solo roza: hace la mitad de daño, como mínimo 1. Con más defensa, salen más.", Lore.Glossary["Rozadura"]);
             Assert.Equal("Un muerto del tamaño de dos.", Lore.EnemyFiles[TemplateIds.Brute].What);
             Assert.All(TemplateIds.All, (t) => Assert.True(!Content.Templates[t].Undead || Lore.EnemyFiles.ContainsKey(t), t));
             Assert.Equal("EL TORO", Lore.BossText.RoarBanner(Lore.BossName(1)));
@@ -3490,7 +3496,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Un Acorazado y su grupo guardan la mejor caja del capítulo.", Lore.StageLine(NodeKinds.Elite, guard: TemplateIds.Mec));
             // The special maps (H9, Arturo 17/11): their line under «Sitio:» on the sheet; nothing for the six places of always.
             Assert.Equal("Solo por dentro: se descubre sala a sala. Registrando, salen más suministros y accesorios de arma.", Lore.SiteLine(Places.Offices));
-            Assert.Equal("Solo por dentro: la nave se ve entera nada más entrar. Registrando, salen más cargadores, accesorios de arma y suministros.", Lore.SiteLine(Places.Shed));
+            Assert.Equal("Solo por dentro: la nave se ve entera nada más entrar. Sus estanterías se registran una a una: salen suministros, cargadores, cosas para el cinturón y algún accesorio de arma.", Lore.SiteLine(Places.Shed));
             // G19 (Arturo, 18/11, cuadros 65 to 67): the police station's, the hospital's and the pharmacy's furniture, one by one.
             Assert.Equal("Solo por dentro: se descubre sala a sala. En la armería salen armas y cargadores, y en las taquillas, chalecos. Los coches patrulla de delante pueden llevar un arma en el maletero.", Lore.SiteLine(Places.Police));
             Assert.Equal("Solo por dentro: se descubre sala a sala. En los armarios, los estantes y los carros de curas salen medicinas y botiquines.", Lore.SiteLine(Places.Hospital));
@@ -4095,17 +4101,17 @@ namespace Bastion.Engine.Tests
             // Arturo, 6/11: being hurt and a hit the dodge left as a graze; a graze hurts too, so it counts both.
             Assert.Equal("+3 de Forma física: una herida y una rozadura (+1 en la base)", Lore.LearnedLine("fitness", 3, new Deeds { ["hurt"] = 1, ["dodge"] = 1 }));
             Assert.Equal("+5 de Forma física: tres heridas y dos rozaduras", Lore.LearnedLine("fitness", 5, new Deeds { ["hurt"] = 3, ["dodge"] = 2 }));
-            Assert.Equal("Ana llena  barras de Forma física: +0 de esquiva. Tiene  puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] {  }));
-            Assert.Equal("Ana llena una barra de Forma física: +4 de esquiva. Tiene un punto de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 7 }));
+            Assert.Equal("Ana llena  barras de Forma física: +0 de defensa. Tiene  puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] {  }));
+            Assert.Equal("Ana llena una barra de Forma física: +4 de defensa. Tiene un punto de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 7 }));
             // Forma física in points of dodge over Bars.DodgeBase (Arturo, 6/11), which the rounding makes depend on the growth before.
-            Assert.Equal("Ana llena una barra de Forma física: +2 de esquiva. Tiene un punto de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5 }, 7));
-            Assert.Equal("Ana llena dos barras de Forma física: +7 de esquiva. Tiene dos puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5, 10 }));
-            Assert.Equal("Ana llena tres barras de Forma física: +9 de esquiva. Tiene tres puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5, 6, 7 }));
-            Assert.Equal("Ana llena 11 barras de Forma física: +28 de esquiva. Tiene 11 puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5 }));
-            Assert.Equal("FORMA FÍSICA +4 DE ESQUIVA", Lore.BarFillFloat("fitness", 7));
-            Assert.Equal("FORMA FÍSICA +2 DE ESQUIVA", Lore.BarFillFloat("fitness", 5, 7));
-            Assert.Equal("+2–3 de esquiva · +1 punto", Lore.BarReward("fitness").Short);
-            Assert.Equal("Al llenarse: entre 2 y 3 de esquiva más, y un punto de habilidad para el tablero.", Lore.BarReward("fitness").Long);
+            Assert.Equal("Ana llena una barra de Forma física: +2 de defensa. Tiene un punto de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5 }, 7));
+            Assert.Equal("Ana llena dos barras de Forma física: +7 de defensa. Tiene dos puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5, 10 }));
+            Assert.Equal("Ana llena tres barras de Forma física: +9 de defensa. Tiene tres puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5, 6, 7 }));
+            Assert.Equal("Ana llena 11 barras de Forma física: +28 de defensa. Tiene 11 puntos de habilidad para el tablero.", Lore.BarLine("Ana", "fitness", new int[] { 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5 }));
+            Assert.Equal("FORMA FÍSICA +4 DE DEFENSA", Lore.BarFillFloat("fitness", 7));
+            Assert.Equal("FORMA FÍSICA +2 DE DEFENSA", Lore.BarFillFloat("fitness", 5, 7));
+            Assert.Equal("+2–3 de defensa · +1 punto", Lore.BarReward("fitness").Short);
+            Assert.Equal("Al llenarse: entre 2 y 3 de defensa más, y un punto de habilidad para el tablero.", Lore.BarReward("fitness").Long);
             Assert.Null(Lore.RankReward(-2));
             Assert.Null(Lore.RankReward(-2, "f"));
             Assert.Null(Lore.RankReward(-2, "m"));

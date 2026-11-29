@@ -294,7 +294,7 @@ namespace Bastion.UI.Hud
                 }
             }
             /// <summary>A target with less than no defence, which adds to the odds (A3: «Defensa +11» read the wrong way; Lore to confirm).</summary>
-            public const string WeakDefense = "Defensa baja del blanco";
+            public const string WeakDefense = "Esquiva baja del blanco";
             /// <summary>The crit at 0, why (cuadro 158; Lore to confirm): behind cover; or nothing of the soldier's gives one.</summary>
             public const string NoCritCovered = "Sin crítico: está a cubierto";
             public const string NoCrit = "Sin crítico";

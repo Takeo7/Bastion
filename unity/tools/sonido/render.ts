@@ -229,6 +229,58 @@ async function live(kind: 'music' | 'ambience', name: string, seconds: number, s
   });
 }
 
+/** How much quieter the ambience beds are than ambience.ts plays them (Arturo's note 4 of 29/11: «mucho más bajo»): −12 dB. */
+const BED_QUIET = 0.25;
+/** The windows a bed's level is read over to flatten it, and how far a window may be brought up or down (seconds; a factor). */
+const BED_WINDOW = 0.5;
+const BED_SMOOTH = 1.5;
+const BED_MOST = 4;
+
+/**
+ * An ambience bed flat and quiet (Arturo's note 4 of 29/11: «el sonido del viento o algo del ambiente que es como una
+ * onda todo el rato es molesto»; cuadro 215: much lower and without the wave). ambience.ts swells its wind and its hums
+ * (4 to 7 dB up and down every minute or so, measured on the files); packages/ is frozen, so it is undone here: the bed's
+ * level read window by window (both ears together, round its loop), smoothed, and each sample brought to the bed's own
+ * mean; then BED_QUIET of it.
+ */
+function flat(channels: Float32Array[]): Float32Array[] {
+  const n = channels[0]!.length;
+  const size = Math.floor(BED_WINDOW * RATE);
+  const count = Math.max(1, Math.floor(n / size));
+  const level = new Float64Array(count);
+  for (let w = 0; w < count; w++) {
+    let sum = 0;
+    const end = w === count - 1 ? n : (w + 1) * size;
+    for (const c of channels) for (let i = w * size; i < end; i++) sum += c[i]! * c[i]!;
+    level[w] = Math.sqrt(sum / ((end - w * size) * channels.length));
+  }
+  // Smoothed round the loop, so a single gust in a window isn't pumped.
+  const span = Math.max(1, Math.round(BED_SMOOTH / BED_WINDOW / 2));
+  const smooth = new Float64Array(count);
+  let mean = 0;
+  for (let w = 0; w < count; w++) {
+    let sum = 0;
+    for (let k = -span; k <= span; k++) sum += level[(((w + k) % count) + count) % count]! ** 2;
+    smooth[w] = Math.sqrt(sum / (2 * span + 1));
+    mean += smooth[w]! ** 2;
+  }
+  mean = Math.sqrt(mean / count);
+  const gain = new Float64Array(count);
+  for (let w = 0; w < count; w++) gain[w] = Math.min(BED_MOST, Math.max(1 / BED_MOST, mean / Math.max(1e-9, smooth[w]!))) * BED_QUIET;
+  return channels.map((c) => {
+    const d = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      // Between the middles of its two windows, round the loop.
+      const at = i / size - 0.5;
+      const a = Math.floor(at);
+      const k = at - a;
+      const g = gain[(((a % count) + count) % count)]! * (1 - k) + gain[((((a + 1) % count) + count) % count)]! * k;
+      d[i] = c[i]! * g;
+    }
+    return d;
+  });
+}
+
 async function pieces(dir: string, list: { kind: 'music' | 'ambience'; name: string; seconds: number; seed: number }[]): Promise<Record<string, unknown>> {
   fs.mkdirSync(dir, { recursive: true });
   // Never hidden here: music.ts and ambience.ts write nothing while the page is.
@@ -236,7 +288,8 @@ async function pieces(dir: string, list: { kind: 'music' | 'ambience'; name: str
   const out: Record<string, unknown> = {};
   for (const p of list) {
     const file = `${p.kind === 'music' ? 'musica' : 'ambiente'}.${p.name}.wav`;
-    fs.writeFileSync(path.join(dir, file), wav(await live(p.kind, p.name, p.seconds, p.seed)));
+    const made = await live(p.kind, p.name, p.seconds, p.seed);
+    fs.writeFileSync(path.join(dir, file), wav(p.kind === 'ambience' ? flat(made) : made));
     out[`${p.kind}.${p.name}`] = { file, seconds: p.seconds, seed: p.seed };
   }
   return out;

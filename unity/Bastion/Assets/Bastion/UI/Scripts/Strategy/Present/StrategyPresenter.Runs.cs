@@ -153,8 +153,8 @@ namespace Bastion.UI.Strategy
             v.Stats.Add(new PeekStatView { Name = "Voluntad", Value = totals["will"].ToString() });
             v.Stats.Add(new PeekStatView { Name = "PUNT.", Value = totals["gunAim"].ToString() });
             v.Stats.Add(new PeekStatView { Name = "CaC", Value = totals["meleeAim"].ToString() });
-            v.Stats.Add(new PeekStatView { Name = "Esquiva", Value = totals["dodge"].ToString() });
-            v.Stats.Add(new PeekStatView { Name = "Defensa", Value = totals["defense"].ToString() });
+            v.Stats.Add(new PeekStatView { Name = "Defensa", Value = totals["dodge"].ToString() });
+            v.Stats.Add(new PeekStatView { Name = "Esquiva", Value = totals["defense"].ToString() });
             string Named(Engine.Gear g) => g == null ? null : Lore.GearName(g.Kind, g.Type, g.Count);
             if (kit != null)
             {
