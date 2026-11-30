@@ -84,17 +84,121 @@ namespace Bastion.UI.App
                         touchOf[had] = copy;
                         var w = had.targetTexture != null ? had.targetTexture.width : Screen.width;
                         var h = had.targetTexture != null ? had.targetTexture.height : Screen.height;
-                        Debug.Log($"[táctil] {w} × {h} px, {Screen.dpi:0} ppp: un píxel del HUD son {copy.scale:0.##} de la pantalla; caben {w / copy.scale:0} × {h / copy.scale:0}");
+                        Debug.Log($"[táctil] {w} × {h} px, {Screen.dpi:0} ppp: un píxel del HUD son {copy.scale:0.##} de la pantalla; caben {w / copy.scale:0} × {h / copy.scale:0}; zona segura {Screen.safeArea} de {Screen.width} × {Screen.height}");
                     }
                     touchPanel = copy;
                     doc.panelSettings = copy;
                 }
                 var root = doc.rootVisualElement;
                 if (root != null && !root.ClassListContains("touch")) root.AddToClassList("touch");
+                if (root != null) KeepSafe(root);
                 var laid = root?.panel?.visualTree?.layout.size ?? Vector2.zero;
                 if (laid.x > 0 && laid.y > 0 && !float.IsNaN(laid.x)) room = laid;
             }
             Notice();
+        }
+
+        /// <summary>
+        /// The screen's safe area kept clear, in design pixels as left, top, right, bottom (the open Duo: 34 points at its foot,
+        /// the home bar, measured by Red on the simulator on 30/11). BASTION_TACTIL_SEGURA says them in the lab ("0,0,0,34").
+        /// </summary>
+        static Vector4 Unsafe
+        {
+            get
+            {
+                var said = Environment.GetEnvironmentVariable("BASTION_TACTIL_SEGURA");
+                if (!string.IsNullOrEmpty(said))
+                {
+                    var parts = said.Split(',');
+                    var v = Vector4.zero;
+                    for (var i = 0; i < 4 && i < parts.Length; i++)
+                        if (float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f)) v[i] = Mathf.Max(0, f);
+                    return v;
+                }
+                if (!Application.isMobilePlatform) return Vector4.zero;
+                var safe = Screen.safeArea;
+                var k = PixelsPerDesign;
+                if (k <= 0 || safe.width <= 0 || safe.height <= 0) return Vector4.zero;
+                return new Vector4(Mathf.Max(0, safe.xMin) / k, Mathf.Max(0, Screen.height - safe.yMax) / k, Mathf.Max(0, Screen.width - safe.xMax) / k, Mathf.Max(0, safe.yMin) / k);
+            }
+        }
+
+        /// <summary>A screen's root inside the safe area: its margins, so that whatever it anchors to its edges comes in with it.</summary>
+        static void KeepSafe(VisualElement root)
+        {
+            var u = Unsafe;
+            root.style.marginLeft = u.x;
+            root.style.marginTop = u.y;
+            root.style.marginRight = u.z;
+            root.style.marginBottom = u.w;
+        }
+
+        const string SkirtName = "zona-segura-pie";
+        static readonly System.Collections.Generic.List<Color> found = new System.Collections.Generic.List<Color>();
+
+        /// <summary>
+        /// The strip under a root kept in (the home bar's): whatever fills the screen with a colour (a veil, a sheet) goes on
+        /// down it, as one more layer of that colour each, in their order; the world shows where nothing fills. Every frame
+        /// (a veil that fades in), down the elements that fill the root only (its width, and half its height down to its foot: not an edge's line).
+        /// </summary>
+        void LateUpdate()
+        {
+            var foot = Unsafe.w;
+            if (foot <= 0) return;
+            foreach (var doc in FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+            {
+                if (doc == notice || doc.panelSettings == null) continue;
+                var root = doc.rootVisualElement;
+                if (root == null || !root.ClassListContains("touch")) continue;
+                var skirt = root.Q<VisualElement>(SkirtName);
+                if (skirt == null)
+                {
+                    skirt = new VisualElement { name = SkirtName, pickingMode = PickingMode.Ignore };
+                    skirt.style.position = Position.Absolute;
+                    skirt.style.left = skirt.style.right = 0;
+                    skirt.style.top = Length.Percent(100);
+                    root.Add(skirt);
+                }
+                skirt.style.height = foot;
+                found.Clear();
+                var all = root.worldBound;
+                if (all.width > 0 && all.height > 0) Fills(root, all, 1, skirt);
+                while (skirt.childCount < found.Count)
+                {
+                    var layer = new VisualElement { pickingMode = PickingMode.Ignore };
+                    layer.style.position = Position.Absolute;
+                    layer.style.left = layer.style.top = layer.style.right = layer.style.bottom = 0;
+                    skirt.Add(layer);
+                }
+                for (var i = 0; i < skirt.childCount; i++)
+                {
+                    var layer = skirt[i];
+                    var on = i < found.Count;
+                    var shown = layer.style.display != DisplayStyle.None;
+                    if (on != shown) layer.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                    if (on && layer.style.backgroundColor.value != found[i]) layer.style.backgroundColor = found[i];
+                }
+            }
+        }
+
+        static void Fills(VisualElement e, Rect all, float opacity, VisualElement skirt)
+        {
+            for (var i = 0; i < e.hierarchy.childCount; i++)
+            {
+                var c = e.hierarchy[i];
+                if (c == skirt) continue;
+                var style = c.resolvedStyle;
+                if (style.display == DisplayStyle.None || style.visibility == Visibility.Hidden) continue;
+                var b = c.worldBound;
+                if (float.IsNaN(b.width) || b.xMin > all.xMin + 1 || b.xMax < all.xMax - 1 || b.height < all.height * 0.5f) continue;
+                var o = opacity * style.opacity;
+                if (o <= 0.004f) continue;
+                var colour = style.backgroundColor;
+                colour.a *= o;
+                // (One that stops short of the foot is still looked into: the base's view ends over the tabs, the map's sheet in it goes on down.)
+                if (colour.a > 0.004f && b.yMax >= all.yMax - 1) found.Add(colour);
+                Fills(c, all, o, skirt);
+            }
         }
 
         /// <summary>

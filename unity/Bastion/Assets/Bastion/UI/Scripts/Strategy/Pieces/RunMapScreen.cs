@@ -119,9 +119,14 @@ namespace Bastion.UI.Strategy
             marks = Ui.El("runmap-marks", field);
             marks.pickingMode = PickingMode.Ignore;
             card = Ui.El("panel runmap-card", field);
+            // Its whole height on the sheet (Arturo's Duo, 30/11: beside a stop of the first row its foot, «Ir a esta parada»,
+            // was under the screen's): once laid out, lifted until it ends over the foot's line.
+            card.RegisterCallback<GeometryChangedEvent>(_ => KeepCardIn());
             for (var i = 0; i < votes.Length; i++)
             {
                 votes[i] = Ui.El("panel runmap-vote", field);
+                var plateOf = i;
+                votes[i].RegisterCallback<GeometryChangedEvent>(_ => KeepVoteIn(plateOf));
                 Ui.Show(votes[i], false);
             }
             scroll.RegisterCallback<GeometryChangedEvent>(_ => Lay());
@@ -142,6 +147,8 @@ namespace Bastion.UI.Strategy
             // Bottom right, fixed while the sheet scrolls under it: the chosen one's kit, and under it La Lata's trunk.
             // (gear-anchor: a kit place's list opens to its left, over the map; U4, cuadro 163.)
             side = Ui.El("runmap-side gear-anchor", view);
+            // (As tall as the screen since the Duo's pass, its plates at its foot: the empty room over them lets the finger through.)
+            side.pickingMode = PickingMode.Ignore;
             squad = new KitPanel(side, "panel runmap-squad", tips, handlers, board, true) { Icon = icon };
             trunk = Ui.El("panel runmap-trunk", side);
             trunkHead = Ui.Text("", "stash-label muted font-title runmap-trunk__head", trunk);
@@ -649,7 +656,46 @@ namespace Bastion.UI.Strategy
                 votes[i].style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
                 votes[i].BringToFront();
             }
+            for (var i = 0; i < list.Count; i++) voteLeft[i] = at[list[i].Node].x;
+            // Two stops side by side, both proposed (the Duo, 30/11: with the finger's keys one plate lay over the other's
+            // «Rechazar»): each plate to its own side, the left one ending and the right one starting just past its stop.
+            if (list.Count == 2)
+            {
+                var a = at[list[0].Node];
+                var b = at[list[1].Node];
+                if (Mathf.Abs(a.x - b.x) < Apart.x && Mathf.Abs(a.y - b.y) < Apart.y)
+                {
+                    var left = a.x <= b.x ? 0 : 1;
+                    voteLeft[left] = (left == 0 ? a : b).x + Lap;
+                    voteLeft[1 - left] = (left == 0 ? b : a).x - Lap + 6;
+                    votes[left].style.left = (left == 0 ? a : b).x + Lap;
+                    votes[left].style.translate = new Translate(Length.Percent(-100), Length.Percent(-100));
+                    votes[1 - left].style.left = (left == 0 ? b : a).x - Lap + 6;
+                    votes[1 - left].style.translate = new Translate(Length.Percent(0), Length.Percent(-100));
+                }
+            }
+            for (var i = 0; i < list.Count; i++) KeepVoteIn(i);
         }
+
+        /// <summary>Where each proposal's plate wants its left (ShowVote), before it is kept on the sheet.</summary>
+        readonly float[] voteLeft = new float[2];
+
+        /// <summary>A proposal's plate whole on the sheet (the Duo, 30/11: the one of a stop near the left edge ran off it): pushed in by what is over the edge.</summary>
+        void KeepVoteIn(int i)
+        {
+            var plate = votes[i];
+            if (plate.resolvedStyle.display == DisplayStyle.None || float.IsNaN(plate.layout.width) || plate.layout.width <= 0) return;
+            var box = field.WorldToLocal(plate.worldBound);
+            var wanted = box.xMin + (voteLeft[i] - plate.resolvedStyle.left);
+            var room = laidFor.x > 0 ? laidFor.x : field.layout.width;
+            var shift = wanted < 8 ? 8 - wanted : wanted + box.width > room - 8 ? room - 8 - wanted - box.width : 0;
+            var left = voteLeft[i] + shift;
+            if (Mathf.Abs(plate.resolvedStyle.left - left) > 0.5f) plate.style.left = left;
+        }
+
+        /// <summary>How near two proposed stops are for their plates to meet (a plate's width and height with the finger's keys), and how far past its stop each then reaches.</summary>
+        static readonly Vector2 Apart = new Vector2(250, 120);
+        const float Lap = 22;
 
         Vector2 OnScreen(Vector2 p) => new Vector2(origin.x + p.x * fit.x, origin.y + p.y * fit.y);
 
@@ -683,6 +729,8 @@ namespace Bastion.UI.Strategy
                 var open = n.Open && n.Why == null;
                 var lit = open || n.At || n.Done || n.Boss;
                 var r = (n.Hidden ? DiscSide : SymbolSide * 0.7f) * scale / 2 + 6;
+                // (A finger's 44 points across at the least: Red's probe on the Duo measured 36, 30/11.)
+                if (Bastion.Client.GameInput.Touch) r = Mathf.Max(r, 22);
                 VisualElement hit;
                 if (open) hit = new Button(() => Pick(id));
                 else hit = new VisualElement();
@@ -902,11 +950,27 @@ namespace Bastion.UI.Strategy
             var leftwards = p.x > laidFor.x / 2;
             card.style.left = leftwards ? StyleKeyword.Auto : p.x + gap;
             card.style.right = leftwards ? field.layout.width - p.x + gap : StyleKeyword.Auto;
-            card.style.top = Mathf.Max(4, p.y - 26);
+            cardTop = Mathf.Max(4, p.y - 26);
+            card.style.top = cardTop;
+            KeepCardIn();
             var mine = n.Id == picked;
             card.pickingMode = mine ? PickingMode.Position : PickingMode.Ignore;
             card.Query<VisualElement>().ForEach(e => { if (!(e is Button)) e.pickingMode = PickingMode.Ignore; });
             card.BringToFront();
+        }
+
+        /// <summary>Where the card wants its top (beside its stop), and the room kept under it: the foot's line («Volver a la base»).</summary>
+        float cardTop;
+        const float CardFoot = 50;
+
+        /// <summary>The card no lower than the sheet's foot: its top lifted by what its height runs over.</summary>
+        void KeepCardIn()
+        {
+            var h = card.layout.height;
+            var room = field.layout.height;
+            if (float.IsNaN(h) || h <= 0 || float.IsNaN(room) || room <= 0) return;
+            var top = Mathf.Max(4, Mathf.Min(cardTop, room - CardFoot - h));
+            if (Mathf.Abs(card.resolvedStyle.top - top) > 0.5f) card.style.top = top;
         }
 
         // ------------------------------------------------------------ the ink

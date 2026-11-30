@@ -570,3 +570,23 @@
     font-size: 12px;
     color: var(--t-muted);
 }
+
+/* With the finger (the Duo's pass, 30/11): each row of Ajustes and each of its choices, 44 points tall. */
+.touch .settings--wide .setting {
+    min-height: 44px;
+    padding: 0;
+}
+
+.touch .setting__choice {
+    height: 44px;
+    min-width: 44px;
+}
+
+.touch .settings-foot > .game-menu__back {
+    min-height: 44px;
+}
+
+.touch .setting__flip {
+    min-height: 44px;
+    min-width: 64px;
+}

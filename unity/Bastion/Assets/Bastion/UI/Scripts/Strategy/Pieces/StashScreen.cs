@@ -46,6 +46,43 @@ namespace Bastion.UI.Strategy
             // (gear-anchor: a kit place's list opens to its left, over the scene; U4, cuadro 163.)
             right = new KitPanel(view, "strat-side strat-side--right panel stash-right gear-anchor", tips, handlers, board, true, carry) { Icon = icon };
             Show(false);
+            left.RegisterCallback<GeometryChangedEvent>(_ => Fit());
+            view.RegisterCallback<GeometryChangedEvent>(_ => Fit());
+        }
+
+        /// <summary>The stash's rows that fit in view (0, not known yet), and how many it has.</summary>
+        int roomRows, fullRows, saidRows;
+
+        /// <summary>
+        /// How many of the stash's rows the plate has room for: the view's height (the plate takes up to 98 % of it, from 12
+        /// px down) less what the plate holds besides the grid. Drawn again when that changes.
+        /// </summary>
+        void Fit()
+        {
+            var host = left.parent;
+            if (!shown || host == null || view?.Stash == null || float.IsNaN(host.layout.height) || float.IsNaN(left.layout.height) || float.IsNaN(stash.layout.height) || left.layout.height <= 0) return;
+            // (Summed, not the plate's height less the grid's: a plate too tall is cut at its most, its things past its foot.)
+            var style = left.resolvedStyle;
+            var others = style.paddingTop + style.paddingBottom + style.borderTopWidth + style.borderBottomWidth;
+            foreach (var child in left.Children())
+            {
+                if (child == stash || child.resolvedStyle.display == DisplayStyle.None || child.resolvedStyle.position == Position.Absolute) continue;
+                others += child.layout.height + child.resolvedStyle.marginTop + child.resolvedStyle.marginBottom;
+            }
+            if (float.IsNaN(others)) return;
+            var rows = Mathf.Clamp(Mathf.FloorToInt((host.layout.height * 0.98f - 12 - others) / board.Cell), 2, Mathf.Max(2, fullRows));
+            if (rows == roomRows) return;
+            roomRows = rows;
+            Rows();
+        }
+
+        /// <summary>The stash drawn with the rows in view that fit (no more than its view said, if it said).</summary>
+        void Rows()
+        {
+            var rows = roomRows > 0 ? roomRows : fullRows;
+            if (saidRows > 0) rows = Mathf.Min(rows, saidRows);
+            view.Stash.Rows = rows >= fullRows ? 0 : rows;
+            board.SetGrid(stash, view.Stash);
         }
 
         public void Show(bool on, bool kit = true)
@@ -71,7 +108,14 @@ namespace Bastion.UI.Strategy
                 SuppliesMark.Make(supplies, v.Supplies);
                 tips.Attach(supplies, v.SuppliesTip);
             }
-            if (v.Stash != null) board.SetGrid(stash, v.Stash);
+            if (v.Stash != null)
+            {
+                // No more rows in view than the plate has room for (the Duo's 669 points, 30/11: the stash's last row lay
+                // under «EQUIPADO» and «MOCHILA»): the rest scroll, as La Lata's trunk on the map.
+                fullRows = v.Stash.H;
+                saidRows = v.Stash.Rows;
+                Rows();
+            }
             // (U2: four words, the sentence on hover.)
             // (No «Cómo mover» nor its help since the 0.14.19: Arturo's note 2, 28/11.)
             Ui.Show(hint, false);

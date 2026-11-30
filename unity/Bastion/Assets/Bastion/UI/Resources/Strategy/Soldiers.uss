@@ -1379,3 +1379,25 @@
     right: 0;
     bottom: 0;
 }
+
+/* (30/11, Red's probe on the Duo) The board's points whole on a narrow screen (they ran out of the head's right): the
+   rank's bar gives way, not them; «Cerrar» a finger's height on a touch screen. */
+.board-modal__points,
+.board-modal__points > * {
+    flex-shrink: 0;
+}
+
+.board-modal__rank-bar,
+.board-modal__rank-seg {
+    flex-shrink: 1;
+}
+
+.touch .board-modal__foot Button {
+    min-height: 44px;
+}
+
+/* (30/11, Red on the Duo) The board a little wider on a touch screen: at 96 % its left edge fell on the «E» of the map's
+   head behind it, whose stem showed as a stray line beside the board. */
+.touch .board-modal {
+    max-width: 98%;
+}

@@ -176,6 +176,8 @@ namespace Bastion.UI.Start
                 if (column)
                 {
                     var step = Mathf.Round(s.height * EntryStep);
+                    // (A finger's 44 points at the least: 41 on the open Duo within its safe area, 30/11.)
+                    if (Bastion.Client.GameInput.Touch) step = Mathf.Max(step, 44);
                     if (Mathf.Abs(entry.resolvedStyle.height - step) > 0.5f) entry.style.height = step;
                     left = Mathf.Round(s.width * BrushFrom - entry.worldBound.x + screen.worldBound.x);
                     w = Mathf.Round(Mathf.Max(s.width * BrushLong, t.xMax - left + 24));

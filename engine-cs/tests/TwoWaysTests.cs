@@ -39,8 +39,9 @@ namespace Bastion.Engine.Tests
             Ok(c, new ChooseNodeCommand { Node = a }, 0, Here);
             Ok(c, new ChooseNodeCommand { Node = b }, 1, Here);
             Assert.Equal(new[] { (0, a), (1, b) }, Runs.WayProposals(c).Select((p) => (p.By, ((ChooseNodeAction)p.Action).Node)));
-            // One each: not a second of one's own.
-            Refused(RunTexts.Pending, c, new ChooseNodeCommand { Node = b }, 0, Here);
+            // One each: not a second of one's own (the other's way would be a yes: TheOthersWayWithBothOpen).
+            var third = RunMap.Choices(c.Run!).Select((x) => x.Id).FirstOrDefault((id) => id != a && id != b) ?? a;
+            Refused(RunTexts.Pending, c, new ChooseNodeCommand { Node = third }, 0, Here);
             // The first player takes the other's way.
             var r = Ok(c, new VoteCommand { Accept = true }, 0, Here);
             Assert.True(r.Launch);
@@ -76,6 +77,23 @@ namespace Bastion.Engine.Tests
             var r = Ok(c, new ChooseNodeCommand { Node = a }, 1, Here);
             Assert.True(r.Launch);
             Assert.Equal(a, c.Run!.At);
+            Assert.Null(c.Proposal);
+            Assert.Null(c.SecondProposal);
+        }
+
+        [Theory(DisplayName = "0.14.24 › with both ways open, the other's way proposed is a yes to it, first or second")]
+        [InlineData(1)]
+        [InlineData(0)]
+        public void TheOthersWayWithBothOpen(int slot)
+        {
+            // Pruebas' pass of the 0.14.23: Ana, with her own way open, proposed Pepe's and was told «Ya hay una propuesta pendiente.».
+            var (c, a, b) = TwoChoices();
+            Ok(c, new ChooseNodeCommand { Node = a }, 0, Here);
+            Ok(c, new ChooseNodeCommand { Node = b }, 1, Here);
+            var theirs = slot == 1 ? a : b;
+            var r = Ok(c, new ChooseNodeCommand { Node = theirs }, slot, Here);
+            Assert.True(r.Launch);
+            Assert.Equal(theirs, c.Run!.At);
             Assert.Null(c.Proposal);
             Assert.Null(c.SecondProposal);
         }

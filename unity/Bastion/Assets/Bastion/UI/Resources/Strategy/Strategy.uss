@@ -841,3 +841,8 @@
 .strat-modal__card--level .strat-modal__actions {
     justify-content: flex-start;
 }
+
+/* (30/11, Producto) The base's tabs a finger's height on a touch screen (the view ends 48 px over the foot: they fit under it). */
+.touch .strat-tab {
+    height: 44px;
+}

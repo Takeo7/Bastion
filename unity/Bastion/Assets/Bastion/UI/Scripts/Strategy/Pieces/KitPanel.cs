@@ -117,7 +117,11 @@ namespace Bastion.UI.Strategy
             // Soldados' «Tablero de habilidades» between stages under the chosen one's name (U10, Arturo 18/11 cuadro 56:
             // «B»), and its points to spend.
             foot = Ui.El("skill-foot kit-board", body);
-            stats = Ui.El("kit-stats", body);
+            // (They scroll where the plate has no room for them all: a Duo's 669 points, the keys at a finger's size; 30/11.)
+            var statsList = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            statsList.AddToClassList("kit-stats");
+            body.Add(statsList);
+            stats = statsList;
             // What is worn and the pack: on this plate, or under the stash (the base's one view).
             worn = carry ?? Ui.El("kit-worn", body);
             var wornLeft = apart ? Ui.El("kit-worn__kit", worn) : worn;
@@ -240,7 +244,20 @@ namespace Bastion.UI.Strategy
         /// </summary>
         void Stats(KitView kit)
         {
+            // (Drawn anew with each point spent: where the list was scrolled to, kept.)
+            var list = (ScrollView)stats;
+            var scrolled = list.scrollOffset;
             stats.Clear();
+            if (scrolled.y > 0)
+            {
+                EventCallback<GeometryChangedEvent> back = null;
+                back = _ =>
+                {
+                    list.scrollOffset = scrolled;
+                    list.contentContainer.UnregisterCallback(back);
+                };
+                list.contentContainer.RegisterCallback(back);
+            }
             var on = kit?.Stats != null && kit.Stats.Count > 0 && (apart || statsOpen);
             Ui.Show(stats, on);
             if (!on) return;

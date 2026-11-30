@@ -180,13 +180,16 @@ namespace Bastion.Engine
             if (c.Proposal != null)
             {
                 // 0.14.23 (nota 4 of Producto's report): a way of one's own beside the other's way, one each (SecondProposal).
-                // The same one as the other's is a yes to it.
-                var theirs = c.Proposal.By != ctx.Slot ? c.Proposal : null;
-                if (action is ChooseNodeAction way && theirs?.Action is ChooseNodeAction other && c.SecondProposal == null)
+                // The same one as the other's is a yes to it, also with one's own pending (0.14.24: both open, first or second).
+                var theirs = WayProposals(c).FirstOrDefault((p) => p.By != ctx.Slot);
+                if (action is ChooseNodeAction way && theirs?.Action is ChooseNodeAction other)
                 {
                     if (other.Node == way.Node) return Vote(c, new VoteCommand { Accept = true }, ctx);
-                    c.SecondProposal = new Proposal { By = ctx.Slot, Action = action, Text = ProposalText(c, action) };
-                    return CampaignResult.Success();
+                    if (c.Proposal.By != ctx.Slot && c.SecondProposal == null)
+                    {
+                        c.SecondProposal = new Proposal { By = ctx.Slot, Action = action, Text = ProposalText(c, action) };
+                        return CampaignResult.Success();
+                    }
                 }
                 return CampaignResult.Failure(RunTexts.Pending);
             }

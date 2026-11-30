@@ -476,3 +476,9 @@
     white-space: normal;
     color: rgb(242, 199, 115);
 }
+
+/* With the finger (the Duo's pass, 30/11): «Renombrar» and «Borrar», 44 points tall. */
+.touch .saves__act {
+    height: 44px;
+    padding: 0 14px;
+}

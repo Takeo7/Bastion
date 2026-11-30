@@ -1014,3 +1014,104 @@
     padding: 0 4px;
     background-color: rgba(8, 9, 10, 0.86);
 }
+
+/* ================================================================ with the finger (Arturo's Duo, 30/11) */
+
+/* What is pressed, 44 points tall; the foot clear of the frames' counter (bottom left with the finger: Perf). */
+.touch .runmap-foot {
+    left: 68px;
+}
+
+.touch .runmap-back {
+    height: 44px;
+}
+
+.touch .runmap-card .rcard__go {
+    height: 44px;
+}
+
+.touch .runmap-vote__row Button {
+    height: 44px;
+    padding: 0 14px;
+}
+
+.touch .runmap-side .skill-board {
+    height: 44px;
+}
+
+/* (The keys taller, the column no taller than a Duo's 669: the board's points beside its key, as the characteristics'.) */
+.touch .runmap-side .skill-foot--two {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.touch .runmap-side .skill-foot--two > .skill-foot__points {
+    margin: 0 0 0 10px;
+}
+
+.touch .runmap-side .skill-foot__row {
+    width: 100%;
+    margin-top: 6px;
+}
+
+/* The squad's plate no taller than the screen (the characteristics scroll inside it): the column from the top, its
+   plates at its foot. */
+/* (The view starts 49 px under the screen's top, where the base's strip is: 6 px from the top itself.) */
+.runmap-side {
+    top: -43px;
+    justify-content: flex-end;
+}
+
+.runmap-squad {
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.runmap-trunk {
+    flex-shrink: 0;
+}
+
+/* A stop's plate within the map's side, clear of the squad's plate (a suceso's choices ran under it on a Duo). */
+.touch .runstop {
+    left: 16px;
+    right: 380px;
+    width: auto;
+    max-width: 560px;
+}
+
+.touch .runstop Button {
+    min-height: 44px;
+}
+
+.touch .runmap-squad {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+/* (30/11) The Duo's safe area takes 34 points from the foot (635 left): the column's gaps closer, so that the backpack's
+   third row stays over it. */
+.touch .runmap-squad {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.touch .runmap-side .stash-chooser {
+    margin-bottom: 4px;
+}
+
+.touch .runmap-side .kit-head {
+    margin-bottom: 2px;
+}
+
+.touch .runmap-side .kit-tiles {
+    margin: 2px 0 0 0;
+}
+
+.touch .runmap-side .kit-tile {
+    margin-bottom: 2px;
+}
+
+.touch .runmap-side .stash-label {
+    margin-top: 4px;
+}
