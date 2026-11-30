@@ -68,7 +68,12 @@ namespace Bastion.Engine
                 }
                 // 0.14.23: a characteristic point, between stages as the board's (Characteristics).
                 case SpendStatCommand m:
-                    return Done(Characteristics.RaiseRefusal(c, slot, m.Soldier, m.Stat), () => Characteristics.Raise(c.Soldiers.First((x) => x.Id == m.Soldier), m.Stat));
+                    // Cuadro 228: a point of health raises the health it has too, keeping the damage.
+                    return Done(Characteristics.RaiseRefusal(c, slot, m.Soldier, m.Stat), () =>
+                    {
+                        var s = c.Soldiers.First((x) => x.Id == m.Soldier);
+                        Gears.KeepDamage(c, new[] { s }, () => Characteristics.Raise(s, m.Stat));
+                    });
                 case WithdrawCommand _ when c.SecondProposal != null:
                     return Withdraw(c, slot);
                 // Cuadro 224 (Arturo, 29/11: «no se recluta no? Solo se consiguen en misiones»): soldiers come from the stops.

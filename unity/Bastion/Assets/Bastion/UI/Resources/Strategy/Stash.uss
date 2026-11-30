@@ -764,3 +764,19 @@
     border-radius: 2px;
     background-color: rgba(255, 255, 255, 0.3);
 }
+
+/* A screen with rounded corners (the open Duo: its screens come in 23 points from each side, TouchProfile): the two plates
+   out to the screen's own margin and the soldier's a little narrower, not to lie one over the other. */
+.esquinas .stash-left {
+    left: 0;
+}
+
+.esquinas .stash-right {
+    right: 4px;
+    width: 322px;
+}
+
+.esquinas .workshop {
+    right: 0;
+    width: 340px;
+}

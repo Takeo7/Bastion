@@ -22,12 +22,12 @@ namespace Bastion.Engine
             public const string CameraFollowAbout = "Al cambiar el turno o el mando, la cámara va sola al soldado al que le toca, salvo si acabas de moverla tú.";
 
             // 0.14.18 (notes of 28/11, third PDF, #16; cuadro 202): Ajustes in four tabs, no «Red»; «Controles» to look the
-            // keys up, not to change them.
+            // keys up, not to change them. No «teclas»: with the finger the tab lists gestures (Lore, 30/11).
             public const string TabGame = "Partida";
             public const string TabSound = "Sonido";
             public const string TabScreen = "Pantalla";
             public const string TabControls = "Controles";
-            public const string ControlsAbout = "Solo para consultar: las teclas no se cambian.";
+            public const string ControlsAbout = "Solo para consultar: no se pueden cambiar.";
         }
 
         /// <summary>#3: the soldier walks the planned route: «Mateo sigue la ruta planeada.»</summary>

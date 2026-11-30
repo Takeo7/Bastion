@@ -1401,3 +1401,9 @@
 .touch .board-modal {
     max-width: 98%;
 }
+
+/* (30/11, Red on the Duo with the corners' margin) And as tall as its room: at 96 % the feet of the pack's cells behind it
+   showed under its foot. */
+.touch .board-modal {
+    max-height: 100%;
+}

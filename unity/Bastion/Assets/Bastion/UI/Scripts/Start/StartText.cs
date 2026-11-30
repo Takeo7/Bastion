@@ -41,10 +41,16 @@ namespace Bastion.UI.Start
         public static string Entering(string name) => $"Entrando en la partida de {name}…";
         public static string Version(string v) => $"versión {v}";
 
-        /// <summary>«iPad» or «iPhone», what this one is (SystemInfo.deviceModel: «iPad13,18», «iPhone17,1»).</summary>
-        public static string Device => UnityEngine.SystemInfo.deviceModel.StartsWith("iPhone") ? "iPhone" : "iPad";
+        /// <summary>
+        /// «iPad» or «iPhone», what this one is (SystemInfo.deviceModel: «iPad13,18», «iPhone17,1»); anything else, as
+        /// NetLink's, is an iPhone (the simulator says «arm64», the touch lab on the Mac its model).
+        /// </summary>
+        public static string Device => UnityEngine.SystemInfo.deviceModel.StartsWith("iPad") ? "iPad" : "iPhone";
 
-        /// <summary>«Se guardan en este ordenador» (the settings, on the base's menu and the start screen's), or on this iPad or iPhone.</summary>
-        public static string SettingsHere => NetLink.LanBlind ? $"Se guardan en este {Device}." : "Se guardan en este ordenador.";
+        /// <summary>
+        /// «Se guardan en este ordenador» (the settings, on the base's menu and the start screen's), or on this iPad or iPhone:
+        /// by the finger (GameInput.Touch), so the touch lab says what the phone says (Lore, 0.14.25).
+        /// </summary>
+        public static string SettingsHere => Bastion.Client.GameInput.Touch ? $"Se guardan en este {Device}." : "Se guardan en este ordenador.";
     }
 }

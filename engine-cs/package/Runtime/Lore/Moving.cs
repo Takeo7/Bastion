@@ -24,7 +24,7 @@ namespace Bastion.Engine
                 "Correr es gastar todo el movimiento de una vez, en un solo tramo, y se oye. Repartido en tramos, no se corre.",
                 // N2 (Arturo, 22/11, cuadros 119 and 122); cuadro 189 (28/11): the health it takes, Paths.FallDamageOf.
                 $"Bajar de una planta por una ventana, sin escalera, es saltar. Quita salud aunque lleve blindaje: {FallRange(1)} desde la planta 1, y {FallRange(2)} desde la planta 2. Puede matar. No hace ruido.",
-                "Si el soldado llega por la escalera con el movimiento que le queda, baja por ella. Si solo llega saltando, se avisa antes y hay que hacer clic otra vez. Cargando a alguien no se salta.",
+                "Si el soldado llega por la escalera con el movimiento que le queda, baja por ella. Si solo llega saltando, se avisa antes y hay que elegir la casilla otra vez. Cargando a alguien no se salta.",
                 // Cuadros 189 and 195 (Arturo, 28/11: the steps are tiles, for the dead too; Flights.CanStopAt); cuadro 196: whatever
                 // is done by hand to one on a step, only along the flight (Aim.InMeleeReach, Paths.StepBetween).
                 "En la escalera, cada peldaño es una casilla: se puede parar en él y disparar desde él, sin cobertura. Se entra solo por el pie o por el rellano. A quien está en un peldaño solo se le golpea, se le cura o se le pasa algo a lo largo de la escalera, nunca por encima de la barandilla. Y la cierra: nadie pasa por su lado, sea soldado o muerto.",

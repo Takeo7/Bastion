@@ -530,6 +530,8 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Ya hay 5 partidas guardadas en solitario. Borra una para empezar otra.", Lore.SavesText.Full(false));
             Assert.Equal("Ya hay 5 partidas guardadas en multijugador. Borra una para empezar otra.", Lore.SavesText.Full(true));
             Assert.Equal("Controles", Lore.SettingsText.TabControls);
+            // 0.14.25: with the finger the tab lists gestures, not keys.
+            Assert.Equal("Solo para consultar: no se pueden cambiar.", Lore.SettingsText.ControlsAbout);
             Assert.Equal("Cuando la vuelva a abrir, podrás entrar de nuevo.", Lore.HostClosed.Back);
             Assert.Equal("Volver a entrar", Lore.HostClosed.Retry);
             Assert.Equal("Aún no está abierta.", Lore.HostClosed.NotYet);
@@ -3222,6 +3224,9 @@ namespace Bastion.Engine.Tests
             Assert.Equal("La de la partida: Fácil, Medio, Difícil o Supervivencia. Se elige al crearla y no se cambia. Cambia cuántos muertos hay, lo rápida que es la horda y cuántos suministros se encuentran y se ganan. En Supervivencia, además, las heridas no se curan al volver a la base. En todas, si no queda ningún soldado vivo, ni en la base, la partida se pierde.", Lore.Glossary["Dificultad"]);
             Assert.Equal("Lo dura que es una parada: sube con la fila del mapa y con el capítulo. Con más peligro, los enemigos son más y más duros, la horda trae más muertos y se encuentran algo más de suministros. No es la dificultad de la partida.", Lore.Glossary["Peligro"]);
             Assert.Equal("Bajar de una planta por una ventana, sin escalera, es saltar. Quita salud aunque lleve blindaje: 1 o 2 desde la planta 1, y 2 o 3 desde la planta 2. Puede matar. No hace ruido.", Lore.MoveText.Rules[4]);
+            // 0.14.25: no «clic», it shows with the finger too.
+            Assert.Equal("Si el soldado llega por la escalera con el movimiento que le queda, baja por ella. Si solo llega saltando, se avisa antes y hay que elegir la casilla otra vez. Cargando a alguien no se salta.", Lore.MoveText.Rules[5]);
+            Assert.DoesNotContain(Lore.MoveText.Rules, r => r.Contains("clic"));
             // Cuadro 189 (28/11): the jump's range, and whether it may kill or kills.
             Assert.Equal("Salto de una planta: −1 o −2 de salud", Lore.JumpText.Note(1, 1, 2, 5));
             Assert.Equal("Salto de una planta: −1 o −2 de salud, y puede morir", Lore.JumpText.Note(1, 1, 2, 2));

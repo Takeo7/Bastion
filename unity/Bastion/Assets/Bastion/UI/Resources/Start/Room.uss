@@ -213,3 +213,8 @@
     top: 26%;
     bottom: 3%;
 }
+
+/* A screen with rounded corners (the open Duo: 23 points less on each side, TouchProfile): the title clear of the first card. */
+.esquinas .room__title {
+    font-size: 40px;
+}

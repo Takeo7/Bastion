@@ -64,6 +64,34 @@ namespace Bastion.Engine.Tests
             Refused(RunTexts.LearnInFight, c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Aim });
         }
 
+        [Fact(DisplayName = "0.14.25 › a point or a cell of health raises the health it has too, keeping the damage (cuadro 228)")]
+        public void HealthRaisesTheHealthItHas()
+        {
+            var c = Solo();
+            var s = Soldier(c);
+            var run = Start(c);
+            var max = Runs.MaxHp(s);
+            // Whole: 5 of 5 → 6 of 6.
+            run.Hp[s.Id] = max;
+            s.StatPoints = 4;
+            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
+            Assert.Equal((max + 1, max + 1), (Runs.MaxHp(s), run.Hp[s.Id]));
+            // Hurt: the damage kept (2 points for the second unit, 3 in all as the contract's table).
+            run.Hp[s.Id] = max - 1;
+            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
+            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
+            Assert.Equal((max + 2, max), (Runs.MaxHp(s), run.Hp[s.Id]));
+            // Another characteristic leaves it.
+            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Aim });
+            Assert.Equal(max, run.Hp[s.Id]);
+            // A cell of health (Fondista, +1) too.
+            s.SkillPoints = 1000;
+            s.Board = Board.Cells.Select((x) => x.Id).Where((id) => id != "longRunner").ToList();
+            var before = Runs.MaxHp(s);
+            Ok(c, new UnlockCommand { Soldier = s.Id, Cell = "longRunner" });
+            Assert.Equal((before + 1, max + 1), (Runs.MaxHp(s), run.Hp[s.Id]));
+        }
+
         [Fact(DisplayName = "0.14.23 › the board takes a run's soldier's skill points, not its bars")]
         public void TheBoardTakesThePoints()
         {

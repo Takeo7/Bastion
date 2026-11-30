@@ -640,7 +640,8 @@ namespace Bastion.Engine
                     // A run's soldier by its points (0.14.23, Characteristics), one of before by its bars.
                     var blocked = s.SkillPoints != null ? Bars.UnlockBlocker(s.SkillPoints.Value, s.Board, m.Cell, Characteristics.Texts.SkillPointsWon) : Bars.UnlockBlocker(s.Skills, s.Board, m.Cell);
                     if (blocked != null) return CampaignResult.Failure(blocked);
-                    s.Board.Add(m.Cell);
+                    // Cuadro 228: a cell of health raises the health it has in a run too, keeping the damage.
+                    Gears.KeepDamage(c, new[] { s }, () => s.Board.Add(m.Cell));
                     Log(c, $"{s.Name} aprende {Board.BoardCells[m.Cell].Name}.", LogTones.Good);
                     return CampaignResult.Success();
                 }

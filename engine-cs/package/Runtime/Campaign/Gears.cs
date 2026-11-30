@@ -355,9 +355,9 @@ namespace Bastion.Engine
 
         /// <summary>
         /// Runs a change of kits during a run so each soldier keeps the damage they had: a vest put on adds its health, one
-        /// taken off takes it (never below 1).
+        /// taken off takes it (never below 1). Also a point or a cell of health (cuadro 228: 5 of 5 → 6 of 6).
         /// </summary>
-        private static void KeepDamage(CampaignState c, IEnumerable<CampaignSoldier?> soldiers, Action change)
+        internal static void KeepDamage(CampaignState c, IEnumerable<CampaignSoldier?> soldiers, Action change)
         {
             var run = c.Run;
             var before = run == null ? new List<(CampaignSoldier S, int Max)>() : soldiers.Where((s) => s != null && run.Hp.ContainsKey(s.Id)).Distinct().Select((s) => (S: s!, Max: Runs.MaxHp(s!))).ToList();
