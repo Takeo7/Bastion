@@ -57,6 +57,9 @@ namespace Bastion.Net
         /// <summary>Connections without a seat at once: past these, a new one is closed as it comes.</summary>
         public const int MaxSeatless = 8;
 
+        /// <summary>N4: a player's `resumeAsk` goes to whoever holds the pause at most once this often; the rest are dropped.</summary>
+        public const long ResumeAskMs = 10_000;
+
         private sealed class Seat
         {
             public int Slot;
@@ -71,6 +74,10 @@ namespace Bastion.Net
             public bool Paused;
             /// <summary>The base screen this player is on (BaseViews), so a reconnecting partner sees it.</summary>
             public string? View;
+            /// <summary>N10: the stop picked on the run's map (the `mapPick` message); gone at each return to the base.</summary>
+            public string? Picked;
+            /// <summary>N4: when this player's last `resumeAsk` went to the partner (clock.Now); null, never.</summary>
+            public long? AskedAt;
         }
 
         /// <summary>A connection and the seat it took with its hello, if any.</summary>
@@ -557,6 +564,8 @@ namespace Bastion.Net
                     return BaseViews.All.Contains(m.View);
                 case BaseCursorMessage m:
                     return (m.Piece == null || Base.Pieces.ContainsKey(m.Piece)) && BaseTile(m.X, m.Y) && Turn(m.Rot);
+                case MapPickMessage m:
+                    return m.Node == null || Id(m.Node);
                 default:
                     return true;
             }
@@ -999,6 +1008,28 @@ namespace Bastion.Net
                     BroadcastRoom();
                     break;
                 }
+                case ResumeAskMessage _:
+                {
+                    // N4 (Arturo, 5/12): to whoever holds the mission paused, from their partner; a request, the pause stays theirs.
+                    if (phase != RoomPhases.Mission || seat.Paused) return;
+                    var now = clock.Now;
+                    if (seat.AskedAt != null && now - seat.AskedAt.Value < ResumeAskMs) return;
+                    var holders = seats.Where((s) => s != null && s != seat && s.Paused && s.Socket != null).ToList();
+                    if (holders.Count == 0) return;
+                    seat.AskedAt = now;
+                    say($"[room] {seat.Name} pide seguir.");
+                    foreach (var s in holders) Send(s!.Socket!, new ResumeAskedMessage { Slot = seat.Slot, Name = seat.Name });
+                    break;
+                }
+                case MapPickMessage m:
+                {
+                    // N10 (Arturo, 5/12): the stop picked on the run's map, for the partner's (PlayerInfo.Picked); on the base only.
+                    var node = phase == RoomPhases.Base ? m.Node : null;
+                    if (seat.Picked == node) return;
+                    seat.Picked = node;
+                    BroadcastRoom();
+                    break;
+                }
 
                 // ---- tactical
                 case AbandonMessage _:
@@ -1044,8 +1075,9 @@ namespace Bastion.Net
                 case CmdMessage m:
                 {
                     if (phase != RoomPhases.Mission || state == null) return;
-                    // Paused, nobody gives orders; answering the partner's call to evacuate is no order (nor is leaving: abandonAnswer).
-                    if (Paused() && !(m.Cmd is EvacAnswerCommand))
+                    // Paused, nobody gives orders; answering the partner's call to evacuate is no order (nor is leaving: abandonAnswer),
+                    // nor is arranging one's own pack (N6, Arturo, 5/12: it moves nothing of the fight; the rules say whose it is).
+                    if (Paused() && !(m.Cmd is EvacAnswerCommand) && !(m.Cmd is ItemCommand { Action: ItemActions.Arrange }))
                     {
                         Send(seat.Socket!, new RejectedMessage { Message = "La partida está en pausa: la orden no se ha hecho." });
                         return;
@@ -1147,6 +1179,9 @@ namespace Bastion.Net
             phase = RoomPhases.Base;
             mode = "campaign";
             Unpause();
+            // N10: a stop picked before the stage is no pick on the map it comes back to.
+            foreach (var s in seats)
+                if (s != null) s.Picked = null;
             BroadcastRoom();
             if (campaign != null) Broadcast(new CampaignMessage { State = campaign });
             Persist();
@@ -1486,7 +1521,10 @@ namespace Bastion.Net
             return by == null ? (int?)null : by == 0 ? 1 : 0;
         }
 
-        /// <summary>The wait ran out: the decision goes ahead, as if the partner had said yes.</summary>
+        /// <summary>
+        /// The wait ran out: the decision goes ahead, as if the partner had said yes; but a return home (J02, cuadro 232 of
+        /// 5/12: «si vence, sigue la expedición»), which goes as if its proposer had taken it back.
+        /// </summary>
         private void AnswerForPartner(string kind, string key)
         {
             if (!waits.TryGetValue(kind, out var wait) || wait.Key != key) return;
@@ -1507,7 +1545,22 @@ namespace Bastion.Net
             // Nobody here: it waits for whoever comes back (Join starts the clock again).
             if (kind == DeadlineKinds.Proposal && ConnectedSlots().Count == 0) return;
             var waited = kind == DeadlineKinds.Proposal ? Waited() : null;
-            if (waited != null && campaign != null && campaignRules != null)
+            bool? accepted = null;
+            var told = false;
+            if (waited != null && waited.Action is EndRunAction && campaign != null && campaignRules != null)
+            {
+                // Taken back, not turned down (a «no» would log «Propuesta rechazada»): the run goes on. Both hear it ran out
+                // before the campaign without it, so a screen knows why it went the moment it does (UI's J02, 5/12).
+                var partner = waited.By == 0 ? 1 : 0;
+                Broadcast(new DeadlineMessage { Kind = kind, Ms = null, Expired = true, Accepted = false });
+                var result = campaignRules.ExecuteCampaignCommand(campaign, new WithdrawCommand(), waited.By, ConnectedSlots(), rng);
+                told = true;
+                say($"[room] Propuesta de volver sin respuesta: sigue la expedición{(result.Ok ? "" : $" ({result.Error})")}.");
+                store.Log($"[campaña] Propuesta sin respuesta de {seats[partner]?.Name ?? $"el puesto {partner + 1}"}: {waited.Text}, sigue la expedición{(result.Ok ? "" : $" ({result.Error})")}");
+                Broadcast(new CampaignMessage { State = campaign });
+                Persist();
+            }
+            else if (waited != null && campaign != null && campaignRules != null)
             {
                 // The partner's yes (with two ways pending, the gone one's to the way of whoever stays: Runs.Vote).
                 var partner = waited.By == 0 ? 1 : 0;
@@ -1517,6 +1570,7 @@ namespace Bastion.Net
                 say($"[room] Propuesta sin respuesta: sigue adelante{(result.Ok ? "" : $" ({result.Error})")}.");
                 // In red.log too, to tell afterwards whether the room went ahead (Ana's notes of 2/11, #4).
                 store.Log($"[campaña] Propuesta sin respuesta de {seats[partner]?.Name ?? $"el puesto {partner + 1}"}: {text}, sigue adelante{(result.Ok ? "" : $" ({result.Error})")}");
+                accepted = true;
                 if (result.Ok && result.Launch) LaunchCampaignMission();
                 else Broadcast(new CampaignMessage { State = campaign });
                 Persist();
@@ -1526,6 +1580,7 @@ namespace Bastion.Net
                 var partner = state.EvacCall.By == 0 ? 1 : 0;
                 var result = rules.ExecuteCommand(state, new EvacAnswerCommand { Accept = true }, partner, ActiveSlots(), rng);
                 say($"[room] Evacuación sin respuesta: sale el autobús{(result.Ok ? "" : $" ({result.Error})")}.");
+                accepted = true;
                 if (result.Ok)
                 {
                     Broadcast(new EventsMessage { Events = result.Events ?? new List<GameEvent>(), Seq = state.Seq, By = null });
@@ -1539,13 +1594,14 @@ namespace Bastion.Net
                 var leave = mode != "campaign" || Rules.AbandonAllowed(state);
                 var events = rules.AnswerAbandon(state, partner, leave);
                 say(leave ? "[room] Abandono sin respuesta: se abandona la misión." : "[room] Abandono sin respuesta: en campaña no se abandona.");
+                accepted = leave;
                 if (events.Count > 0)
                 {
                     Broadcast(new EventsMessage { Events = events, Seq = state.Seq, By = null });
                     AfterTactical();
                 }
             }
-            Broadcast(new DeadlineMessage { Kind = kind, Ms = null });
+            if (!told) Broadcast(new DeadlineMessage { Kind = kind, Ms = null, Expired = accepted != null ? true : (bool?)null, Accepted = accepted });
             CheckWaits();
         }
 
@@ -1614,7 +1670,7 @@ namespace Bastion.Net
             var now = clock.Now;
             return seats
                 .Where((s) => s != null)
-                .Select((s) => new PlayerInfo { Slot = s!.Slot, Name = s.Name, Color = PlayerColors[s.Slot], Connected = s.Socket != null, Away = s.Away ? true : (bool?)null, Paused = s.Paused ? true : (bool?)null, GraceMs = GraceLeft(s, now) })
+                .Select((s) => new PlayerInfo { Slot = s!.Slot, Name = s.Name, Color = PlayerColors[s.Slot], Connected = s.Socket != null, Away = s.Away ? true : (bool?)null, Paused = s.Paused ? true : (bool?)null, Picked = phase == RoomPhases.Base ? s.Picked : null, GraceMs = GraceLeft(s, now) })
                 .ToList();
         }
 

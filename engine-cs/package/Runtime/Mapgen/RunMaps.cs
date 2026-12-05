@@ -19,6 +19,13 @@ namespace Bastion.Engine
         public static readonly IReadOnlyList<int> NearWalk = new[] { 26, 34 };
         /// <summary>A way out's bus further than this from the squad is not near (AvenueEvac): the evacuation is carved instead.</summary>
         private const int NearMost = 40;
+        /// <summary>
+        /// N19 (Arturo, 5/12: «donde apareces ahí está la lata también»): La Lata's walk from where the squad comes in with
+        /// GenOptions.EvacAtEntry, in steps, as NearWalk's; with its bus standing, EntryMost at most. Where nothing fits so near,
+        /// NearWalk's.
+        /// </summary>
+        public static readonly IReadOnlyList<int> EntryWalk = new[] { 2, 6 };
+        private const int EntryMost = 12;
         /// <summary>How many of the best places NearEvac and AvenueEvac weigh with the bus standing (WalkWith), best first.</summary>
         private const int NearTries = 24;
 
@@ -36,6 +43,24 @@ namespace Bastion.Engine
             return reached.Count > 0 ? reached.Min() : -1;
         }
 
+        /// <summary>The tiles, at most, a La Lata at the entry may shut off from the squad besides its own (KeepsWay): a pocket behind it.</summary>
+        private const int EntryShut = 12;
+
+        /// <summary>
+        /// N19: whether, with La Lata's `bus` standing where the squad comes in, the squad still gets out of there: it reaches
+        /// as many tiles as without it, but the bus's own and EntryShut more (a bus parked across the street it came in by
+        /// shut it in a corner, and a Rescate's building out of reach fell back to a Limpieza).
+        /// </summary>
+        private static bool KeepsWay(Canvas c, List<Vec2> bus)
+        {
+            var before = StepsFrom(c, new List<Vec2> { c.Squad }).Count((n) => n >= 0);
+            var kept = bus.Where((p) => c.In(p.X, p.Y)).Select((p) => (I: c.I(p.X, p.Y), K: c.Tiles[c.I(p.X, p.Y)])).ToList();
+            foreach (var (i, _) in kept) c.Tiles[i] = TileKinds.High;
+            var after = StepsFrom(c, new List<Vec2> { c.Squad }).Count((n) => n >= 0);
+            foreach (var (i, k) in kept) c.Tiles[i] = k;
+            return after >= before - kept.Count - EntryShut;
+        }
+
         /// <summary>Whether `p` is on the squad's half of the map: nearer where it comes in than the point across the map from it.</summary>
         private static bool SquadHalf(Canvas c, Vec2 p)
         {
@@ -43,19 +68,27 @@ namespace Bastion.Engine
             return Dist(p, c.Squad) <= Dist(p, across);
         }
 
-        /// <summary>How far a walk of `n` steps is off NearWalk: 0 inside it.</summary>
-        private static int OffNear(int n) => n < NearWalk[0] ? NearWalk[0] - n : n > NearWalk[1] ? n - NearWalk[1] : 0;
+        /// <summary>How far a walk of `n` steps is off NearWalk (EntryWalk with `entry`): 0 inside it.</summary>
+        private static int OffNear(int n, bool entry = false)
+        {
+            var walk = entry ? EntryWalk : NearWalk;
+            return n < walk[0] ? walk[0] - n : n > walk[1] ? n - walk[1] : 0;
+        }
+
+        /// <summary>The longest walk to La Lata near (NearMost), or at the entry (EntryMost), with its bus standing.</summary>
+        private static int MostOf(bool entry) => entry ? EntryMost : NearMost;
 
         /// <summary>
         /// La Lata near (GenOptions.EvacNear) where there is no way out for it near enough (AvenueEvac): a 3 × 3 evacuation
-        /// cleared outdoors on the ground, on the squad's half, at NearWalk on foot from where it comes in, where its bus has
-        /// room beside it (ParkBus); in the walk, the one with least to clear, then the nearest its middle. Empty if nowhere:
-        /// then the map's own, as before.
+        /// cleared outdoors on the ground, on the squad's half, at NearWalk on foot from where it comes in (EntryWalk with
+        /// `entry`: GenOptions.EvacAtEntry), where its bus has room beside it (ParkBus); in the walk, the one with least to
+        /// clear, then the nearest its middle. Empty if nowhere: then the map's own, as before.
         /// </summary>
-        private static List<Vec2> NearEvac(Canvas c)
+        private static List<Vec2> NearEvac(Canvas c, bool entry = false)
         {
             var steps = StepsFrom(c, new List<Vec2> { c.Squad });
-            var mid = (NearWalk[0] + NearWalk[1]) / 2;
+            var walk = entry ? EntryWalk : NearWalk;
+            var mid = (walk[0] + walk[1]) / 2;
             // What a zone round `p` would clear (CarveEvac's rule): -1 where it can't be.
             int Clearing(Vec2 p)
             {
@@ -74,12 +107,33 @@ namespace Bastion.Engine
                 .Where((t) => SquadHalf(c, t.P))
                 .Select((t) => (t.P, t.Steps, Clear: Clearing(t.P)))
                 .Where((t) => t.Clear >= 0)
-                .OrderBy((t) => OffNear(t.Steps))
+                .OrderBy((t) => OffNear(t.Steps, entry))
+                // N19: at the entry, by a road or track if there is one (Canvas.BusClear).
+                .ThenBy((t) => entry && c.BusClear ? -TilesIn(Rect(t.P.X - 3, t.P.Y - 3, 7, 7)).Count((q) => OnWay(c, q)) : 0)
                 .ThenBy((t) => t.Clear)
                 .ThenBy((t) => Math.Abs(t.Steps - mid))
                 .ThenBy((t) => c.I(t.P.X, t.P.Y))
                 .ToList();
-            return FirstEvac(c, spots.Select((t) => t.P), NearMost);
+            return FirstEvac(c, spots.Select((t) => t.P), MostOf(entry), entry);
+        }
+
+        /// <summary>
+        /// N19 (Producto and Arte, 5/12: La Lata at the entry went through trees, rocks and a house's corner, drawn longer than
+        /// its place): NearEvac at the entry with its place as long as the bus (TownBus, whatever La Lata comes: Setup.FitVehicle
+        /// cuts it), a tile round it open and on a road or track if there is one near (Canvas.BusClear). Empty where there is
+        /// none, the canvas as it was.
+        /// </summary>
+        private static List<Vec2> EntryEvac(Canvas c)
+        {
+            var (length, drawn) = (c.BusLength, c.BusDrawn);
+            c.BusLength = c.BusDrawn = TownBus[1];
+            c.BusClear = true;
+            var zone = NearEvac(c, true);
+            if (zone.Count > 0) return zone;
+            c.BusLength = length;
+            c.BusDrawn = drawn;
+            c.BusClear = false;
+            return zone;
         }
 
         /// <summary>
@@ -87,21 +141,22 @@ namespace Bastion.Engine
         /// kept: the evacuation; empty if none. With `most`, only where the walk to it with the bus standing is no longer
         /// (WalkWith), among the first NearTries with room.
         /// </summary>
-        private static List<Vec2> FirstEvac(Canvas c, IEnumerable<Vec2> centres, int? most = null)
+        private static List<Vec2> FirstEvac(Canvas c, IEnumerable<Vec2> centres, int? most = null, bool entry = false)
         {
             // A long place where one fits anywhere (Canvas.BusLength); else the old one where La Lata drawn on it stands clear of
             // walls (Canvas.BusDrawn); else the old one.
             var all = centres.ToList();
-            var zone = FirstEvacOf(c, all, most);
-            if (zone.Count > 0 || c.BusLength == BusL) return zone;
+            var zone = FirstEvacOf(c, all, most, entry);
+            // N19: at the entry, never shorter than the bus (Mapgen.EntryEvac).
+            if (zone.Count > 0 || c.BusLength == BusL || c.BusClear) return zone;
             c.BusLength = BusL;
-            zone = FirstEvacOf(c, all, most);
+            zone = FirstEvacOf(c, all, most, entry);
             if (zone.Count > 0 || c.BusDrawn == BusL) return zone;
             c.BusDrawn = BusL;
-            return FirstEvacOf(c, all, most);
+            return FirstEvacOf(c, all, most, entry);
         }
 
-        private static List<Vec2> FirstEvacOf(Canvas c, IEnumerable<Vec2> centres, int? most)
+        private static List<Vec2> FirstEvacOf(Canvas c, IEnumerable<Vec2> centres, int? most, bool entry = false)
         {
             var tries = 0;
             foreach (var p in centres)
@@ -113,7 +168,7 @@ namespace Bastion.Engine
                 {
                     if (++tries > NearTries) break;
                     var walk = WalkWith(c, zone, bus.Tiles);
-                    if (walk < 0 || walk > most) continue;
+                    if (walk < 0 || walk > most || entry && !KeepsWay(c, bus.Tiles)) continue;
                 }
                 foreach (var q in zone)
                 {

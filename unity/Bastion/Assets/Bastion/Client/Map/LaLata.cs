@@ -39,6 +39,39 @@ namespace Bastion.Client.Map
         public int Vehicle { get; private set; } = 3;
         /// <summary>Whether it is the motorbike: no doors, those aboard ride it in sight (Seat).</summary>
         public bool IsBike => Vehicle == Bike;
+        /// <summary>How long each vehicle's place is taken to be, in tiles (the engine's Setup.VehicleLength), and how wide over its plates.</summary>
+        static readonly float[] HoleLong = { 3, 4, 6, 9, 2 };
+        const float HoleWide = 2.4f;
+
+        /// <summary>
+        /// La Lata's place on the map (N19, agreed with Gameplay: the engine keeps its cover off it, the client what only it
+        /// draws): the middle of its bay (0.10.1's tiles, x east, z south), the way it heads, and half its length (the longer
+        /// of the vehicle's and the bay's) and half its width. Null without a bay.
+        /// </summary>
+        public static (Vector2 mid, Vector2 along, float halfLong, float halfWide)? Hole(Bastion.Engine.GameState s)
+        {
+            var bay = s?.Mission?.EvacBus;
+            if (bay?.Tiles == null || bay.Tiles.Count == 0) return null;
+            float x = 0, z = 0;
+            foreach (var t in bay.Tiles)
+            {
+                x += t.X + 0.5f;
+                z += t.Y + 0.5f;
+            }
+            var d = Bastion.Engine.Grid.Dirs4[((bay.Heading % 4) + 4) % 4];
+            int vehicle = Mathf.Clamp(s.Vehicle ?? 3, 0, HoleLong.Length - 1);
+            return (new Vector2(x / bay.Tiles.Count, z / bay.Tiles.Count), new Vector2(d.X, d.Y), Mathf.Max(HoleLong[vehicle], bay.Tiles.Count / 2f) / 2, HoleWide / 2);
+        }
+
+        /// <summary>Whether (x, z) (tiles) is in La Lata's place, or within `margin` of it.</summary>
+        public static bool InHole((Vector2 mid, Vector2 along, float halfLong, float halfWide)? hole, double x, double z, double margin)
+        {
+            if (hole == null) return false;
+            var h = hole.Value;
+            double px = x - h.mid.x, pz = z - h.mid.y;
+            return Math.Abs(px * h.along.x + pz * h.along.y) <= h.halfLong + margin && Math.Abs(-px * h.along.y + pz * h.along.x) <= h.halfWide + margin;
+        }
+
         /// <summary>Its length and width, in tiles (once built; the bus's until then).</summary>
         public float Length => built ? size.z / Tile : 7;
         public float Width => built ? size.x / Tile : 1.7f;
@@ -258,7 +291,10 @@ namespace Bastion.Client.Map
         public (Vector3 left, Vector3 right)? Grips()
         {
             if (!IsBike || body == null) return null;
-            return (body.transform.TransformPoint(new Vector3(-BikeGrip.x, BikeGrip.y, BikeGrip.z)), body.transform.TransformPoint(BikeGrip));
+            // (Left and right as the rider sat on it has them, Seat's facing: in a mission the map is mirrored across x and the
+            // body's own +x comes out on the rider's left; each hand went to the other's grip, the arms crossed, 5/12.)
+            Vector3 minus = body.transform.TransformPoint(new Vector3(-BikeGrip.x, BikeGrip.y, BikeGrip.z)), plus = body.transform.TransformPoint(BikeGrip);
+            return Vector3.Dot(plus - minus, body.transform.rotation * Vector3.right) >= 0 ? (minus, plus) : (plus, minus);
         }
 
         /// <summary>The right grip's middle, on its body (metres); the left one mirrored.</summary>

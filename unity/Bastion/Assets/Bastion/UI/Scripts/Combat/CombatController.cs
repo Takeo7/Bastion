@@ -1108,6 +1108,8 @@ namespace Bastion.UI.Combat
         void FingerOnMap()
         {
             bool tapped = GameInput.Tapped, held = GameInput.LongPressed, letGo = GameInput.LongReleased;
+            // Any finger down on the map lets «TU TURNO» go, a drag or a pinch too (Arturo's N5, 5/12; on the HUD: Banner).
+            if (Hud != null && GameInput.FingerDown) Hud.ReleaseBanner(true);
             // A mark held on the ground: its arrow follows the finger, and it is sent as the finger comes up (Arturo, 29/11).
             if (markFrom != null)
             {

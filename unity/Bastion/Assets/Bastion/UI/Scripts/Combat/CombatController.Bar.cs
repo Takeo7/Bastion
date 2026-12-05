@@ -465,6 +465,18 @@ namespace Bastion.UI.Combat
                 go.Description = null;
                 go.Reason = Lore.WoundedText.NotWithout(Unfound(hurt) ? null : hurt.Name);
             }
+            // N19 (Arturo, cuadro 236): not before its turn (Rules.LataLeavesOn; the engine's refusal after the wounded's): off,
+            // the turn on the key; everyone in, that it goes by itself as that turn begins. Not La Lata's «si salís ahora…».
+            else if (Rules.LataLeavesOn(s) is int leaves)
+            {
+                var all = Rules.AllAboard(s);
+                go.Enabled = false;
+                go.Active = false;
+                go.Cost = null;
+                go.Description = null;
+                go.Note = HudText.LataWait.Note(leaves);
+                go.Reason = HudText.LataWait.Why(leaves, all);
+            }
             return new List<AbilityView> { go };
         }
     }

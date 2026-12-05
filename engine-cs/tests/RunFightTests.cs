@@ -442,6 +442,33 @@ namespace Bastion.Engine.Tests
             Refused(RunPack.Texts.NotWorn, s, Item(u, ItemActions.Equip, InPack(s, u, GearKinds.Mags, null, 2, 0).Id));
         }
 
+        [Fact(DisplayName = "0.14.26 › one's own pack arranged in the other player's turn, and nothing else (N6)")]
+        public void ArrangeInTheirTurn()
+        {
+            var (_, s) = Fight();
+            var mine = Squaddie(s);
+            var theirs = Squaddie(s, 1);
+            theirs.Owner = 1;
+            s.Command = 0;
+            var both = new[] { 0, 1 };
+            CommandResult As1(Command cmd) => Rules.ExecuteCommand(s, cmd, 1, both, new Rng(3));
+            var med = InPack(s, theirs, GearKinds.Medicine, null, 0, 0, 2);
+            Assert.True(As1(Item(theirs, ItemActions.Arrange, med.Id, 3, 2)).Ok);
+            Assert.Equal((3, 2), (theirs.Pack!.Items.Single((p) => p.Gear == med).X, theirs.Pack.Items.Single((p) => p.Gear == med).Y));
+            // The command stays with the one playing.
+            Assert.Equal(0, s.Command);
+            // Nothing else: not the floor, the kit, a medicine or the other's soldier.
+            Assert.Equal(RunPack.Texts.TheirTurn, As1(Item(theirs, ItemActions.Drop, med.Id)).Error);
+            Assert.Equal(RunPack.Texts.TheirTurn, As1(Item(theirs, ItemActions.Use, med.Id)).Error);
+            var pistol = Made(s, GearKinds.Weapon, FoundWeaponIds.Pistol);
+            theirs.Kit!.Pistol = pistol;
+            RunPack.Refit(theirs, KitSlots.Pistol, null, pistol);
+            Assert.Equal(RunPack.Texts.TheirTurn, As1(Item(theirs, ItemActions.Arrange, pistol.Id, 0, 1)).Error);
+            var other = InPack(s, mine, GearKinds.Medicine, null, 0, 0);
+            Assert.Equal("Es de la escuadra del otro jugador.", As1(Item(mine, ItemActions.Arrange, other.Id, 3, 2)).Error);
+            Assert.Equal("Tiene el mando el otro jugador: espera a que te lo ceda.", As1(new DoneCommand { Unit = theirs.Id }).Error);
+        }
+
         [Fact]
         public void ArrangeIsFree()
         {

@@ -1588,6 +1588,8 @@ namespace Bastion.Engine
                     Siege = m.Siege != null ? new Siege { Hold = m.Siege.Hold } : null,
                     Awake = m.Awake,
                     HordeFrom = m.HordeFrom,
+                    ArrivalNoise = m.ArrivalNoise,
+                    Opener = m.Opener,
                     Stretcher = m.Stretcher,
                     HoldUntil = m.HoldUntil,
                     HordeSide = m.HordeSide,

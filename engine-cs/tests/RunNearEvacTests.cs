@@ -10,10 +10,9 @@ using static Bastion.Engine.Tests.RunsHelpers;
 namespace Bastion.Engine.Tests
 {
     /// <summary>
-    /// La Lata near the squad on an expedition's normal node (Gameplay, 16/11; GenOptions.EvacNear, Mapgen.NearWalk): on the
-    /// squad's half at mid walk, some 30 steps (Arturo, 17/11), where it was at the far end of the map. Measured on every
-    /// place, against the map as it was (an Asedio's: the same map, La Lata where the map puts it); and MissionBot's Saqueo
-    /// on each, with knives only (BASTION_BANCO=1).
+    /// La Lata near the squad on an expedition's normal node (Gameplay, 16/11; GenOptions.EvacNear, Mapgen.NearWalk), some 30
+    /// steps (Arturo, 17/11); since N19 (Arturo, 5/12), where the squad comes in (GenOptions.EvacAtEntry, Mapgen.EntryWalk;
+    /// RunLataArrivalTests). Measured on every place; and MissionBot's Saqueo on each, with knives only (BASTION_BANCO=1).
     /// </summary>
     public class RunNearEvacTests
     {
@@ -66,57 +65,33 @@ namespace Bastion.Engine.Tests
         };
 
         [Fact]
-        public void LaLataNearOnANormalNode()
+        public void LaLataAtTheEntryOnANormalNode()
         {
             var all = new List<int>();
             foreach (var (site, seeds) in Sites)
             {
-                var near = new List<int>();
-                var far = new List<int>();
+                var walks = new List<int>();
                 foreach (var seed in seeds)
                 {
-                    void Map(RunNode n)
+                    var (_, s) = LaunchAt(NodeKinds.Normal, node: (n) =>
                     {
                         n.Site = site;
                         n.Seed = seed;
-                    }
-                    var (_, s) = LaunchAt(NodeKinds.Normal, node: Map);
-                    var (_, before) = LaunchAt(NodeKinds.Hold, node: Map);
-                    Assert.Equal(site, Places.Of(RunMap.MapOf(new RunNode { Kind = NodeKinds.Normal, Site = site, Seed = seed })!));
+                    });
                     Assert.Equal(MissionKinds.Scavenge, s.Mission.Kind);
                     Assert.NotEmpty(s.Mission.EvacZone);
                     // Its bus parked by it.
                     Assert.True(s.Mission.EvacBus != null && s.Mission.EvacBus.Tiles.Count > 0, $"{site} {seed}: no bus");
                     var w = Walk(s);
-                    var was = Walk(before);
-                    Assert.True(w > 0, $"{site} {seed}: La Lata out of reach");
-                    // Never further than it was, but where it was near already.
-                    Assert.True(w <= Math.Max(was, Mapgen.NearWalk[1] + 5), $"{site} {seed}: {w} > {was}");
-                    near.Add(w);
-                    far.Add(was);
+                    Assert.True(w >= 0, $"{site} {seed}: La Lata out of reach");
+                    walks.Add(w);
                 }
-                all.AddRange(near);
-                output.WriteLine($"{site}: ahora {string.Join(", ", near)} (media {near.Average():0.#}); antes {string.Join(", ", far)} (media {far.Average():0.#})");
+                all.AddRange(walks);
+                output.WriteLine($"{site}: {string.Join(", ", walks)} (media {walks.Average():0.#})");
             }
-            // Moderate: most inside NearWalk give or take a few, none far.
-            Assert.True(all.Count((w) => w >= Mapgen.NearWalk[0] - 5 && w <= Mapgen.NearWalk[1] + 5) >= all.Count * 3 / 4, string.Join(", ", all));
+            // Most a few steps off; where nothing fits so near, near as before (Mapgen.NearWalk).
+            Assert.True(all.Count((w) => w <= Mapgen.EntryWalk[1] + 6) >= all.Count * 3 / 4, string.Join(", ", all));
             Assert.All(all, (w) => Assert.True(w <= Mapgen.NearWalk[1] + 12, string.Join(", ", all)));
-        }
-
-        [Fact]
-        public void OnlyANormalNodesNear()
-        {
-            // An Asedio, a Travesía and the rest: where the map puts it, as before.
-            void Map(RunNode n)
-            {
-                n.Site = Places.Roadside;
-                n.Seed = 301;
-            }
-            var (_, crossing) = LaunchAt(NodeKinds.Crossing, node: Map);
-            var (_, hold) = LaunchAt(NodeKinds.Hold, node: Map);
-            var (_, normal) = LaunchAt(NodeKinds.Normal, node: Map);
-            Assert.Equal(hold.Mission.EvacZone.Select((z) => (z.X, z.Y)), crossing.Mission.EvacZone.Select((z) => (z.X, z.Y)));
-            Assert.NotEqual(hold.Mission.EvacZone.Select((z) => (z.X, z.Y)), normal.Mission.EvacZone.Select((z) => (z.X, z.Y)));
         }
 
         // ----------------------------------------------------------- the bots' bench

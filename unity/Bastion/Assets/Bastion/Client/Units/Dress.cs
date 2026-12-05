@@ -23,6 +23,15 @@ namespace Bastion.Client.Units
         /// <summary>SoldierPalette.SkinTones; −1 the dead's (a risen soldier).</summary>
         public int skin;
         public int hairColor;
+        /// <summary>What it wears in sight of its kit (Worn.Of: vest, belt, rucksack), in Worn's order; none unless Wearing says.</summary>
+        public string[] worn = System.Array.Empty<string>();
+
+        /// <summary>The same soldier wearing `kit` (Worn.Of's).</summary>
+        public Dress Wearing(string[] kit)
+        {
+            worn = kit ?? System.Array.Empty<string>();
+            return this;
+        }
 
         // 0.10.1's tables (syntyManifest.ts OUTFITS, HAIRS, FACES, BEARDS), in their order: `pick` goes by it. The 0.12.15's
         // outfits after them (Arturo, 9/11: Apocalypse Survivors' rucksacks, Modern Police's gear, Modern Civilians' street
@@ -222,7 +231,7 @@ namespace Bastion.Client.Units
         }
 
         /// <summary>The same soldier, the same model (wardrobe.ts dressKey).</summary>
-        public string Key => string.Join("|", outfit, sex, build, face, hair, beard, headwear, skin, hairColor);
+        public string Key => string.Join("|", outfit, sex, build, face, hair, beard, headwear, skin, hairColor, string.Join(",", worn));
 
         /// <summary>wardrobe.ts pick: FNV-1a of the seed's UTF-16 code units, as JavaScript's 32-bit integers.</summary>
         static T Pick<T>(T[] list, string seed)

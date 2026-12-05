@@ -591,7 +591,19 @@ namespace Bastion.Engine
 
         // -------------------------------------------------------------------- use
 
-        /// <summary>Why `slot` can't give that medicine to that soldier (UseGearCommand): only between nodes.</summary>
+        /// <summary>
+        /// What a medicine heals between nodes (UseGearCommand): a medicine Content.MedicineHeal; a first-aid kit of the belt
+        /// (J01, Arturo 5/12: «curarse desde el mapa de expedición») its uses at once, as many times Content.MedkitHeal as it
+        /// has in a fight (8): out of a fight a kit's uses aren't kept one by one, so it goes whole. 0: not one.
+        /// </summary>
+        public static int HealOf(Gear g)
+        {
+            if (g.Kind == GearKinds.Medicine) return Content.MedicineHeal;
+            if (g.Kind == GearKinds.Item && g.Type == ItemIds.FirstAid && Content.Items[ItemIds.FirstAid].Charges is { } uses && uses.TryGetValue(ChargeIds.FirstAid, out var n)) return n * Content.MedkitHeal;
+            return 0;
+        }
+
+        /// <summary>Why `slot` can't give that medicine (or first-aid kit: HealOf) to that soldier (UseGearCommand): only between nodes.</summary>
         public static string? UseGearRefusal(CampaignState c, int slot, IReadOnlyList<int> connected, UseGearCommand cmd)
         {
             var error = Busy(c);
@@ -601,19 +613,19 @@ namespace Bastion.Engine
             if (med == null) return RunTexts.NoGear;
             error = ReachOf(c, slot, connected, med.Soldier, med.Trunk);
             if (error != null) return error;
-            if (med.Gear.Kind != GearKinds.Medicine) return RunTexts.NotUsable;
+            if (HealOf(med.Gear) <= 0) return RunTexts.NotUsable;
             var patient = c.Soldiers.FirstOrDefault((x) => x.Id == cmd.Soldier && x.Alive);
             error = patient == null ? RunTexts.NoSoldier : Reach(c, slot, connected, patient);
             if (error != null) return error;
             return Runs.HpOf(c, patient!) >= Runs.MaxHp(patient!) ? RunTexts.FullHealth : null;
         }
 
-        /// <summary>UseGearCommand, once UseGearRefusal has let it: +3 health (Content.MedicineHeal), up to the most.</summary>
+        /// <summary>UseGearCommand, once UseGearRefusal has let it: +3 health (Content.MedicineHeal), +8 with a first-aid kit (HealOf), up to the most; one of them spent.</summary>
         public static void Use(CampaignState c, UseGearCommand cmd)
         {
             var med = Find(c, cmd.Gear)!;
             var patient = c.Soldiers.First((x) => x.Id == cmd.Soldier);
-            c.Run!.Hp[patient.Id] = Math.Min(Runs.MaxHp(patient), Runs.HpOf(c, patient) + Content.MedicineHeal);
+            c.Run!.Hp[patient.Id] = Math.Min(Runs.MaxHp(patient), Runs.HpOf(c, patient) + HealOf(med.Gear));
             med.Gear.Count -= 1;
             if (med.Gear.Count <= 0) Lift(med);
         }

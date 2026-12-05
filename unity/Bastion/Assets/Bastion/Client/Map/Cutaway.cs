@@ -349,10 +349,14 @@ namespace Bastion.Client.Map
                 point.y += 0.9f;
                 return (tx, ty, point);
             }
+            // (Not in the building of the one acting or followed: its storey is the one shown there, CutFocus.acting. With a
+            // partner acting on another storey of a house, the pointer over that house took it down to the player's own
+            // level, and back as it left: Arturo's J05 of 5/12, «la vista cambia de planta con solo mover el ratón»; UI's.)
+            int actingAt = focus.acting != null && s.Units.FirstOrDefault(u => u.Id == focus.acting) is Unit who ? plan.At(new Vec2 { X = who.Pos.X, Y = who.Pos.Y }) : -1;
             // The cursor first: the storey under it is the one the player looks at in that building.
             // (On a map that is one building, H9, not over what is not found yet: the pointer over the shed from the strip
             // took its front down onto an inside all dark. Over what is found, or out of doors, as ever.)
-            if (focus.hover != null && !roofs && (found == null || plan.At(new Vec2 { X = focus.hover.X, Y = focus.hover.Y }) < 0 || found.Contains((focus.hover.Z * s.Height + focus.hover.Y) * s.Width + focus.hover.X)))
+            if (focus.hover != null && !roofs && (found == null || plan.At(new Vec2 { X = focus.hover.X, Y = focus.hover.Y }) < 0 || found.Contains((focus.hover.Z * s.Height + focus.hover.Y) * s.Width + focus.hover.X)) && (actingAt < 0 || plan.At(new Vec2 { X = focus.hover.X, Y = focus.hover.Y }) != actingAt))
             {
                 var p = focus.hover;
                 Within(p.X, p.Y, p.Z, true);

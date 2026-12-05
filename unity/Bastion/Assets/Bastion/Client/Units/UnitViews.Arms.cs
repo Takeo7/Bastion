@@ -275,10 +275,12 @@ namespace Bastion.Client.Units
             var chest = a.GetBoneTransform(HumanBodyBones.UpperChest) != null ? HumanBodyBones.UpperChest : HumanBodyBones.Chest;
             var s3 = In(chest);
             // (Over a rucksack, out behind it: SoldierMarks.pack; Arturo, 9/11, the 0.12.15's rucksacks: never through it.)
-            float pack = body.GetComponent<SoldierMarks>() is SoldierMarks marks ? marks.pack : 0;
+            var worn = body.GetComponent<SoldierMarks>();
+            float pack = worn != null ? worn.pack : 0;
             float back = Mathf.Max(0.11f, pack + PackGap);
             // (Over a padded vest, out by PaddedGap: F-18, part 2.)
-            if (outfit != null && PaddedBacks.Contains(outfit) && pack + PackGap <= 0.11f) back += PaddedGap;
+            // (And over a vest of its kit, N15: the outfits that had one of their own have another torso since.)
+            if (((outfit != null && PaddedBacks.Contains(outfit)) || (worn != null && worn.padded)) && pack + PackGap <= 0.11f) back += PaddedGap;
             Hang(MainCarry, chest, new Vector3(0, s3.y + 0.02f, s3.z - back), new Vector3(0.45f, 0.9f, 0), new Vector3(0, 0, -1));
             var hipR = In(HumanBodyBones.RightUpperLeg);
             Hang(SidearmCarry, HumanBodyBones.RightUpperLeg, new Vector3(hipR.x + 0.075f, hipR.y - HolsterDrop, hipR.z + 0.01f), new Vector3(0, -1, 0.1f), new Vector3(0, 0, 1));
@@ -304,7 +306,7 @@ namespace Bastion.Client.Units
         /// bulk (BodyBulk, [espalda] line=) they come out no deeper than others (2–5 cm), so the card's list and a gap found
         /// in the photos (CombatLab.Trajes, paso filo). BASTION_HOLGURA_CHALECO=m for the labs (0, as before).
         /// </summary>
-        static readonly HashSet<string> PaddedBacks = new HashSet<string> { "civilian2", "civilian7" };
+        static readonly HashSet<string> PaddedBacks = new HashSet<string>();
         static readonly float PaddedGap = LabFloat("BASTION_HOLGURA_CHALECO", 0.04f);
 
         /// <summary>

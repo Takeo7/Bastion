@@ -53,10 +53,11 @@ namespace Bastion.Engine
             /// two sentences with their figures. And then (Arturo, 29/11: «Esquiva es que te den menos y Defensa que te hagan la
             /// mitad de daño»): the names swapped where the player sees them, the rules and the code's names as they were. So
             /// Defense (the code's, Unit.Defense) is shown as «Esquiva»: «Te dan menos veces. −10 a la puntería de quien te ataca.»
+            /// N13 (Arturo, 5/12): {+…} is painted green and {-…} red (UI strips the braces), where the sign alone misleads.
             /// </summary>
             public static string Defense(int n) => n > 0
-                ? $"Te dan menos veces. −{n} a la puntería de quien te ataca."
-                : n < 0 ? $"Te dan más veces. +{-n} a la puntería de quien te ataca."
+                ? $"Te dan menos veces. {{+−{n} a la puntería}} de quien te ataca."
+                : n < 0 ? $"Te dan más veces. {{-+{-n} a la puntería}} de quien te ataca."
                 : "Sin esquiva propia: cuentan la cobertura y «Cubrirse».";
             /// <summary>
             /// Dodge (the code's), shown as «Defensa» since 29/11; since the 0.14.23 (contract § 6) a percent off the damage of
@@ -66,7 +67,7 @@ namespace Bastion.Engine
                 ? $"Te duele menos. Cada golpe que te dan hace un {n} % menos de daño."
                 : "Sin defensa: se gana con los puntos de característica y en el tablero.";
             /// <summary>Armour in the same tone (cuadro 215): «Cada golpe te hace menos daño. −1 de daño a cada golpe que te llega.»</summary>
-            public static string Armor(int n) => n <= 0 ? "Sin blindaje: lo dan los chalecos." : $"Cada golpe te hace menos daño. −{n} de daño a cada golpe que te llega.";
+            public static string Armor(int n) => n <= 0 ? "Sin blindaje: lo dan los chalecos." : $"Cada golpe te hace menos daño. {{+−{n} de daño}} a cada golpe que te llega.";
             /// <summary>The line under either: what they count against (Rules.Damage's `guarded`: Defensa against blasts too).</summary>
             public const string Against = "Valen contra disparos, golpes y mordiscos; la defensa, también contra explosiones. No contra el fuego ni las caídas.";
         }
@@ -87,8 +88,8 @@ namespace Bastion.Engine
                 [StatIds.Guard] = $"Te duele menos: cada golpe que te dan hace ese % menos de daño, después del blindaje. También las explosiones; el fuego y las caídas, no. Como mucho, {Characteristics.GuardMax} %.",
                 [StatIds.Will] = "Protege del grito del Chillón: con más voluntad, es menos probable que te desoriente o te asuste.",
                 [StatIds.Luck] = "Cuando un registro encuentra algo, probabilidad de encontrar algo más.",
-                [StatIds.Hp] = "La salud más alta del soldado. Si llega a 0, cae.",
-                [StatIds.Move] = "Puntos de movimiento de cada turno: cada casilla cuesta uno. Moverse no gasta acciones.",
+                [StatIds.Hp] = "La salud más alta del soldado. Si llega a 0, cae. No se sube con puntos: solo con habilidades.",
+                [StatIds.Move] = "Puntos de movimiento de cada turno: cada casilla cuesta uno. Moverse no gasta acciones. No se sube con puntos: solo con habilidades.",
                 ["ap"] = $"Acciones de cada turno: {Content.ApPerTurn}, y {Content.ApPerTurn + 1} desde Veterano. No se suben con puntos.",
                 ["armor"] = "Resta su número al daño de cada golpe. Solo lo dan los chalecos: 1, y 2 el de placas.",
             };

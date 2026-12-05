@@ -75,6 +75,27 @@ namespace Bastion.Engine.Tests
             }
         }
 
+        [Fact(DisplayName = "0.14.26 › a police station's cells found from the corridor, through the bars (N14)")]
+        public void CellsSeenFromTheCorridor()
+        {
+            foreach (var seed in Seeds)
+            {
+                var (_, s) = At(Places.Police, NodeKinds.Normal, seed);
+                var cells = s.Interiors!.Single().Rooms.Where((r) => r.Use == PoliceUses.Cells && r.Z == 0).ToList();
+                Assert.NotEmpty(cells);
+                // A tile of the corridor two from a cell's bars: walking by, not stopped at them.
+                var cell = cells[0];
+                var bar = Enumerable.Range(0, s.Width * s.Height).Select((i) => Grid.PosOf(s, i)).First((p) => s.Tiles[p.Y * s.Width + p.X] == TileKinds.Bars
+                    && p.X >= cell.X - 1 && p.X <= cell.X + cell.W && p.Y >= cell.Y - 1 && p.Y <= cell.Y + cell.H);
+                var away = Grid.Dirs4.Select((d) => new Pos { X = bar.X + 2 * d.X, Y = bar.Y + 2 * d.Y, Z = 0 })
+                    .First((p) => Grid.InBounds(s, p.X, p.Y) && !(p.X >= cell.X && p.Y >= cell.Y && p.X < cell.X + cell.W && p.Y < cell.Y + cell.H) && Grid.IsWalkable(s.Tiles[p.Y * s.Width + p.X]));
+                var inside = new Pos { X = cell.X, Y = cell.Y, Z = 0 };
+                Assert.True(Buildings.Hidden(s, inside), $"{seed}: the cell known from the start");
+                Buildings.Discover(s, away, false);
+                Assert.False(Buildings.Hidden(s, inside), $"{seed}: the cell behind {bar.X},{bar.Y} not found from {away.X},{away.Y}");
+            }
+        }
+
         [Fact]
         public void EveryRoomAndLaLataAreReached()
         {
@@ -363,14 +384,15 @@ namespace Bastion.Engine.Tests
                 Assert.Equal(9, site.Dressing.Count((d) => d.Kind == PlazaDetailKinds.ShopSign));
                 Assert.Contains(site.Dressing, (d) => d.Kind == PlazaDetailKinds.Planter);
                 Assert.Contains(site.Dressing, (d) => d.Kind == PlazaDetailKinds.Popcorn);
-                // La Lata on the access street, the squad at its other end; every shop and La Lata reached, nothing out of play.
+                // La Lata where the squad comes in (N19; before, on the access street at its other end); every shop and La Lata
+                // reached, nothing out of play.
                 var reached = Reached(s);
                 var ground = s.Ground!;
                 Assert.All(reached.Where((n) => n < s.Width * s.Height), (n) => Assert.NotEqual(4, ground[n]));
                 Assert.All(site.Rooms, (r) => Assert.Contains(Enumerable.Range(r.Y, r.H).SelectMany((y) => Enumerable.Range(r.X, r.W).Select((x) => y * s.Width + x)), reached.Contains));
                 Assert.All(s.Mission.EvacZone, (z) => Assert.Contains((int)z.Y * s.Width + (int)z.X, reached));
                 Assert.NotNull(s.Mission.EvacBus);
-                Assert.InRange(RunNearEvacTests.Walk(s), 20, 40);
+                Assert.InRange(RunNearEvacTests.Walk(s), 0, Mapgen.EntryWalk[1] + 6);
             }
         }
 
@@ -525,7 +547,7 @@ namespace Bastion.Engine.Tests
                 Assert.All(site.Rooms.Where((r) => r.Use != CampUses.Toilets), (r) => Assert.Contains(Enumerable.Range(r.Y, r.H).SelectMany((y) => Enumerable.Range(r.X, r.W).Select((x) => y * s.Width + x)), reached.Contains));
                 Assert.All(s.Mission.EvacZone, (z) => Assert.Contains((int)z.Y * s.Width + (int)z.X, reached));
                 Assert.NotNull(s.Mission.EvacBus);
-                Assert.InRange(RunNearEvacTests.Walk(s), 20, 40);
+                Assert.InRange(RunNearEvacTests.Walk(s), 0, Mapgen.EntryWalk[1] + 6);
             }
         }
 

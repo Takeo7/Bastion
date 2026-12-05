@@ -1166,6 +1166,24 @@ namespace Bastion.Client.Net
             session?.Pause(on);
         }
 
+        /// <summary>
+        /// N4 (Arturo, 5/12): «Pedir que siga», to the partner who holds the mission paused (they hear ResumeAskedMessage).
+        /// A request only; the host passes on one every Room.ResumeAskMs at most.
+        /// </summary>
+        public void AskResume()
+        {
+            Send(new ResumeAskMessage());
+        }
+
+        /// <summary>
+        /// N10 (Arturo, 5/12): the stop this player picked on the run's map (its RunNode.Id), or null for none, for the
+        /// partner's map: the room says it in their PlayerInfo.Picked while on the base. No order; nothing changes.
+        /// </summary>
+        public void Pick(string? node)
+        {
+            Send(new MapPickMessage { Node = node });
+        }
+
         /// <summary>An order of the engine's for the host to play (in a `cmd`).</summary>
         public void Send(Command cmd)
         {

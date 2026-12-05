@@ -122,9 +122,16 @@ namespace Bastion.UI.Combat
             if (State == null) return "";
             var cmd = ItemOf(m);
             if (cmd == null) return HudText.Pack.NotThere;
-            if (!HasCommand()) return CommandLock();
+            if (!HasCommand()) return TheirTurn(cmd);
             return RunPack.Refusal(State, cmd, MySlot, ActiveSlots());
         }
+
+        /// <summary>
+        /// Why not in the partner's turn (N6, Arturo 5/12): in a run's soldiers' turn one's own pack arranged and nothing else,
+        /// the engine's why (Gameplay's: «En el turno del otro jugador solo puedes ordenar tu mochila.»), for a move and for a
+        /// thing's orders alike; else who holds the command.
+        /// </summary>
+        string TheirTurn(ItemCommand cmd) => State.ActiveTeam == Teams.Xcom && State.Run != null ? RunPack.TheirTurnRefusal(State, cmd, MySlot, ActiveSlots()) : CommandLock();
 
         public void GearMoved(GearMove m)
         {
@@ -141,7 +148,7 @@ namespace Bastion.UI.Combat
             var list = new List<GearActionView>();
             var u = UnitById(State, packUnit);
             var placed = u != null ? RunPack.InPack(u, gear) : null;
-            string Why(ItemCommand c) => !HasCommand() ? CommandLock() : RunPack.Refusal(State, c, MySlot, ActiveSlots());
+            string Why(ItemCommand c) => !HasCommand() ? TheirTurn(c) : RunPack.Refusal(State, c, MySlot, ActiveSlots());
             // The gun in hand or the pistol: each thing mounted on it, taken off into the pack (note 6).
             if (placed == null && u?.Kit != null && RunPack.SlotOf(u, gear) is string worn && (worn == KitSlots.Primary || worn == KitSlots.Pistol) && Gears.InSlot(u.Kit, worn)?.Mods is List<string> mods)
             {

@@ -1317,6 +1317,20 @@ namespace Bastion.Engine
             Emit(new NoiseEvent { Tile = Engine.Events.CopyPos(tile), Radius = radius, By = by?.Id, Heard = heard });
         }
 
+        /// <summary>
+        /// N19: an Asedio's La Lata come at its turn makes its noise (MissionState.ArrivalNoise, as far as it is heard), at its
+        /// zone, heard by the dead only, as it is at the start of any other stage (Setup.ArrivalHeard); not with the Motor
+        /// silencioso (none then).
+        /// </summary>
+        private void LataComes()
+        {
+            var radius = S.Mission.ArrivalNoise;
+            var at = Setup.LataTile(S);
+            if (radius == null || radius <= 0 || at == null || Over) return;
+            var heard = Setup.DeadHearing(S, at, radius.Value).Where((o) => !Engaged(o)).Select((o) => o.Id).ToList();
+            Emit(new NoiseEvent { Tile = at, Radius = radius.Value, Heard = heard });
+        }
+
         /// <summary>An alert enemy with a soldier in sight: a noise elsewhere doesn't turn its head.</summary>
         private bool Engaged(Unit o)
         {
@@ -1732,7 +1746,8 @@ namespace Bastion.Engine
             // Everyone alive of the squad inside La Lata (T24): it goes.
             if (S.Outcome == null && S.Mission.EvacDone != true && Rules.AllAboard(S))
             {
-                DepartEvac();
+                // N19 (cuadro 236): not before its turn; till then they wait in it, nobody wiped.
+                if (Rules.LataLeavesOn(S) == null) DepartEvac();
                 return;
             }
             if (Over) return;
@@ -1968,6 +1983,7 @@ namespace Bastion.Engine
             // An Asedio's La Lata come (T24; Red, 18/11): whoever waits on a tile of it gets in, as many as its seats.
             if (S.Mission.HoldUntil == turn + 1)
             {
+                LataComes();
                 foreach (var u in S.Units.Where((x) => x.Team == Teams.Xcom).ToList())
                 {
                     if (Over) break;
@@ -2004,10 +2020,13 @@ namespace Bastion.Engine
             }
         }
 
-        /// <summary>Players take turns opening the squad's turn, skipping one who isn't here or has nobody left.</summary>
+        /// <summary>
+        /// Players take turns opening the squad's turn, skipping one who isn't here or has nobody left; the first turn the
+        /// mission's opener's (J07, cuadro 232: MissionState.Opener; slot 0 without one).
+        /// </summary>
         public int OpeningCommander(int turn)
         {
-            var first = turn % 2 == 1 ? 0 : 1;
+            var first = ((S.Mission.Opener ?? 0) + turn + 1) % 2 == 0 ? 0 : 1;
             var order = new[] { first, first == 0 ? 1 : 0 };
             foreach (var slot in order) if (Connected.Contains(slot) && Fielded(slot)) return slot;
             foreach (var slot in order) if (Connected.Contains(slot)) return slot;
@@ -2500,6 +2519,8 @@ namespace Bastion.Engine
                 if (s.EvacCall?.By == ctx.Slot) return CommandResult.Failure("Ya has pedido evacuar: falta que conteste el otro jugador.");
                 // G23.3 El herido (Arturo, cuadro 73: «No se sale sin él»).
                 if (Rules.WoundedOut(s)) return CommandResult.Failure(Lore.WoundedText.NotWithout(s.Mission.SurvivorFound == true ? Rules.WoundedOf(s)?.Name : null));
+                // N19 (Arturo, cuadro 236): a run's La Lata, not before turn 3.
+                if (Rules.LataLeavesOn(s) is int leaves) return CommandResult.Failure($"{Lore.Bus.Name} no sale hasta el turno {leaves}."); // Lore: provisional
                 sim.CallEvac(ctx.Slot, u);
                 return CommandResult.Success(sim.Events);
             }
@@ -2514,6 +2535,14 @@ namespace Bastion.Engine
                 return CommandResult.Success(sim.Events);
             }
 
+            // N6 (0.14.26): one's own pack arranged in the other player's turn, free, the command left where it is.
+            if (!holds && cmd is ItemCommand tidy && s.Run != null)
+            {
+                var no = RunPack.TheirTurnRefusal(s, tidy, ctx.Slot, ctx.Connected);
+                if (no != null) return CommandResult.Failure(no);
+                sim.UseBackpack(tidy);
+                return CommandResult.Success(sim.Events);
+            }
             if (!holds) return CommandResult.Failure("Tiene el mando el otro jugador: espera a que te lo ceda.");
             // Down out of La Lata (T24): one aboard, an action, to a free tile of its zone; it plays on from there. With the
             // command, as any order: one aboard with actions has a turn (HasActions, OpeningCommander; Producto, 18/11).

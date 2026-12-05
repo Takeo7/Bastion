@@ -12,14 +12,14 @@ namespace Bastion.UI.Start
 {
     /// <summary>
     /// The start screen (Arturo's notes of 14/11, menu-inicial; 0.12.24), over Arte's scene. The main menu: BASTIÓN at the
-    /// top left and under it Continuar partida (with a game saved), Nueva partida, Partida multijugador, Ajustes and Salir
-    /// de Bastión, on a dark band fading into the scene. «Partida multijugador»: Alojar and, while a game is heard on the
+    /// top and under it Jugar, Ajustes and Salir (cuadro 234); «Jugar», Un jugador and Multijugador; «Un jugador», its
+    /// saved games between «Nueva partida» and «Volver». «Partida multijugador»: Alojar and, while a game is heard on the
     /// network, «Unirse a la partida de Ana»; nothing to type (0.14.17, Arturo: «Todo en local», no addresses). The name is
     /// asked before a new game (and before anything while there is none); a new game over a saved one is asked first.
     ///
     /// Red's NetLink does the rest (Continue, NewGame, Host, Join): each says at once what is wrong, else Joined or
     /// Failed come later; meanwhile the keys rest and a line at the foot says what goes on, and what went wrong.
-    /// «Continuar» and «Nueva partida» go straight to the base (NetLink.Opening; AppFlow keeps this screen up until
+    /// A saved game picked and «Nueva partida» go straight to the base (NetLink.Opening; AppFlow keeps this screen up until
     /// then). It never listens to NetLink.Message: what the host sends meanwhile waits there for the game.
     ///
     /// Behind it, Arte's MenuBackdrop: the road at dusk under the main menu, the crossroads from above under «Partida
@@ -47,14 +47,25 @@ namespace Bastion.UI.Start
         /// <summary>The main band's dark: solid to these shares of the width at the top and the foot, then clear over Band more.</summary>
         const float SolidTop = 0.3f, SolidFoot = 0.2f, Band = 0.2f;
 
-        enum Page { Menu, Name, Two, Saves }
+        /// <summary>
+        /// I01/N3 (Arturo, 5/12; cuadros 234 and 235): the main menu Jugar, Ajustes, Salir; «Jugar» Un jugador, Multijugador,
+        /// Volver; «Un jugador» its saved games in the column, as plates, under its heading, between «Nueva partida» and
+        /// «Volver» (none in the middle over the picture any more: «tapa media portada»). The room's host, Multijugador's the
+        /// same (RoomMenu).
+        /// </summary>
+        enum Page { Menu, Name, Two, Play, Solo }
+
+        /// <summary>«Jugar» (the two modes) and «Un jugador» (its saved games), their entries.</summary>
+        VisualElement playMenu, soloMenu;
+        StartLook.Entries playEntries, soloEntries;
+        SavesPicker soloSaves;
 
         VisualElement root;
         VisualElement fade, side, menu, cards, form, nameBox;
         TextField nameField;
-        Button continueKey, goKey, backKey;
+        Button goKey, backKey;
         /// <summary>
-        /// The main menu's five entries (cuadro 149, Arturo's picture): words with no plates, the chosen one on an amber brush
+        /// The main menu's entries (cuadro 149, Arturo's picture): words with no plates, the chosen one on an amber brush
         /// stroke, dark; one chosen always, by the pointer over it, the finger on it or the arrows; Intro presses it.
         /// </summary>
         StartLook.Entries menuEntries, twoEntries, formEntries;
@@ -102,7 +113,7 @@ namespace Bastion.UI.Start
         int formOpened = -10;
 
         /// <summary>
-        /// The game under way was opened from the main menu («Continuar», «Nueva partida»), not from «Multijugador»: its
+        /// The game under way was opened from «Un jugador» (a saved game, «Nueva partida»), not from «Multijugador»: its
         /// «Menú principal» goes back to the start screen, not to the room's menu (Arturo's note 9, 28/11; AppFlow).
         /// </summary>
         public static bool Solo;
@@ -112,15 +123,8 @@ namespace Bastion.UI.Start
 
         /// <summary>The name last played with (a preview's own).</summary>
         string KnownName => previewing && previewName != null ? previewName : link.LastName;
-        SavedCampaign previewSaved;
-        /// <summary>A capture's saved games («partidas»); null, NetLink's.</summary>
+        /// <summary>A capture's saved games («un-jugador»); null, NetLink's.</summary>
         List<SavedGame> previewGames;
-        /// <summary>
-        /// «Continuar»'s list (Arturo's note 6, 28/11): the games alone to go on with, picked, renamed or deleted (SavesPicker).
-        /// </summary>
-        SavesPicker saves;
-        /// <summary>How many games alone there are: «Continuar» with any (Red's lists read when they change, not every second).</summary>
-        int aloneGames;
         /// <summary>What the list says when it opens next: that it is full («Nueva partida» with five).</summary>
         string savesNote;
         /// <summary>The form asks the name too (Multijugador's; alone only the level: note 7).</summary>
@@ -152,13 +156,11 @@ namespace Bastion.UI.Start
             link.Joined += OnJoined;
             link.Failed += OnFailed;
             link.LanGamesChanged += Heard;
-            link.GamesChanged += CountGames;
-            CountGames();
+            link.GamesChanged += GamesChanged;
             // (On iOS too: no beacon is heard there, the sweep finds the games; Red, 0.14.17.)
             link.StartLooking();
             Heard(link.LanGames);
             Go(Page.Menu);
-            ShowSaved();
             if (!string.IsNullOrEmpty(Note))
             {
                 Say(Note, true);
@@ -178,14 +180,14 @@ namespace Bastion.UI.Start
             link.Joined -= OnJoined;
             link.Failed -= OnFailed;
             link.LanGamesChanged -= Heard;
-            link.GamesChanged -= CountGames;
+            link.GamesChanged -= GamesChanged;
             link.StopLooking();
         }
 
         /// <summary>
-        /// For the labs' captures (HudShots.Entry, BASTION_INICIO): `saved`, a game saved (8 outings, level 3); `heardOf`, a
-        /// game on the network hosted by that name (`otherVersion`, of the 0.14.15, another version's); then the page: menu,
-        /// nombre, nueva, multijugador or ajustes.
+        /// For the labs' captures (HudShots.Entry, BASTION_INICIO): `saved`, a game saved (only said in the log since «Continuar»
+        /// went, cuadro 234); `heardOf`, a game on the network hosted by that name (`otherVersion`, of the 0.14.15, another
+        /// version's); then the page: menu, jugar, un-jugador, nombre, nueva, multijugador or ajustes.
         /// </summary>
         public void Preview(bool saved, string heardOf, string open, string name = null, bool otherVersion = false, string notice = null)
         {
@@ -199,14 +201,12 @@ namespace Bastion.UI.Start
             Debug.Log($"[inicio] vista previa: {open}, guardada {saved}, en la red {heardOf ?? "nadie"}");
             previewing = true;
             nameField.value = previewName;
-            previewSaved = saved ? new SavedCampaign { Chapter = 1, Row = 3, Soldiers = 4, Supplies = 245, NodesPlayed = 7, GameLevel = Bastion.Engine.LevelIds.Medium } : null;
             previewHeard = string.IsNullOrEmpty(heardOf) || otherVersion ? null : new LanGame { Name = heardOf, Address = "192.168.1.20:41391", Version = link.Version };
             // (A game of another version: SearchNotice says it, as Red's does; «multijugador-tarde», nothing after a sweep.)
             previewNotice = !string.IsNullOrEmpty(heardOf) && otherVersion ? Bastion.Engine.Lore.JoinText.OtherVersion(heardOf, "0.14.15", link.Version)
                 : notice == "vpn" ? Bastion.Engine.Lore.JoinText.Vpn : notice == "sinred" ? Bastion.Engine.Lore.JoinText.NoNetwork("ordenador")
                 : open == "multijugador-tarde" ? Bastion.Engine.Lore.JoinText.NoneHeard : null;
             Heard(heardList);
-            ShowSaved();
             switch (open)
             {
                 case "nombre": AskName(Page.Menu, name => null, StartText.Opening, StartText.Start); break;
@@ -214,17 +214,21 @@ namespace Bastion.UI.Start
                 // «nueva-supervivencia»: the form with Supervivencia picked (the proposal's photo).
                 case "nueva-supervivencia": NewGame(); PickLevel(Bastion.Engine.LevelIds.Survival); break;
                 case "multijugador": Go(Page.Two); break;
-                // («partidas»: «Continuar»'s list with three made-up games; «partidas-llena», five and the line that says so.)
+                // «jugar», its page; «un-jugador», the games alone, three made up; «-llena», five and the line that says so;
+                // «-renombrar» and «-borrar», what they ask of the second. («partidas», as «un-jugador»: «Continuar»'s list before.)
+                case "jugar": Go(Page.Play); break;
                 case "partidas":
                 case "partidas-llena":
-                    previewGames = new List<SavedGame>();
-                    var now = DateTime.Now;
-                    var whens = new[] { now.AddMinutes(-40), now.AddDays(-1).AddHours(-2), now.AddDays(-6), now.AddDays(-20), now.AddDays(-400) };
-                    for (var i = 0; i < (open == "partidas" ? 3 : 5); i++)
-                        previewGames.Add(new SavedGame { Id = $"partida-{i + 1}", Number = 5 - i, Name = i == 1 ? "La del hospital" : null, Played = whens[i], Campaign = new SavedCampaign { Chapter = 1 } });
-                    savesNote = open == "partidas-llena" ? Bastion.Engine.Lore.SavesText.Full(false) : null;
-                    ShowSaved();
-                    Go(Page.Saves);
+                case "un-jugador":
+                case "un-jugador-llena":
+                case "un-jugador-renombrar":
+                case "un-jugador-borrar":
+                    var full = open.EndsWith("-llena");
+                    previewGames = MadeUp(full ? 5 : 3);
+                    savesNote = full ? Bastion.Engine.Lore.SavesText.Full(false) : null;
+                    Go(Page.Solo);
+                    if (open == "un-jugador-renombrar") soloSaves.Ask("partida-2", null);
+                    if (open == "un-jugador-borrar") soloSaves.Ask(null, "partida-2");
                     break;
                 // (Nothing found after a sweep: the line of what to check.)
                 case "multijugador-tarde": Go(Page.Two); break;
@@ -232,11 +236,21 @@ namespace Bastion.UI.Start
             }
         }
 
-        /// <summary>The games alone counted again (NetLink.GamesChanged, and as the screen comes up): «Continuar» with any.</summary>
-        void CountGames()
+        /// <summary>A capture's saved games: `count` made up, the last played first, the second one named.</summary>
+        static List<SavedGame> MadeUp(int count)
         {
-            aloneGames = link.Games(false).Count;
-            ShowSaved();
+            var games = new List<SavedGame>();
+            var now = DateTime.Now;
+            var whens = new[] { now.AddMinutes(-40), now.AddDays(-1).AddHours(-2), now.AddDays(-6), now.AddDays(-20), now.AddDays(-400) };
+            for (var i = 0; i < count; i++)
+                games.Add(new SavedGame { Id = $"partida-{i + 1}", Number = 5 - i, Name = i == 1 ? "La del hospital" : null, Played = whens[i], Campaign = new SavedCampaign { Chapter = 1 } });
+            return games;
+        }
+
+        /// <summary>The games alone changed (NetLink.GamesChanged): «Un jugador»'s list read again while it is open, not mid-question.</summary>
+        void GamesChanged()
+        {
+            if (page == Page.Solo && !busy && !soloSaves.Editing) DrawSolo();
         }
 
         void Fill()
@@ -275,12 +289,8 @@ namespace Bastion.UI.Start
                 e.style.backgroundImage = edges;
                 start.Insert(start.IndexOf(fade) + 1, e);
             }
-            continueKey = Entry("continue", StartText.Continue, Continue);
-            // (No notice of the campaign from before the expeditions any more: Arturo's note 1, 28/11.)
-            // (No chapter nor level by «Continuar» any more: Arturo, cuadro 171, «Fuera»; the room keeps them, and the loading
-            // window says them.)
-            Entry("new", StartText.New, NewGame);
-            Entry("two", StartText.Two, () => Go(Page.Two));
+            // «Jugar» (I01/N3, cuadro 234), where «Continuar», «Nueva partida» and «Multijugador» were: the modes one step in.
+            Entry("play", StartText.Play, () => Go(Page.Play));
             Entry("settings", StartText.Settings, OpenSettings);
             // Not with the finger: iOS apps aren't closed from inside them (Apple; Application.Quit there looks like a crash. Red, 7/11;
             // Gameplay, 8/11: wherever the game is played with the finger, the lab's too).
@@ -296,13 +306,14 @@ namespace Bastion.UI.Start
             heardEntry = twoEntries.Make(NewEntry(), StartText.Join, JoinCard);
             buttons.Add(heardEntry);
             Ui.Show(heardEntry, false);
-            buttons.Add(twoEntries.Make(NewEntry(), StartText.Back, () => Go(Page.Menu)));
+            buttons.Add(twoEntries.Make(NewEntry(), StartText.Back, () => Go(Page.Play)));
             lanLine = new Label { pickingMode = PickingMode.Ignore };
             Ui.AddClasses(lanLine, "start__lan");
             twoMenu.Add(lanLine);
             lanWhy = new Label { pickingMode = PickingMode.Ignore };
             Ui.AddClasses(lanWhy, "start__lan start__lan--why");
             twoMenu.Add(lanWhy);
+            Modes();
 
             var host = root.Q<Button>("host");
             host.clicked += Host;
@@ -319,9 +330,6 @@ namespace Bastion.UI.Start
             nameField = root.Q<TextField>("name");
             nameField.value = link.LastName ?? "";
             Levels();
-            saves = new SavesPicker(() => previewGames ?? link.Games(false), PickSaved, (g, n) => previewing ? null : link.Rename(g, n), g => previewing ? null : link.Delete(g), () => Go(Page.Menu));
-            root.Q("center").Add(saves.Root);
-            Ui.Show(saves.Root, false);
             // (The form's keys as entries too, their strokes round their words; the fields as they were, cuadro 151.)
             goKey = formEntries.Make(root.Q<Button>("go"), StartText.Start, FormGo, false);
             buttons.Add(goKey);
@@ -336,6 +344,52 @@ namespace Bastion.UI.Start
 
             status = root.Q<Label>("status");
             root.Q<Label>("version").text = StartText.Version(link.Version);
+        }
+
+        /// <summary>
+        /// «Jugar», a column as «Multijugador»'s (Un jugador, Multijugador, Volver), and «Un jugador», drawn as it opens and
+        /// after each change to its games (DrawSolo).
+        /// </summary>
+        void Modes()
+        {
+            playMenu = Ui.El("start__menu", side);
+            playMenu.pickingMode = PickingMode.Ignore;
+            playEntries = new StartLook.Entries(root);
+            Button PlayEntry()
+            {
+                var b = new Button();
+                playMenu.Add(b);
+                return b;
+            }
+            buttons.Add(playEntries.Make(PlayEntry(), StartText.Solo, () => Go(Page.Solo)));
+            buttons.Add(playEntries.Make(PlayEntry(), StartText.Two, () => Go(Page.Two)));
+            buttons.Add(playEntries.Make(PlayEntry(), StartText.Back, () => Go(Page.Menu)));
+            soloMenu = Ui.El("start__menu", side);
+            soloMenu.pickingMode = PickingMode.Ignore;
+            soloEntries = new StartLook.Entries(root);
+            soloSaves = new SavesPicker(() => previewGames ?? link.Games(false), PickSaved, (g, n) => previewing ? null : link.Rename(g, n), g => previewing ? null : link.Delete(g)) { Redraw = DrawSolo };
+        }
+
+        /// <summary>
+        /// «Un jugador»: its heading (as the room's «MULTIJUGADOR»), «Nueva partida», the games alone (Red's list: five at most),
+        /// «Volver». Everything again: the games' entries go in among the page's.
+        /// </summary>
+        void DrawSolo()
+        {
+            soloMenu.Clear();
+            soloEntries.Clear();
+            Ui.Text(StartText.Solo.ToUpperInvariant(), "start__heading font-title", soloMenu);
+            Button Add()
+            {
+                var b = new Button();
+                soloMenu.Add(b);
+                return b;
+            }
+            soloEntries.Make(Add(), StartText.New, NewGame);
+            soloMenu.Add(soloSaves.Root);
+            soloSaves.Fill();
+            soloEntries.Make(Add(), StartText.Back, () => Go(Page.Play));
+            if (busy) soloMenu.Query<Button>().ForEach(b => b.SetEnabled(false));
         }
 
         /// <summary>The four levels under the name (N9, cuadro 125): the shared LevelPicker, after the name in the form.</summary>
@@ -387,9 +441,11 @@ namespace Bastion.UI.Start
         const float TitleWide = 0.29f, TitleLetters = 0.058f, ArtLeft = 40f / 1920, ArtRight = 1883f / 1920, ArtTop = 187f / 819;
 
         /// <summary>A main menu's entry (cuadro 149; StartLook): the button of the layout by its name.</summary>
-        Button Entry(string name, string text, Action click)
+        Button Entry(string name, string text, Action click) => Entry(root.Q<Button>(name), text, click);
+
+        Button Entry(Button key, string text, Action click)
         {
-            var b = menuEntries.Make(root.Q<Button>(name), text, click);
+            var b = menuEntries.Make(key, text, click);
             buttons.Add(b);
             return b;
         }
@@ -410,17 +466,24 @@ namespace Bastion.UI.Start
             if (side.resolvedStyle.visibility != under) side.style.visibility = under;
             if (title.resolvedStyle.visibility != under) title.style.visibility = under;
             // One chosen always (the first to start with); the arrows and Intro, on a page of entries.
-            var entries = page == Page.Menu ? menuEntries : page == Page.Two ? twoEntries : formEntries;
+            var entries = page == Page.Menu ? menuEntries : page == Page.Two ? twoEntries : page == Page.Play ? playEntries : page == Page.Solo ? soloEntries : formEntries;
             if (page == Page.Two) ShowLan();
             entries.ChooseFirst();
-            // (Not under Ajustes nor its question, «¿Empezar de cero?», nor under a loading sheet: the review, 1 and 2.)
-            if (!busy && !settings.Open && !settings.Asking && !App.AppFlow.Veiled && (page == Page.Menu || page == Page.Two)) entries.Keys();
+            // (Not under Ajustes nor its question, «¿Empezar de cero?», nor under a loading sheet: the review, 1 and 2; nor
+            // while a game's name is written, its space and arrows the field's.)
+            var column = page == Page.Menu || page == Page.Two || page == Page.Play || (page == Page.Solo && !soloSaves.Editing);
+            if (!busy && !settings.Open && !settings.Asking && !App.AppFlow.Veiled && column) entries.Keys();
             // Esc: Ajustes or its question first, then a step back (the form, Partida multijugador).
             if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
             if (settings.Back() || busy) return;
             if (page == Page.Name) Go(nameFrom);
-            else if (page == Page.Saves) Go(Page.Menu);
-            else if (page == Page.Two) Go(Page.Menu);
+            else if (page == Page.Two) Go(Page.Play);
+            else if (page == Page.Play) Go(Page.Menu);
+            else if (page == Page.Solo)
+            {
+                if (soloSaves.Editing) soloSaves.Open();
+                else Go(Page.Play);
+            }
         }
 
         /// <summary>
@@ -439,17 +502,18 @@ namespace Bastion.UI.Start
             Ui.Show(title, true);
             Ui.Show(menu, to == Page.Menu);
             Ui.Show(twoMenu, to == Page.Two);
+            Ui.Show(playMenu, to == Page.Play);
+            Ui.Show(soloMenu, to == Page.Solo);
+            if (to == Page.Solo)
+            {
+                soloSaves.Open(savesNote);
+                savesNote = null;
+            }
             Ui.Show(cards, false);
             Ui.Show(backKey, false);
             var asking = to == Page.Name;
             Ui.Show(form, asking);
             Ui.Show(nameBox, asking && nameAsked);
-            Ui.Show(saves.Root, to == Page.Saves);
-            if (to == Page.Saves)
-            {
-                saves.Open(savesNote);
-                savesNote = null;
-            }
             Ui.Show(levelsBox, to == Page.Name && askingLevel);
             form.EnableInClassList("start__form--levels", to == Page.Name && askingLevel);
             form.EnableInClassList("start__form--cards", to == Page.Name && askingLevel);
@@ -494,17 +558,7 @@ namespace Bastion.UI.Start
 
         bool NoName => string.IsNullOrWhiteSpace(KnownName);
 
-        /// <summary>«Continuar partida» with a game saved; the menu's other keys close up when it goes.</summary>
-        void ShowSaved()
-        {
-            if (continueKey != null) Ui.Show(continueKey, previewing ? previewSaved != null || previewGames != null : aloneGames > 0);
-        }
-
         // ------------------------------------------------------------ the keys
-
-        /// <summary>«Continuar partida»: the saved game hosted and gone on with (NetLink.Continue), to the base or the mission.</summary>
-        /// <summary>«Continuar» (note 6, 28/11): the games alone, to pick one.</summary>
-        void Continue() => Go(Page.Saves);
 
         /// <summary>A game of the list picked: on with it, alone, no name asked (note 7).</summary>
         void PickSaved(SavedGame game)
@@ -528,7 +582,7 @@ namespace Bastion.UI.Start
             if (!previewing && link.GamesFull(false))
             {
                 savesNote = Bastion.Engine.Lore.SavesText.Full(false);
-                Go(Page.Saves);
+                Go(Page.Solo);
                 return;
             }
             // (No level asked since the 0.14.19, LevelPicker.Asked: nothing left to ask alone, the game starts at once.)
@@ -548,7 +602,7 @@ namespace Bastion.UI.Start
                 }, StartText.Opening);
                 return;
             }
-            AskName(Page.Menu, _ =>
+            AskName(Page.Solo, _ =>
             {
                 App.AppFlow.Ask(App.AppFlow.Asked.New);
                 Solo = true;
@@ -649,6 +703,9 @@ namespace Bastion.UI.Start
         {
             busy = on;
             foreach (var b in buttons) b.SetEnabled(!on);
+            // («Un jugador»'s, drawn anew as they come back: an unreadable game stays off.)
+            if (on) soloMenu.Query<Button>().ForEach(b => b.SetEnabled(false));
+            else if (page == Page.Solo) DrawSolo();
         }
 
         void Say(string text, bool bad)

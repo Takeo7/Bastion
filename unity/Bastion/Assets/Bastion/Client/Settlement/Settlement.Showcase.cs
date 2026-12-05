@@ -62,7 +62,7 @@ namespace Bastion.Client
                 return;
             }
             var arms = ArmsOf(campaign, s);
-            Showcase(s.Id, look ?? s.Appearance, s.Alive ? InHand(arms) : null, !s.Alive, s.Name, SquadTint.ColourOf(s.Owner), UnitViews.CarriesPistol(arms), arms?.Primary != null ? arms.Mods : null);
+            Showcase(s.Id, look ?? s.Appearance, s.Alive ? InHand(arms) : null, !s.Alive, s.Name, SquadTint.ColourOf(s.Owner), UnitViews.CarriesPistol(arms), arms?.Primary != null ? arms.Mods : null, s.Alive ? Worn.Of(s) : null);
         }
 
         /// <summary>
@@ -70,9 +70,9 @@ namespace Bastion.Client
         /// hands (none: the pistol, at rest by the thigh; without one, `pistol` false, empty-handed); `fallen`, their grave.
         /// A null id, nobody.
         /// </summary>
-        public void Showcase(string soldierId, Appearance look, string weapon, bool fallen, string name = null, string band = null, bool pistol = true, System.Collections.Generic.IReadOnlyList<string> mods = null)
+        public void Showcase(string soldierId, Appearance look, string weapon, bool fallen, string name = null, string band = null, bool pistol = true, System.Collections.Generic.IReadOnlyList<string> mods = null, string[] worn = null)
         {
-            string key = soldierId == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(new object[] { soldierId, look, weapon, fallen, name, band, pistol, mods });
+            string key = soldierId == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(new object[] { soldierId, look, weapon, fallen, name, band, pistol, mods, worn });
             if (key == showcaseKey) return;
             showcaseKey = key;
             // Turned by the player, they stay so while it is them (Personalizar's draft changes the figure, not them).
@@ -100,7 +100,8 @@ namespace Bastion.Client
                 return;
             }
             string sex = look == null || string.IsNullOrEmpty(look.Sex) ? (name != null ? Content.SexOfName(name) : null) : null;
-            var dress = Dress.Of(look, soldierId, sex);
+            // (With what it wears of its kit, N15: the vest and the belt change on it as they are put on in the Almacén.)
+            var dress = Dress.Of(look, soldierId, sex).Wearing(worn);
             GameObject figure;
             try
             {

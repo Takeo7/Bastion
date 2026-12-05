@@ -35,15 +35,13 @@ namespace Bastion.UI.Strategy
         float askedAt;
         const float AskGrace = 0.5f;
         /// <summary>
-        /// The offers' list as it was scrolled, for the plate drawn again (a question opened or closed): it went back to the top,
-        /// and the second click of a double click landed on another row (the 0.14.4's independent review, 1). By whose they are.
+        /// The Trueque's whole words, scrolling when the plate is taller than the room (runstop__body), as it was scrolled, for
+        /// the plate drawn again (a question opened or closed: it went back to the top, and the second click of a double click
+        /// landed on another tile; the 0.14.4's independent review, 1). By whose the offers are: another's, from the top.
         /// </summary>
-        ScrollView offersList;
-        Vector2 offersAt;
-        string offersOf;
-        /// <summary>The Trueque's whole words, scrolling when the plate is taller than the room (runstop__body), kept as the offers'.</summary>
         ScrollView bodyList;
         Vector2 bodyAt;
+        string offersOf;
 
         public StopPlate(VisualElement parent, TooltipLayer tips, Func<string, Sprite> icon, IStrategyHandlers handlers)
         {
@@ -106,10 +104,9 @@ namespace Bastion.UI.Strategy
             var k = Ui.Key(v) + "|" + confirming;
             if (k == key) return;
             key = k;
-            if (offersList != null) offersAt = offersList.scrollOffset;
             if (bodyList != null) bodyAt = bodyList.scrollOffset;
-            offersList = bodyList = null;
-            if (v?.OffersFrom != offersOf) offersAt = bodyAt = Vector2.zero;
+            bodyList = null;
+            if (v?.OffersFrom != offersOf) bodyAt = Vector2.zero;
             offersOf = v?.OffersFrom;
             Root.Clear();
             if (v == null) return;
@@ -135,60 +132,13 @@ namespace Bastion.UI.Strategy
             Ui.Text(v.Title ?? "", "runstop__title font-title", into);
             if (!string.IsNullOrEmpty(v.Text)) Ui.Text(v.Text, "runstop__text", into);
 
-            if (v.Wares.Count > 0 || !string.IsNullOrEmpty(v.Purse))
+            if (trade) Trade(v, into);
+            // (A Trueque with no soldier to buy for: what the trader has, as a list.)
+            else if (v.Wares.Count > 0 || !string.IsNullOrEmpty(v.Purse))
             {
-                var purse = Ui.El("runstop__purse", into);
-                // «Tus soldados llevan [95 and the crate].»: a stop after it, close to the crate.
-                var line = Ui.El("runstop__purse-line", purse);
-                var tail = StrategyText.Runs.PurseAfter;
-                Ui.Text(StrategyText.Runs.PurseBefore, "runstop__purse-text font-title", line);
-                string End(string after) => after.Length > 0 && char.IsPunctuation(after[0]) ? " runstop__purse-amount--end" : "";
-                var end = End(tail);
-                // («…, y el baúl, [30 and the crate].»: La Lata's trunk's, which pay too; cuadro 167. Each crate close to the
-                // comma or the stop after it.)
-                SuppliesMark.Make(line, v.Purse, "supplies-mark--small runstop__purse-amount" + (v.PurseTrunk != null ? End(StrategyText.Runs.PurseTrunk) : end));
-                if (v.PurseTrunk != null)
-                {
-                    Ui.Text(StrategyText.Runs.PurseTrunk, "runstop__purse-text font-title", line);
-                    SuppliesMark.Make(line, v.PurseTrunk, "supplies-mark--small runstop__purse-amount" + end);
-                }
-                Ui.Text(StrategyText.Runs.PurseAfter, "runstop__purse-text font-title", line);
-                // (U2: that only what they carry counts, on hover; whose pack it goes to, by the wares' head.)
-                if (!string.IsNullOrEmpty(v.PurseNote)) tips.Attach(line, v.PurseNote);
-                // The Trueque's two sides (M10): what the trader has, and what the chosen soldier has for him; side by side
-                // where they fit, the second under the first where not.
-                var sides = v.Offers != null ? Ui.El("runstop__sides", into) : into;
-                var has = v.Offers != null ? Ui.El("runstop__side", sides) : into;
-                if (v.Offers != null)
-                {
-                    var wares = Ui.El("runstop__side-heads", has);
-                    Ui.Text(StrategyText.Runs.Wares.ToUpperInvariant(), "runstop__side-head font-title", wares);
-                    if (!string.IsNullOrEmpty(v.ForName)) tips.Attach(Ui.Text("→ " + v.ForName, "runstop__side-for font-title", wares), v.For);
-                }
-                var list = Ui.El("runstop__wares", has);
-                foreach (var w in v.Wares) Ware(list, w, false);
-                if (v.Offers != null)
-                {
-                    var offer = Ui.El("runstop__side", sides);
-                    var offersHead = Ui.Text(StrategyText.Runs.Offers.ToUpperInvariant(), "runstop__side-head font-title", offer);
-                    // (U2: whose things and how to offer another's, on hover; with nothing to offer, said.)
-                    if (v.Offers.Count == 0 && !string.IsNullOrEmpty(v.OffersFrom)) Ui.Text(v.OffersFrom, "runstop__for muted", offer);
-                    else
-                    {
-                        var about = string.Join(" ", new[] { v.OffersFrom, v.OffersOther }.Where(x => !string.IsNullOrEmpty(x)));
-                        if (about.Length > 0) tips.Attach(offersHead, about);
-                    }
-                    var offered = new ScrollView(ScrollViewMode.Vertical);
-                    // The game's thin and faint bar (the sides' and the settlement's), not Unity's.
-                    offered.AddToClassList("runstop__offers");
-                    offered.AddToClassList("settle-scroll");
-                    // (Never sideways: a row asking grows a line under it, never wider.)
-                    offered.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-                    offer.Add(offered);
-                    foreach (var w in v.Offers) Ware(offered.contentContainer, w, true);
-                    offersList = offered;
-                    KeepScroll(offered, offersAt);
-                }
+                Purse(v, into);
+                var list = Ui.El("runstop__wares", into);
+                foreach (var w in v.Wares) Ware(list, w);
             }
 
             if (v.Options.Count > 0)
@@ -246,7 +196,145 @@ namespace Bastion.UI.Strategy
             }
         }
 
-        /// <summary>A ware: its picture, name, what it costs and «Cambiar»; offered (M10), what it pays and «Cambiar» to sell.</summary>
+        /// <summary>«Tus soldados llevan [95 and the crate].», what pays (only what they carry, on hover).</summary>
+        void Purse(StopView v, VisualElement into)
+        {
+            var purse = Ui.El("runstop__purse", into);
+            // «Tus soldados llevan [95 and the crate].»: a stop after it, close to the crate.
+            var line = Ui.El("runstop__purse-line", purse);
+            var tail = StrategyText.Runs.PurseAfter;
+            Ui.Text(StrategyText.Runs.PurseBefore, "runstop__purse-text font-title", line);
+            string End(string after) => after.Length > 0 && char.IsPunctuation(after[0]) ? " runstop__purse-amount--end" : "";
+            var end = End(tail);
+            // («…, y el baúl, [30 and the crate].»: La Lata's trunk's, which pay too; cuadro 167. Each crate close to the
+            // comma or the stop after it.)
+            SuppliesMark.Make(line, v.Purse, "supplies-mark--small runstop__purse-amount" + (v.PurseTrunk != null ? End(StrategyText.Runs.PurseTrunk) : end));
+            if (v.PurseTrunk != null)
+            {
+                Ui.Text(StrategyText.Runs.PurseTrunk, "runstop__purse-text font-title", line);
+                SuppliesMark.Make(line, v.PurseTrunk, "supplies-mark--small runstop__purse-amount" + end);
+            }
+            Ui.Text(StrategyText.Runs.PurseAfter, "runstop__purse-text font-title", line);
+            // (U2: that only what they carry counts, on hover; whose pack it goes to, by the wares' head.)
+            if (!string.IsNullOrEmpty(v.PurseNote)) tips.Attach(line, v.PurseNote);
+        }
+
+        /// <summary>
+        /// The Trueque as Baldur's Gate 3's trades (Arturo's N17, 5/12: «la vista de trueque debería ser como en Baldur's Gate
+        /// los intercambios»; cuadro 235, «A»): the two sides as grids of tiles alike, the soldier's on the left and the
+        /// trader's on the right; each tile its picture, how many, its price at its foot (what it pays, in green; red, what
+        /// the squad can't pay), and on hover its card. A tile pressed trades at once; what is worn asked first, under its
+        /// side.
+        /// </summary>
+        void Trade(StopView v, VisualElement into)
+        {
+            // (A lab's BASTION_TRUEQUE_PREGUNTA=o0: the question for that offer, once.)
+            if (!questionLaid && Application.isEditor && Environment.GetEnvironmentVariable("BASTION_TRUEQUE_PREGUNTA") is string q
+                && q.Length > 1 && q[0] == 'o' && int.TryParse(q.Substring(1), out var qi) && qi < v.Offers.Count)
+                confirming = v.Offers[qi].Gear.Id;
+            questionLaid = true;
+            Purse(v, into);
+            var sides = Ui.El("runstop__sides trade-sides", into);
+            // The soldier's, on the left.
+            var mine = Ui.El("runstop__side trade-side", sides);
+            var mineHead = Ui.Text(StrategyText.Runs.Offers.ToUpperInvariant(), "runstop__side-head font-title", mine);
+            // (U2: whose things and how to offer another's, on hover; with nothing to offer, said.)
+            var about = string.Join(" ", new[] { v.OffersFrom, v.OffersOther }.Where(x => !string.IsNullOrEmpty(x)));
+            if (v.Offers.Count == 0 && !string.IsNullOrEmpty(v.OffersFrom)) Ui.Text(v.OffersFrom, "runstop__for muted", mine);
+            else if (about.Length > 0) tips.Attach(mineHead, about);
+            var mineGrid = Ui.El("trade-grid", mine);
+            foreach (var w in v.Offers) Tile(mineGrid, w, true);
+            // What is worn goes for good: asked under its side before it goes, its price with the supplies' crate as on the
+            // tiles («…por 55 [crate]?»; Producto, cuadro 235).
+            if (confirming != null && v.Offers.Find(o => o.Gear.Id == confirming) is WareView asked)
+            {
+                var below = Ui.El("trade-ask", mine);
+                var line = Ui.El("trade-ask__line", below);
+                Ui.Text(StrategyText.Runs.SellWornAsk(asked.Gear.Kind, asked.Gear.Type, asked.Gear.Count), "trade-ask__text", line);
+                SuppliesMark.Make(line, (asked.Price ?? "").TrimStart('+'), "supplies-mark--small trade-ask__amount");
+                Ui.Text(StrategyText.Runs.SellWornEnd, "trade-ask__text", line);
+                var yes = new Button(() =>
+                {
+                    if (Time.realtimeSinceStartup - askedAt < AskGrace) return;
+                    var id = confirming;
+                    confirming = null;
+                    askedAt = Time.realtimeSinceStartup;
+                    handlers.OnSell(id);
+                }) { text = StrategyText.Runs.Swap };
+                Ui.AddClasses(yes, "runstop__buy font-title");
+                below.Add(yes);
+                var no = new Button(() => Ask(null)) { text = StrategyText.Runs.SellNo };
+                Ui.AddClasses(no, "runstop__buy runstop__no font-title");
+                below.Add(no);
+            }
+            // The trader's, on the right.
+            var theirs = Ui.El("runstop__side trade-side", sides);
+            var heads = Ui.El("runstop__side-heads", theirs);
+            Ui.Text(StrategyText.Runs.Wares.ToUpperInvariant(), "runstop__side-head font-title", heads);
+            if (!string.IsNullOrEmpty(v.ForName)) tips.Attach(Ui.Text("→ " + v.ForName, "runstop__side-for font-title", heads), v.For);
+            var theirGrid = Ui.El("trade-grid", theirs);
+            foreach (var w in v.Wares) Tile(theirGrid, w, false);
+        }
+
+        /// <summary>The lab's question laid (BASTION_TRUEQUE_PREGUNTA): once, not on every drawing.</summary>
+        bool questionLaid;
+
+        /// <summary>A side's tile (`offered`, the soldier's): its picture, how many, its price at its foot, its marks; its card on hover.</summary>
+        void Tile(VisualElement grid, WareView w, bool offered)
+        {
+            if (w == null) return;
+            var ware = w.Gear.Id;
+            var worn = offered && w.Note != null;
+            var tile = new Button(() =>
+            {
+                // For a moment after a question opens or closes, or a trade, no tile trades: the second click of a double
+                // click lands on the plate drawn again, on whatever tile is there (the 0.14.4's independent review, 1).
+                if (Time.realtimeSinceStartup - askedAt < AskGrace) return;
+                askedAt = Time.realtimeSinceStartup;
+                if (!offered) handlers.OnBuy(ware);
+                else if (worn && confirming != ware) Ask(ware);
+                else
+                {
+                    confirming = null;
+                    handlers.OnSell(ware);
+                }
+            });
+            Ui.AddClasses(tile, "trade-tile gear-item--" + (w.Gear.Kind ?? "thing"));
+            tile.EnableInClassList("trade-tile--asking", confirming == ware);
+            grid.Add(tile);
+            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type) is Texture2D art)
+            {
+                var pic = Ui.El("trade-tile__art", tile);
+                pic.pickingMode = PickingMode.Ignore;
+                pic.style.backgroundImage = new StyleBackground(art);
+            }
+            else if (w.Gear.Icon != null && w.Gear.Icon.Length == 1) Ui.Text(w.Gear.Icon, "runstop__glyph font-title", tile);
+            else if (LineIcon.Has(w.Gear.Icon)) tile.Add(new LineIcon(w.Gear.Icon) { pickingMode = PickingMode.Ignore });
+            else Ui.Icon(icon, w.Gear.Icon, "runstop__icon", tile);
+            if (w.Gear.Count > 1) Ui.Text(w.Gear.Count.ToString(), "trade-tile__count font-title", tile).pickingMode = PickingMode.Ignore;
+            if (w.Note != null) Ui.Text(StrategyText.Runs.WornTag, "trade-tile__tag font-title", tile).pickingMode = PickingMode.Ignore;
+            else if (w.Tag != null) Ui.Text(w.Tag, "trade-tile__tag font-title", tile).pickingMode = PickingMode.Ignore;
+            if (w.Price != null)
+                SuppliesMark.Make(tile, w.Price, "supplies-mark--small trade-tile__price" + (offered ? " runstop__price--gain" : "") + (w.Short ? " runstop__price--short" : "")).pickingMode = PickingMode.Ignore;
+            // Can't be had for another reason than the supplies (no room, given by the base): faint, why on hover.
+            if (w.Why != null && !w.Short) tile.AddToClassList("trade-tile--off");
+            tips.Attach(tile, () =>
+            {
+                var card = new VisualElement();
+                card.AddToClassList("trade-card");
+                // Its short words (TradeTip; else its help): the first line the name (with how many), then what it is and its
+                // figures in their colours.
+                var tip = w.Gear.TradeTip ?? w.Gear.Tip ?? "";
+                var cut = tip.IndexOf('\n');
+                Ui.Text(cut > 0 ? tip.Substring(0, cut) : tip.Length > 0 ? tip : w.Gear.Name, "trade-card__name font-title", card);
+                if (cut > 0) Ui.Text(tip.Substring(cut + 1), "trade-card__tip", card);
+                else if (!string.IsNullOrEmpty(w.Gear.Brief)) Ui.Text(w.Gear.Brief, "trade-card__brief", card);
+                if (w.Note != null) Ui.Text(w.Note, "trade-card__note", card);
+                if (w.Why != null) Ui.Text(w.Why, "trade-card__why", card);
+                return card;
+            });
+        }
+
         /// <summary>A list drawn again where it was scrolled to, once laid out (before, the offset is clamped to nothing).</summary>
         static void KeepScroll(ScrollView list, Vector2 at)
         {
@@ -259,7 +347,8 @@ namespace Bastion.UI.Strategy
             list.RegisterCallback<GeometryChangedEvent>(Back);
         }
 
-        void Ware(VisualElement list, WareView w, bool offered)
+        /// <summary>A ware as a row (a Trueque with no soldier to buy for): its picture, name, what it costs and «Cambiar».</summary>
+        void Ware(VisualElement list, WareView w)
         {
             var row = Ui.El("runstop__ware", list);
             var tile = Ui.El("runstop__tile gear-item--" + (w.Gear.Kind ?? "thing"), row);
@@ -278,7 +367,6 @@ namespace Bastion.UI.Strategy
             // baúl.»; the engine's RunTexts, cuadro 167), not only on
             // the greyed key's help.
             var words = Ui.El("runstop__ware-words", row);
-            var asking = offered && confirming == w.Gear.Id;
             var nameRow = Ui.El("runstop__ware-name-row", words);
             var name = Ui.Text(w.Gear.Name, "runstop__ware-name", nameRow);
             tips.Attach(name, w.Gear.Tip);
@@ -288,35 +376,26 @@ namespace Bastion.UI.Strategy
             if (w.Tag != null) tips.Attach(Ui.Text(w.Tag, "runstop__worn font-title", nameRow), w.TagTip);
             // Given by the base (cuadro 165): its lock, why on hover.
             if (w.Gear.Issued) tips.Attach(Ui.Icon(icon, "lock", "runstop__issued", nameRow), StrategyText.Stash.Issued);
+            // A weapon's damage and aim, a vest's health and armour, against what the soldier wears in its place, green better
+            // and red worse (Arturo's J06, 5/12: «para comparar»; the Almacén's line, U4).
+            if (!string.IsNullOrEmpty(w.Gear.Brief)) Ui.Text(w.Gear.Brief, "runstop__ware-brief", words);
             // Short of supplies (U2): its price red, the reason on hover; another reason stays written (B18).
             if (w.Why != null && !w.Short) Ui.Text(w.Why, "runstop__ware-why", words);
             // (No price for what the base gave, cuadro 165: it isn't offered.)
             if (w.Price != null)
             {
-                var price = SuppliesMark.Make(row, w.Price, "supplies-mark--small runstop__price" + (offered ? " runstop__price--gain" : "") + (w.Short ? " runstop__price--short" : ""));
+                var price = SuppliesMark.Make(row, w.Price, "supplies-mark--small runstop__price" + (w.Short ? " runstop__price--short" : ""));
                 if (w.Short && w.Why != null) tips.Attach(price, w.Why);
             }
             else Ui.El("runstop__price", row);
             var ware = w.Gear.Id;
-            var worn = offered && w.Note != null;
             var b = new Button(() =>
             {
-                // For a moment after a question opens or closes, no key of the plate buys or sells: the second click of a
-                // double click lands on the plate drawn again, on whatever row is there (the 0.14.4's independent review, 1).
+                // (After a buy the rows under the pointer move up: no second buy from a double click; the 0.14.10's
+                // independent review, 3.)
                 if (Time.realtimeSinceStartup - askedAt < AskGrace) return;
-                if (!offered)
-                {
-                    // (After a buy or a sale too, the rows under the pointer move up: the 0.14.10's independent review, 3.)
-                    askedAt = Time.realtimeSinceStartup;
-                    handlers.OnBuy(ware);
-                }
-                else if (worn && confirming != ware) Ask(ware);
-                else
-                {
-                    confirming = null;
-                    askedAt = Time.realtimeSinceStartup;
-                    handlers.OnSell(ware);
-                }
+                askedAt = Time.realtimeSinceStartup;
+                handlers.OnBuy(ware);
             }) { text = StrategyText.Runs.Swap };
             Ui.AddClasses(b, "runstop__buy font-title");
             row.Add(b);
@@ -325,21 +404,9 @@ namespace Bastion.UI.Strategy
                 b.SetEnabled(false);
                 tips.Attach(b, w.Why);
             }
-            // What is worn goes for good: asked first, on a line of its own under the row, which stays as it was: «Cambiar»
-            // where it was (a double click presses it twice, the second heeding nothing for AskGrace), «Cancelar» on the
-            // other side, under the picture, and the question beside it under the name, room enough for it (R23 B7).
-            if (asking)
-            {
-                row.AddToClassList("runstop__ware--asking");
-                var below = Ui.El("runstop__ware-below", row);
-                var no = new Button(() => Ask(null)) { text = StrategyText.Runs.SellNo };
-                Ui.AddClasses(no, "runstop__buy runstop__no font-title");
-                below.Add(no);
-                Ui.Text(StrategyText.Runs.SellWorn(w.Gear.Kind, w.Gear.Type, w.Gear.Count, w.Price), "runstop__ware-ask", below);
-            }
         }
 
-        /// <summary>The question in a worn thing's row (`id`), or none: the plate drawn again as it is.</summary>
+        /// <summary>The question for a worn thing (`id`), or none: the plate drawn again as it is.</summary>
         void Ask(string id)
         {
             confirming = id;

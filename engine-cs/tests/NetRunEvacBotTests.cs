@@ -101,6 +101,7 @@ namespace Bastion.Engine.Tests
             // All of the squad in La Lata, the four civilians still hidden: it goes (counted in the squad, they kept it waiting
             // for ever). Never an order to a civilian.
             var s = Evac(Places.Town, 4, 1);
+            s.Turn = Runs.LataLeavesFrom; // N19 (cuadro 236): La Lata goes from turn 3 on, the test's call too.
             Assert.Equal(4, Civilians(s).Count);
             foreach (var u in Squad(s)) Board(s, u);
             var cmd = MissionBot.Next(s, 0, Zero);
@@ -113,6 +114,7 @@ namespace Bastion.Engine.Tests
             // The squad in La Lata, one civilian aboard and one found and walking: no call, and the partner's answered no; with
             // the second aboard too, it goes.
             var s = Evac(Places.Town, 4, 1, two: true);
+            s.Turn = Runs.LataLeavesFrom; // N19 (cuadro 236): La Lata goes from turn 3 on, the test's call too.
             var civ = Civilians(s);
             Board(s, civ[0]);
             Find(s, civ[1]);

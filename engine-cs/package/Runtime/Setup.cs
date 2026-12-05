@@ -169,6 +169,8 @@ namespace Bastion.Engine
         public string? Boss { get; set; } // TemplateIds
         /// <summary>A run's normal node (Gameplay, 16/11): La Lata near the squad (GenOptions.EvacNear).</summary>
         public bool? EvacNear { get; set; }
+        /// <summary>N19: La Lata where the squad comes in (GenOptions.EvacAtEntry).</summary>
+        public bool? EvacAtEntry { get; set; }
         /// <summary>N9: the game's level's share of the lone dead (Levels.Def.Dead); missing, 1.</summary>
         public double? DeadScale { get; set; }
         /// <summary>A run's Saqueadores (G23.5): a camp of the living with its stash (GenOptions.Camp, MissionState.Raiders).</summary>
@@ -794,7 +796,7 @@ namespace Bastion.Engine
         /// </summary>
         private static readonly IReadOnlyDictionary<string, string> LayoutKind = new Dictionary<string, string> { [MissionKinds.Scavenge] = MissionKinds.Recovery };
 
-        public static MissionLayout MissionLayout(MapSource map, string kind, List<int> podSizes, bool itemOutdoors = false, bool clinic = false, bool hospital = false, string? alarm = null, bool evacNear = false, bool camp = false, bool evac = false)
+        public static MissionLayout MissionLayout(MapSource map, string kind, List<int> podSizes, bool itemOutdoors = false, bool clinic = false, bool hospital = false, string? alarm = null, bool evacNear = false, bool camp = false, bool evac = false, bool evacEntry = false)
         {
             if (map.Kind == MapSourceKinds.Base) return Base.BaseLayout(map.Base!);
             if (map.Kind == MapSourceKinds.Handmade)
@@ -815,6 +817,7 @@ namespace Bastion.Engine
                 Hospital = hospital ? true : (bool?)null,
                 Alarm = !string.IsNullOrEmpty(alarm) ? alarm : null,
                 EvacNear = evacNear ? true : (bool?)null,
+                EvacAtEntry = evacEntry ? true : (bool?)null,
                 Camp = camp ? true : (bool?)null,
                 Evac = evac ? true : (bool?)null,
             });
@@ -922,7 +925,7 @@ namespace Bastion.Engine
             var plan = new List<List<string>>(basePlan);
             if (extra != null) plan.Add(extra);
             if (opts.Night == true && opts.Map.Kind != MapSourceKinds.Base) plan.Add(NightPod(difficulty));
-            var layout = MissionLayout(opts.Map, kind, plan.Select((p) => p.Count).ToList(), opts.ItemOutdoors == true, opts.CampaignMission?.Story == 1, opts.CampaignMission?.Story == 2, opts.Alarm, opts.EvacNear == true, opts.Raiders == true, opts.EvacAlways == true);
+            var layout = MissionLayout(opts.Map, kind, plan.Select((p) => p.Count).ToList(), opts.ItemOutdoors == true, opts.CampaignMission?.Story == 1, opts.CampaignMission?.Story == 2, opts.Alarm, opts.EvacNear == true, opts.Raiders == true, opts.EvacAlways == true, opts.EvacAtEntry == true);
             if (opts.Vehicle != null) FitVehicle(layout, opts.Vehicle.Value);
             // A run's Travesía (H5): the squad at the far end from La Lata.
             if (opts.Crossing == true) FarSpawns(layout);
@@ -1291,6 +1294,8 @@ namespace Bastion.Engine
         /// <summary>Nota 3 of the 0.14.22: one shed's shelving in so many holds something, never fewer nor more than these (but all there are).</summary>
         public const int ShelvingShare = 4;
         public static readonly IReadOnlyList<int> ShelvingHeld = new[] { 4, 8 };
+        /// <summary>J03 (Arturo, 5/12): one vending machine in so many holds something, at least one on a map with any standing.</summary>
+        public const int VendingShare = 3;
 
         /// <summary>
         /// G19 (CONTRATO.md §1, §3; cuadros 65–67): which of the pieces searched one by one hold something
@@ -1298,7 +1303,8 @@ namespace Bastion.Engine
         /// five in six; of the medicine cabinets anywhere, one in CabinetShare and at least one in each medical building;
         /// the rest always (some of them may still turn up nothing: Looting.RollPiece). Never one knocked down
         /// (SearchPieces.Standing: drawn fallen, nothing in it; Producto, 18/11); a camping's tents (cuadro 188); a shed's
-        /// shelving, one in ShelvingShare (nota 3 of the 0.14.22). Null on a map with none. (Public for its test.)
+        /// shelving, one in ShelvingShare (nota 3 of the 0.14.22); the vending machines, the street's and a police station's,
+        /// one in VendingShare and at least one (J03). Null on a map with none. (Public for its test.)
         /// </summary>
         public static void PlacePieces(GameState s, Rng rng)
         {
@@ -1311,7 +1317,8 @@ namespace Bastion.Engine
                 foreach (var d in site.Dressing)
                 {
                     var at = new Pos { X = d.X, Y = d.Y, Z = d.Z };
-                    if (!SearchPieces.Police.Contains(d.Kind)) continue;
+                    // Its vending machine with the street's (J03), below.
+                    if (!SearchPieces.Police.Contains(d.Kind) || d.Kind == SearchPieces.PoliceVending) continue;
                     any = true;
                     if (!SearchPieces.Standing(s, at, d.Kind)) continue;
                     var node = Grid.NodeOf(s, at);
@@ -1378,6 +1385,33 @@ namespace Bastion.Engine
                     shelves.Remove(node);
                     held.Add(node);
                 }
+            }
+            // J03 (Arturo, 5/12): the vending machines, the street's and a police station's, one in VendingShare holding
+            // something, at least one; after the rest, so nothing above moves.
+            var machines = new List<int>();
+            foreach (var site in (s.Interiors ?? new List<InteriorSite>()).Where((x) => x.Kind == InteriorKinds.Police))
+            {
+                foreach (var d in site.Dressing.Where((d) => d.Kind == SearchPieces.PoliceVending))
+                {
+                    var at = new Pos { X = d.X, Y = d.Y, Z = d.Z };
+                    any = true;
+                    if (SearchPieces.Standing(s, at, d.Kind)) machines.Add(Grid.NodeOf(s, at));
+                }
+            }
+            for (var i = 0; i < s.Width * s.Height && i < (s.Decor?.Count ?? 0); i++)
+            {
+                var o = Decor.ObjectAt(s.Decor!, s.Width, i);
+                if (o == null || o.Anchor != i || !SearchPieces.Street.Contains(o.Kind)) continue;
+                var p = new Pos { X = i % s.Width, Y = i / s.Width, Z = 0 };
+                any = true;
+                if (SearchPieces.Standing(s, p, o.Kind)) machines.Add(Grid.NodeOf(s, p));
+            }
+            var stock = machines.Count == 0 ? 0 : Math.Max(1, machines.Count / VendingShare);
+            for (var k = 0; k < stock; k++)
+            {
+                var node = rng.Pick(machines);
+                machines.Remove(node);
+                held.Add(node);
             }
             s.Mission.Pieces = any ? held.OrderBy((n) => n).ToList() : null;
         }

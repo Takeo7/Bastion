@@ -110,7 +110,8 @@ namespace Bastion.UI.Strategy
             var line = c.Line != null && Bars.SkillDefs.TryGetValue(c.Line, out var skill) ? " · " + skill.Name : "";
             Ui.Text((kind + line).ToUpperInvariant(), "board-card__kind font-title", words);
             if (Lore.BoardAbout.TryGetValue(id, out var about)) Ui.Text(about, "board-card__about", card);
-            Ui.Text(c.Effect, "board-card__effect", card);
+            // What it gives in green, what it takes in red (Arturo's N13, 5/12).
+            Ui.Text(Ui.Signs(c.Effect), "board-card__effect", card);
             // Its price by its zone (note 4, 28/11), while it isn't bought; and that the points don't reach it.
             var cost = Board.CostOf(id);
             var state = Bars.CellState(last.Board, id);

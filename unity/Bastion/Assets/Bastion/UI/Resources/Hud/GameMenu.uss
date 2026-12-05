@@ -50,6 +50,30 @@
     -unity-text-align: middle-center;
 }
 
+/* N4 (Arturo, 5/12): «Pedir que siga» under the partner's pause; off for 10 s once pressed. */
+.game-menu__entry--ask {
+    margin-top: 12px;
+    padding: 7px 18px;
+    -unity-text-align: middle-center;
+}
+
+.game-menu__entry--ask:disabled {
+    opacity: 0.4;
+}
+
+/* N4: over the menu of whoever holds the pause, «Ana pide seguir.» */
+.game-menu__asked {
+    margin-bottom: 10px;
+    padding: 6px 14px;
+    font-size: 18px;
+    letter-spacing: 1px;
+    color: #ffffff;
+    background-color: rgba(10, 8, 5, 0.85);
+    border-left-width: 3px;
+    border-color: var(--t-accent);
+    -unity-text-align: middle-center;
+}
+
 /* No taller than the room it has: its lists scroll (GameMenu.Scroll). Its plate opaque: at Mixta's 0.9, blended in
    linear, what is white behind it showed through (the gear's tiles in Soldados, 0.12.24). */
 .game-menu__card {

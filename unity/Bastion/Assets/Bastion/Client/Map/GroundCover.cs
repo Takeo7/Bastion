@@ -226,8 +226,12 @@ namespace Bastion.Client.Map
             int Elev(int x, int y) => y * w + x < s.Elev.Count ? s.Elev[y * w + x] : 0;
             var data = ground.Data;
             var output = new List<(string, int, int, Matrix4x4, bool)>();
+            // N19: nothing of it in La Lata's place nor against its sides (a bike, a trolley, a street light through its body);
+            // what lies flat in the road stays.
+            var hole = LaLata.Hole(s);
             void Put(string id, int tx, int ty, double x, double y, double z, double turn, double size)
             {
+                if (id != "manhole" && id != "drain" && LaLata.InHole(hole, x, z, 0.4)) return;
                 // 0.10.1's place (tiles, x east, z south, turned about y) in Unity's metres (z north: the turn the other way).
                 var m = Matrix4x4.TRS(new Vector3((float)x * MapSpace.Tile, (float)y * MapSpace.Tile, -(float)z * MapSpace.Tile), Quaternion.Euler(0, -(float)(turn * Mathf.Rad2Deg), 0), Vector3.one * (float)size);
                 if (Lying.TryGetValue(id, out var lying)) m *= PropParts.InMetres(lying);
@@ -347,6 +351,8 @@ namespace Bastion.Client.Map
                 if (d.Id == "streetLight") lamps.Add(StreetDressing.LampOf(d));
                 int x = Mathf.FloorToInt(d.Matrix.m03), y = Mathf.FloorToInt(d.Matrix.m23);
                 if (only != null && !only.Contains(ChunkOf(Mathf.Clamp(x, 0, w - 1), Mathf.Clamp(y, 0, h - 1)))) continue;
+                // (La Lata's place: its light stays, the engine's; the wires' poles too, or their wires would hang.)
+                if (d.Id != "powerPole" && d.Id != "powerLine" && LaLata.InHole(hole, d.Matrix.m03, d.Matrix.m23, 1)) continue;
                 output.Add((d.Id, x, y, PropParts.InMetres(d.Matrix), d.Cast));
             }
             Lamps = lamps;

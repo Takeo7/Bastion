@@ -441,6 +441,7 @@ namespace Bastion.Engine.Tests
         public void LaLataDoesntGoWithoutThemFoundOrNot()
         {
             var (_, s) = Wounded();
+            LataMayGo(s);
             var w = Hurt(s);
             // Everyone in La Lata, the wounded never found: it waits.
             foreach (var u in Squad(s)) Events.ApplyEvent(s, new BoardedEvent { Unit = u.Id });
@@ -462,6 +463,7 @@ namespace Bastion.Engine.Tests
         {
             // The moto: 2 seats, 2 of the squad, and the wounded.
             var (c, s) = Wounded(seats: 0);
+            LataMayGo(s);
             Assert.Equal(2, s.Mission.Seats);
             var squad = Squad(s);
             Assert.Equal(2, squad.Count);
@@ -530,6 +532,7 @@ namespace Bastion.Engine.Tests
         public void DeadLaLataGoesWithNoPrizeNorRecruit()
         {
             var (c, s) = Wounded();
+            LataMayGo(s);
             var w = Hurt(s);
             var u = Soldier(s);
             Carried(s, u);

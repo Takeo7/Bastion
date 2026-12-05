@@ -41,14 +41,18 @@ namespace Bastion.UI.Start
         /// <summary>A capture's saved games (Preview: «partidas»); null, NetLink's.</summary>
         List<SavedGame> previewGames;
         /// <summary>
-        /// «Continuar»'s list for whoever hosts (Arturo's note 6, 28/11): Multijugador's saved games, to pick one, rename it
-        /// or delete it (SavesPicker); how many there are, counted when they change; what the list says as it opens (full).
+        /// The host's list (Arturo's note 6, 28/11; I01/N3, cuadro 234): Multijugador's saved games in the band's column while
+        /// the partner is awaited («durante la espera»), between «Nueva partida» and «Volver», as «Un jugador»'s; to pick one,
+        /// rename it or delete it (SavesPicker).
         /// </summary>
         SavesPicker saves;
-        int twoGames;
-        string savesNote;
         /// <summary>What went wrong going on with a game or starting one (NetLink's words), at the foot till the next key.</summary>
         string problem;
+        /// <summary>
+        /// Narrower than this (the panel's width), the host's players smaller and further right (Room.uss .room--tight): the open
+        /// Duo's 951 points, where the list in the column ran under them (5/12); the iPad mini's 1133 as they were.
+        /// </summary>
+        const float TightBelow = 1100;
 
         void OnEnable()
         {
@@ -62,6 +66,7 @@ namespace Bastion.UI.Start
             doc.rootVisualElement.Clear();
             tree.CloneTree(doc.rootVisualElement);
             root = doc.rootVisualElement.Q("room");
+            root.RegisterCallback<GeometryChangedEvent>(_ => Fit());
             // As the start screen's (cuadro 151): the veil, not the dark band; the keys as entries.
             var fade = root.Q("fade");
             Ui.Show(fade, false);
@@ -72,8 +77,7 @@ namespace Bastion.UI.Start
             // after a mission or the base (the start scene loaded anew).
             if (MenuBackdrop.Current == null || MenuBackdrop.Current.Shown != MenuBackdrop.Scene.Crossroads) MenuBackdrop.Show(MenuBackdrop.Scene.Crossroads);
             link = NetLink.Instance;
-            saves = new SavesPicker(() => previewGames ?? link.Games(true), PickSaved, (g, n) => previewRoom != null ? null : link.Rename(g, n), g => previewRoom != null ? null : link.Delete(g), () => Go("main"));
-            root.Q("center").Add(saves.Root);
+            saves = new SavesPicker(() => previewGames ?? link.Games(true), PickSaved, (g, n) => previewRoom != null ? null : link.Rename(g, n), g => previewRoom != null ? null : link.Delete(g)) { Redraw = () => key = null };
             link.GamesChanged -= CountGames;
             link.GamesChanged += CountGames;
             CountGames();
@@ -96,14 +100,12 @@ namespace Bastion.UI.Start
         public void Preview(RoomMessage room, bool hosting, string page = "main", int slot = 0, string notice = null, List<SavedGame> games = null)
         {
             previewGames = games;
-            twoGames = games?.Count ?? 0;
             previewRoom = room;
             previewHosting = hosting;
             previewSlot = slot;
             previewNotice = notice;
             this.page = page;
             key = null;
-            if (page == "saves") saves?.Open();
         }
 
         RoomMessage Room => previewRoom ?? link.LastRoom;
@@ -124,8 +126,8 @@ namespace Bastion.UI.Start
             if (page == "main")
             {
                 roomEntries.ChooseFirst();
-                // (Not under a loading sheet: the review, 2.)
-                if (!App.AppFlow.Veiled) roomEntries.Keys();
+                // (Not under a loading sheet: the review, 2; nor while a game's name is written, its space the field's.)
+                if (!App.AppFlow.Veiled && !saves.Editing) roomEntries.Keys();
             }
             else sheetEntries.ChooseFirst();
             if (k == key) return;
@@ -147,19 +149,25 @@ namespace Bastion.UI.Start
             Ui.Show(root.Q("players"), main);
             Ui.Show(root.Q("center"), !main);
             Ui.Show(root.Q("sheet"), page == "new");
-            Ui.Show(saves.Root, page == "saves");
             DrawSeats(room, players);
             DrawInvite(players);
             DrawMenu(room, players);
             DrawSheet(room, players);
+            Fit();
             Say(warned ? Lore.QuitHostWarning(Partner(players)) : problem ?? "");
         }
 
-        /// <summary>Multijugador's games counted again (NetLink.GamesChanged, and as the room comes up): «Continuar» with any.</summary>
+        /// <summary>The players out of the list's way on a narrow screen (TightBelow): only the host's column has the list.</summary>
+        void Fit()
+        {
+            var width = root.layout.width;
+            root.EnableInClassList("room--tight", Hosting && !float.IsNaN(width) && width > 0 && width < TightBelow);
+        }
+
+        /// <summary>Multijugador's games changed (NetLink.GamesChanged): the column drawn again, not mid-question.</summary>
         void CountGames()
         {
-            if (previewRoom == null) twoGames = link.Games(true).Count;
-            key = null;
+            if (!saves.Editing) key = null;
         }
 
         /// <summary>A game of the list picked by the host: on with it (the same room if it is the one open, the partner still in).</summary>
@@ -222,21 +230,19 @@ namespace Bastion.UI.Start
             roomEntries.Clear();
             var saved = room?.SavedCampaign;
             var ok = room != null && players.Any(p => p.Connected);
-            // «Continuar» (notes 5 and 6, 28/11: nothing under it; pressed, the saved games to pick one): the host's, with any
-            // game saved in Multijugador. Who joined goes on with the game the host has open, as before. «Nueva partida» is the
-            // host's alone: it adds a game to the host's list (five at most: with five, the list, to delete one first).
+            // The host's: «Nueva partida» (one more game in the host's list, five at most: with five, the line to delete one
+            // first) and under it Multijugador's saved games, to pick one (I01/N3, cuadro 234: no «Continuar» to open them).
+            // Who joined goes on with the game the host has open, as before.
             if (Hosting)
             {
-                if (twoGames > 0) Key(menu, RoomText.Continue, ok, () => Go("saves"));
                 Key(menu, RoomText.NewCampaign, ok, () =>
                 {
-                    if (previewRoom == null && link.GamesFull(true))
-                    {
-                        savesNote = Lore.SavesText.Full(true);
-                        Go("saves");
-                    }
+                    if (previewRoom == null && link.GamesFull(true)) saves.Open(Lore.SavesText.Full(true));
                     else Go("new");
                 });
+                menu.Add(saves.Root);
+                saves.Fill();
+                if (!ok) saves.Root.Query<Button>().ForEach(b => b.SetEnabled(false));
             }
             else if (saved != null)
                 Key(menu, RoomText.Continue, ok, () =>
@@ -290,9 +296,6 @@ namespace Bastion.UI.Start
             warned = false;
             problem = null;
             key = null;
-            if (to != "saves") return;
-            saves.Open(savesNote);
-            savesNote = null;
         }
 
         void Send(ClientMessage msg)

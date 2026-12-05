@@ -48,6 +48,12 @@
    "fbx": "SM_Prop_VendingMachine_01",
    "yaw": 2
   },
+  "vendingOpen": {
+   "pack": "apocalypse",
+   "fbx": "SM_Prop_VendingMachine_01",
+   "stand": true,
+   "yaw": 1
+  },
   "statue": {
    "pack": "apocalypse",
    "fbx": "SM_Prop_Statue_01",
@@ -3728,7 +3734,7 @@
    "siteBarrier"
   ],
   "cityHigh": [
-   "vending",
+   "vendingOpen",
    "barricadeTall",
    "gasTank",
    "cabinet",

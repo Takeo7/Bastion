@@ -24,8 +24,10 @@ namespace Bastion.Engine.Tests
         }
 
         /// <summary>Mordido on map seed `seed`, its squad of four (4 seats); with `rifles`, each with a rifle, a pistol, a vest and magazines.</summary>
-        private static GameState Bitten(int seed, bool rifles = false) => LaunchAt(NodeKinds.Bitten, seed, before: (c) =>
+        private static GameState Bitten(int seed, bool rifles = false, bool engine = false) => LaunchAt(NodeKinds.Bitten, seed, before: (c) =>
         {
+            // The Motor silencioso (cuadro 165): no noise as La Lata comes in (N19, cuadro 236).
+            if (engine) (c.Upgrades ??= new Dictionary<string, int>())[UpgradeIds.Engine] = 1;
             if (!rifles) return;
             foreach (var x in c.Soldiers)
             {
@@ -214,13 +216,17 @@ namespace Bastion.Engine.Tests
             var all = new List<Played>();
             foreach (var seed in Enumerable.Range(1, 20))
             {
-                var p = Play(Bitten(seed, rifles), seed);
+                // With knives, the Motor silencioso (cuadro 238, 5/12): without it La Lata's noise as it comes in (N19) brings
+                // 9–11 of the dead to the entrance on the first turn, and none of 20 is won (Bots' bench of the 0.14.26: 0 of 25
+                // won with knives and no Motor, 6 of 25 with it).
+                var p = Play(Bitten(seed, rifles, engine: !rifles), seed);
                 all.Add(p);
                 output.WriteLine($"seed {seed}: antiviral {p.Antiviral}, found {p.Found}, turned {p.Turned}, {p.Outcome} in turn {p.Turns}, fallen {p.Fallen}, refused {p.Refused}, lost {p.Lost}");
             }
             Assert.All(all, (p) => Assert.Equal(0, p.Refused));
             Assert.All(all, (p) => Assert.Equal(0, p.Lost));
-            // Cured and out with it: with knives (6 of 20 before and after the stairs rule, cuadro 122). With rifles, vests and
+            // Cured and out with it: with knives (6 of 20 before and after the stairs rule, cuadro 122; with the Motor silencioso
+            // since the 0.14.26). With rifles, vests and
             // mags the bitten turns first in nearly all (1 of 20 cured and out before that rule, none after; Gameplay, 22/11):
             // the antiviral used.
             if (rifles) Assert.Contains(all, (p) => p.Antiviral == AntiviralPlaces.Used);

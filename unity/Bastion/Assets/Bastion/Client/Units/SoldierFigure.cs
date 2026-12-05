@@ -75,6 +75,19 @@ namespace Bastion.Client.Units
             runner = o.AddComponent<Runner>();
         }
 
+        /// <summary>One dress more made in the background (Prepare), what waits from before left to wait: a soldier whose kit changed in a fight (UnitViews.Redress).</summary>
+        public static void PrepareAlso(Dress dress, bool separate = false)
+        {
+            string key = KeyOf(dress, separate);
+            if (!Application.isPlaying || Ready(dress, separate) || pending.ContainsKey(key)) return;
+            pending[key] = (dress, separate);
+            queued.Add(key);
+            if (runner != null) return;
+            var o = new GameObject("Soldados por hacer") { hideFlags = HideFlags.HideAndDontSave };
+            UnityEngine.Object.DontDestroyOnLoad(o);
+            runner = o.AddComponent<Runner>();
+        }
+
         /// <summary>How many dresses wait to be made in the background, and how long its last step took (ms).</summary>
         public static int Waiting => queued.Count + (job.steps != null ? 1 : 0);
         public static float LastStepMs { get; private set; }
@@ -181,6 +194,80 @@ namespace Bastion.Client.Units
             }
         }
 
+        static readonly Dictionary<string, string[]> LabWorn = System.Environment.GetEnvironmentVariable("BASTION_LAB_PUESTO")
+            ?.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(o => o.Split('=')).Where(o => o.Length == 2)
+            .ToDictionary(o => o[0], o => o[1].Split(',', StringSplitOptions.RemoveEmptyEntries));
+
+        /// <summary>
+        /// The rucksack of the figure under `root` (its part on the back, the kit's or its outfit's own) drawn or not: the
+        /// motorbike's rider's is off while one sits behind it (cuadro 233's «siempre puesta» had it through the chest and
+        /// the face of the one behind, a hand from its back: Producto's check of 5/12).
+        /// </summary>
+        public static void ShowPack(Transform root, bool shown)
+        {
+            if (root == null) return;
+            foreach (var part in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (part.name.Contains("_24ABAC_") || (part.sharedMesh != null && part.sharedMesh.name.Contains("_24ABAC_"))) part.forceRenderingOff = !shown;
+        }
+
+        /// <summary>The first aid's cross: its arms' length as a share of its box's lesser side, and how far it stands out of the face (metres).</summary>
+        const float CrossShare = 0.5f, CrossOut = 0.004f;
+        static Material crossMaterial;
+
+        /// <summary>
+        /// A red cross on the first aid's box (cuadro 231: «caja con cruz pintada»; Sidekick's box is a plain one): two flat
+        /// bars on the face of `part` that looks away from the body, hung from the bone the box rides on, in `model`. The
+        /// box's place and size are measured on the part as it is bound (its model at rest).
+        /// </summary>
+        static void Cross(GameObject model, SkinnedMeshRenderer part, Material look)
+        {
+            var mesh = part != null ? part.sharedMesh : null;
+            if (mesh == null || mesh.vertexCount == 0) return;
+            var weights = mesh.boneWeights;
+            var from = weights.Length > 0 && weights[0].boneIndex0 < part.bones.Length ? part.bones[weights[0].boneIndex0] : null;
+            var to = from != null ? model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == from.name) : null;
+            if (to == null) return;
+            var points = mesh.vertices.Select(p => part.transform.TransformPoint(p)).ToArray();
+            var low = points.Aggregate(Vector3.Min);
+            var high = points.Aggregate(Vector3.Max);
+            var middle = (low + high) / 2;
+            // (Away from the body: from its axis through the box's middle, level.)
+            var away = new Vector3(middle.x, 0, middle.z);
+            if (away.sqrMagnitude < 1e-6f) return;
+            away.Normalize();
+            var across = Vector3.Cross(Vector3.up, away);
+            float reach = points.Max(p => Vector3.Dot(p - middle, away));
+            float wide = points.Max(p => Mathf.Abs(Vector3.Dot(p - middle, across))), tall = (high.y - low.y) / 2;
+            float arm = CrossShare * 2 * Mathf.Min(wide, tall);
+            if (crossMaterial == null)
+            {
+                var red = new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = "Cruz", hideFlags = HideFlags.DontSave };
+                red.SetPixel(0, 0, new Color32(0xc8, 0x2a, 0x24, 0xff));
+                red.Apply();
+                crossMaterial = new Material(look) { name = "Cruz del botiquín", hideFlags = HideFlags.DontSave };
+                crossMaterial.SetTexture("_ColorMap", red);
+            }
+            var cross = new GameObject("Cruz").transform;
+            cross.SetParent(to, false);
+            cross.localPosition = from.InverseTransformPoint(middle + away * reach);
+            cross.localRotation = Quaternion.Inverse(from.rotation) * Quaternion.LookRotation(away, Vector3.up);
+            var block = new MaterialPropertyBlock();
+            block.SetTexture("_ColorMap", crossMaterial.GetTexture("_ColorMap"));
+            foreach (var size in new[] { new Vector3(arm, arm / 3, CrossOut * 2), new Vector3(arm / 3, arm, CrossOut * 2) })
+            {
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var solid = bar.GetComponent<Collider>();
+                if (Application.isPlaying) UnityEngine.Object.Destroy(solid);
+                else UnityEngine.Object.DestroyImmediate(solid);
+                bar.name = "Brazo";
+                bar.transform.SetParent(cross, false);
+                bar.transform.localScale = size;
+                var drawn = bar.GetComponent<MeshRenderer>();
+                drawn.sharedMaterial = crossMaterial;
+                drawn.SetPropertyBlock(block);
+            }
+        }
+
         static GameObject Build(Dress dress, bool separate)
         {
             GameObject model = null;
@@ -206,6 +293,36 @@ namespace Bastion.Client.Units
             var budget = System.Diagnostics.Stopwatch.StartNew();
             // (What on the head the wardrobe hasn't, as the engine's newer heads before their pieces, left off: bare-headed.)
             var pieces = dress.Pieces().Select(p => (p.piece, art: p.piece == "headwear" ? Wardrobe.Find(p.piece, p.id) : Wardrobe.Piece(p.piece, p.id))).Where(p => p.art != null).ToList();
+            // What it wears of its kit in sight (Worn; N15, cuadro 231), as parts of its outfit: each in place of the outfit's
+            // own in that slot (a vest for its torso, the first aid's box for a policeman's pouch), or added. A rucksack only
+            // where the outfit has none of its own. (BASTION_LAB_PUESTO «outfit=vest,frag;outfit=…» for the labs' soldiers,
+            // who have no kit.)
+            var wearing = LabWorn != null && LabWorn.TryGetValue(dress.outfit ?? "", out var lab) ? lab : dress.worn;
+            var crossed = new List<string>();
+            if (wearing != null && wearing.Length > 0 && pieces.Count > 0)
+            {
+                var own = pieces[0].art;
+                var names = own.parts.ToList();
+                var presets = own.parts.Select((_, i) => i < own.palettes.Length ? own.palettes[i] : own.@base).ToList();
+                foreach (string id in wearing)
+                {
+                    var piece = Wardrobe.Find("worn", id);
+                    if (piece == null) continue;
+                    for (int k = 0; k < piece.parts.Length; k++)
+                    {
+                        string part = piece.parts[k], slot = "_" + part.Split('_')[4] + "_";
+                        int at = names.FindIndex(n => n.Contains(slot));
+                        if (id == Worn.Pack && at >= 0) continue;
+                        string preset = k < piece.palettes.Length ? piece.palettes[k] : piece.@base;
+                        // (One added goes first: the palette is laid part by part, a later one's colours over an earlier one's in
+                        // the cells they share, and the outfit keeps its own: molotovs on the belt turned a pair of trousers green.)
+                        if (at < 0) { names.Insert(0, part); presets.Insert(0, preset); }
+                        else { names[at] = part; presets[at] = preset; }
+                        if (Worn.Crossed(id)) crossed.Add(part);
+                    }
+                }
+                pieces[0] = (pieces[0].piece, new WardrobePiece { piece = own.piece, id = own.id, parts = names.ToArray(), palettes = presets.ToArray(), @base = own.@base, fallback = own.fallback, paint = own.paint });
+            }
             var parts = new Dictionary<string, SkinnedMeshRenderer>();
             // (Under the gas mask, the face's nose MaskNose.)
             bool masked = dress.headwear == "mask";
@@ -334,6 +451,7 @@ namespace Bastion.Client.Units
                 var upper = bones.FirstOrDefault(t => t.name == "upperarm" + side);
                 if (pad != null && upper != null) pad.SetParent(upper, true);
             }
+            foreach (string name in crossed) if (parts.TryGetValue(name, out var box)) Cross(model, box, material);
             ShutJaw(model);
             OwnColours(model);
             var kept = model.AddComponent<SoldierMarks>();
@@ -343,6 +461,7 @@ namespace Bastion.Client.Units
             kept.bandRight = marks.right;
             kept.pack = pack;
             kept.holster = parts.Keys.Any(HolsterParts.Contains);
+            kept.padded = wearing != null && (wearing.Contains(Worn.Vest) || wearing.Contains(Worn.HeavyVest));
             if (shelf == null)
             {
                 shelf = new GameObject("Soldados hechos").transform;

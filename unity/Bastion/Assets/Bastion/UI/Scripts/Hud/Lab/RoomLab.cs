@@ -33,7 +33,7 @@ namespace Bastion.UI.Hud
             if (two || ana) room.Players.Add(new PlayerInfo { Slot = 1, Name = "Ana", Color = "#f59e0b", Connected = true });
             // BASTION_SALA_APARTE=1: the campaign of before the runs set aside (Red's room, 16/11), its line under the choices.
             if (System.Environment.GetEnvironmentVariable("BASTION_SALA_APARTE") == "1") room.SetAside = "save.antes-de-las-runs.json";
-            // («partidas»: the host's «Continuar», Multijugador's saved games, three made up.)
+            // («partidas»: the host's column with Multijugador's saved games, three made up.)
             List<SavedGame> games = null;
             if (which == "partidas" || which == "campana")
             {
@@ -45,7 +45,7 @@ namespace Bastion.UI.Hud
                     new SavedGame { Id = "partida-1", Together = true, Number = 1, Players = { "Arturo" }, Played = now.AddDays(-9), Campaign = new SavedCampaign { Chapter = 1 } },
                 };
             }
-            var page = which == "pregunta" ? "new" : which == "partidas" ? "saves" : "main";
+            var page = which == "pregunta" ? "new" : "main";
             var notice = System.Environment.GetEnvironmentVariable("BASTION_SALA_MOTIVO") switch
             {
                 "vpn" => Bastion.Engine.Lore.JoinText.Vpn,

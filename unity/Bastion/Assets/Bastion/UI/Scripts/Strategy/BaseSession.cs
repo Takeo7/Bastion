@@ -239,7 +239,7 @@ namespace Bastion.UI.Strategy
                     control.PartnerView(partner.Slot, partner.View);
                     break;
                 case DeadlineMessage deadline:
-                    control.Deadline(deadline.Kind, deadline.Ms);
+                    control.Deadline(deadline.Kind, deadline.Ms, deadline.Expired, deadline.Accepted);
                     break;
                 case RejectedMessage rejected:
                     control.Note(rejected.Message);

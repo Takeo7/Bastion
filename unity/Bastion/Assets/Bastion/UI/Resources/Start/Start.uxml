@@ -16,9 +16,7 @@
         <ui:VisualElement name="side" class="start__side" picking-mode="Ignore">
             <ui:Label name="title" class="start__title font-title" picking-mode="Ignore" />
             <ui:VisualElement name="menu" class="start__menu" picking-mode="Ignore">
-                <ui:Button name="continue" class="start__key font-title" />
-                <ui:Button name="new" class="start__key font-title" />
-                <ui:Button name="two" class="start__key font-title" />
+                <ui:Button name="play" class="start__key font-title" />
                 <ui:Button name="settings" class="start__key font-title" />
                 <ui:Button name="quit" class="start__key font-title" />
             </ui:VisualElement>

@@ -491,6 +491,14 @@
     background-color: #b4ea86;
 }
 
+/* Not as many points left as the rise takes (N16): there, off. */
+.kstat__plus:disabled {
+    color: #6f756c;
+    background-color: #2a2e2b;
+    border-color: #4a4d4f;
+    opacity: 1;
+}
+
 .kstat-head {
     flex-direction: row;
     justify-content: space-between;
@@ -510,81 +518,6 @@
 .kstat-head__points {
     font-size: 13px;
     color: #8fd05a;
-}
-
-/* The ones in a percent: the name and the figure («71 % de 85»), and under them the bar and «+». */
-.kstat {
-    margin-bottom: 2px;
-}
-
-.kstat__top {
-    flex-direction: row;
-    align-items: flex-end;
-}
-
-.kstat__name {
-    font-size: 13px;
-    -unity-font-style: bold;
-}
-
-.kstat__extra {
-    margin-left: 6px;
-    font-size: 11px;
-    color: #8fd05a;
-}
-
-.kstat__value {
-    flex-direction: row;
-    align-items: flex-end;
-    margin-left: auto;
-}
-
-.kstat__figure {
-    font-size: 13px;
-}
-
-.kstat__of {
-    font-size: 11px;
-    color: #8d908b;
-}
-
-.kstat__low {
-    flex-direction: row;
-    align-items: center;
-    height: 18px;
-}
-
-.kstat__bar {
-    flex-grow: 1;
-    flex-direction: row;
-    height: 5px;
-    background-color: #3d4042;
-    overflow: hidden;
-}
-
-.kstat__fill {
-    height: 5px;
-    background-color: #ffffff;
-    flex-shrink: 0;
-}
-
-.kstat__fill--extra {
-    background-color: #8fd05a;
-}
-
-.kstat__next {
-    flex-direction: row;
-    height: 5px;
-    overflow: hidden;
-    flex-shrink: 0;
-}
-
-.kstat__dot {
-    width: 2px;
-    height: 5px;
-    margin-right: 2px;
-    background-color: #8fd05a;
-    flex-shrink: 0;
 }
 
 /* On the map: the board's key and «Características», one under the other. */
@@ -662,8 +595,7 @@
     min-height: 60px;
 }
 
-/* With the finger: «+» 44 points on each side. A row in units grows to it; one in a percent has it at its right, as tall
-   as its two lines. */
+/* With the finger: «+» 44 points on each side; the rows grow to it. */
 .touch .kstat-unit {
     height: auto;
     min-height: 19px;
@@ -678,30 +610,6 @@
     height: 44px;
     margin-top: 2px;
     margin-bottom: 2px;
-    font-size: 20px;
-}
-
-.touch .kstat {
-    min-height: 44px;
-    margin-bottom: 5px;
-    justify-content: flex-end;
-}
-
-.touch .kstat__top {
-    padding-right: 51px;
-}
-
-.touch .kstat__low {
-    padding-right: 51px;
-}
-
-.touch .kstat__low .kstat__plus,
-.touch .kstat__low .kstat__noplus {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    height: 44px;
-    margin: 0;
     font-size: 20px;
 }
 
@@ -779,4 +687,91 @@
 .esquinas .workshop {
     right: 0;
     width: 340px;
+}
+
+/* The ones in a percent (N9, cuadro 235: «A», as Dofus's list): a row each, its symbol, its name, what tiles, gear and
+   rank add, the figure and «+». */
+.kstat-row {
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: #2a2d2e;
+}
+
+.kstat-row__line {
+    flex-direction: row;
+    align-items: center;
+    height: 22px;
+    padding-right: 5px;
+}
+
+.kstat-row__icon {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+    -unity-background-image-tint-color: #c9cabe;
+}
+
+.kstat-row__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 13px;
+    -unity-font-style: bold;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.kstat-row__extra {
+    margin-left: 6px;
+    font-size: 11px;
+    color: #8fd05a;
+    flex-shrink: 0;
+}
+
+.kstat-row__extra--less {
+    color: #f0503c;
+}
+
+.kstat-row__figure {
+    min-width: 46px;
+    font-size: 14px;
+    -unity-text-align: middle-right;
+    flex-shrink: 0;
+}
+
+/* «+» under the pointer: what the rise makes it, in the figure's place. */
+.kstat-row__figure--next {
+    color: #8fd05a;
+}
+
+/* What the rise takes when it is more than a point (N16), in the corner of «+», as the grids' counts. */
+.kstat-row__cost {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 2px;
+    font-size: 10px;
+    color: #11130f;
+    background-color: #e8eae1;
+    -unity-text-align: middle-center;
+}
+
+/* On «+» off (not as many points left) as readable as on: light, the dark figure, no theme's grey (cuadro 235). */
+.kstat__plus:disabled .kstat-row__cost {
+    color: #11130f;
+    background-color: #e8eae1;
+    opacity: 1;
+}
+
+/* With the finger: «+» 44 points on each side. */
+.touch .kstat-row__line {
+    height: 44px;
+}
+
+.touch .kstat-row .kstat__plus {
+    height: 44px;
+    font-size: 20px;
 }

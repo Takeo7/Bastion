@@ -318,6 +318,7 @@ namespace Bastion.Engine.Tests
         public void OneOfEachAboardWonWithItsReward()
         {
             var (c, s) = Split();
+            LataMayGo(s);
             var a = Group(s, 0);
             var b = Group(s, 1);
             Board(s, a[0]);
@@ -354,6 +355,7 @@ namespace Bastion.Engine.Tests
         {
             // «ETAPA SUPERADA, SIN LA RECOMPENSA», as Mordido's: a defeat with somebody out.
             var (c, s) = Split();
+            LataMayGo(s);
             var a = Group(s, 0);
             foreach (var u in a) Board(s, u);
             Assert.True(Exec(s, new EvacCommand { Unit = a[0].Id }).Ok);
@@ -398,6 +400,7 @@ namespace Bastion.Engine.Tests
         {
             // Arturo, cuadro 94: no «no sale sin ellos». Asked with a group out, it is asked; the partner's yes, it goes.
             var (_, s) = Split(two: true);
+            LataMayGo(s);
             var a = Group(s, 0);
             Board(s, a[0]);
             Assert.NotEmpty(Rules.SplitShort(s)!);
@@ -464,6 +467,7 @@ namespace Bastion.Engine.Tests
             // As in any fight (Content.CommandsFor; Arturo, 7/11: «no esperar nunca»): the one here brings both groups, the
             // reward as ever; and calls La Lata alone, no answer to wait for.
             var (_, s) = Split(two: true);
+            LataMayGo(s);
             var b = Group(s, 1)[0];
             Assert.Equal(1, b.Owner);
             var to = Grid.Dirs8.Select((d) => new Pos { X = b.Pos.X + d.X, Y = b.Pos.Y + d.Y, Z = 0 }).First((p) => Grid.InBounds(s, p.X, p.Y) && Grid.IsWalkable(Grid.KindAt(s, p)) && Flights.CanStopAt(s, p) && Grid.UnitAt(s, p) == null);

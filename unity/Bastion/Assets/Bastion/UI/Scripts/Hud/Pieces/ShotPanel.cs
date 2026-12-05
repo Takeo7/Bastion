@@ -180,12 +180,13 @@ namespace Bastion.UI.Hud
             Ui.Show(list, any || none != null);
             if (!any && none == null) return;
             Ui.Text(title, "mods__title muted", list);
-            // No two figures under one icon (Producto, cuadro 158): those that share one go together, their words in its help.
+            // No two figures under one icon (Producto, cuadro 158): those that share one go together, their words in its help,
+            // each figure in its colour (N13: «Mira +10 · Gastada −10», green what adds, red what takes away).
             mods = (mods ?? new List<ModView>()).GroupBy(m => m.Icon).Select(g => g.Count() == 1 ? g.First() : new ModView
             {
                 Icon = g.Key,
                 Value = g.Sum(m => m.Value),
-                Label = string.Join(" · ", g.Select(m => $"{m.Label} {Signed(m.Value)}")),
+                Label = string.Join(" · ", g.Select(m => $"{m.Label} <color={(m.Value >= 0 ? Ui.Good : Ui.Bad)}>{Signed(m.Value)}</color>")),
                 Note = g.Select(m => m.Note).FirstOrDefault(n => !string.IsNullOrEmpty(n)),
             }).ToList();
             // The soldier's own first (its aim, its base crit), what adds, then what takes away: the red reads as what was
@@ -240,7 +241,8 @@ namespace Bastion.UI.Hud
         {
             var l = host.Q<Label>(name);
             Ui.Show(l, !string.IsNullOrEmpty(text));
-            l.text = text ?? "";
+            // (An ability's words may carry Lore's marks, N13: as every text drawn, Ui.Marks.)
+            l.text = Ui.Marks(text) ?? "";
         }
 
         static string Join(params string[] parts)

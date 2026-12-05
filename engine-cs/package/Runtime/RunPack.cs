@@ -33,6 +33,8 @@ namespace Bastion.Engine
             public const string NoTrade = "No hay nadie con quien cambiar.";
             public const string NotYourTrade = "Solo cambia con quien le ha hablado.";
             public const string NotWanted = "Eso no lo quiere.";
+            /// <summary>N6 (0.14.26): what the other player's turn lets do.</summary>
+            public const string TheirTurn = "En el turno del otro jugador solo puedes ordenar tu mochila.";
         }
 
         // ---------------------------------------------------------- what is where
@@ -207,6 +209,18 @@ namespace Bastion.Engine
         // ---------------------------------------------------------------- refusals
 
         /// <summary>Why a run's soldier can't do that with its pack (ItemCommand with `gear`), or null. As BackpackRefusal for the rest.</summary>
+        /// <summary>
+        /// N6 (Arturo, 5/12: «en el turno del otro jugador debería poder organizar dentro de mi mochila»): why `slot` can't do
+        /// this in the other player's turn, or null. Only a gear moved within its own soldier's pack: nothing to or from the
+        /// kit (the weapon in hand, the vest), the floor or anyone; no medicine, no trade.
+        /// </summary>
+        public static string? TheirTurnRefusal(GameState s, ItemCommand cmd, int slot, IReadOnlyList<int> connected)
+        {
+            var u = Grid.GetUnit(s, cmd.Unit);
+            if (cmd.Action != ItemActions.Arrange || u == null || InPack(u, cmd.Gear ?? cmd.Id) == null) return Texts.TheirTurn;
+            return Refusal(s, cmd, slot, connected);
+        }
+
         public static string? Refusal(GameState s, ItemCommand cmd, int slot, IReadOnlyList<int> connected)
         {
             var u = Grid.GetUnit(s, cmd.Unit);

@@ -230,6 +230,16 @@ namespace Bastion.Engine
 
         /// <summary>Motor afinado (cuadro 165): the turn the horde comes from, by level (MissionState.HordeFrom).</summary>
         public static readonly IReadOnlyList<int> EngineHordeFrom = new[] { 3, 5 };
+        /// <summary>
+        /// N19 (Arturo, 5/12): La Lata's noise coming in with the squad, in tiles (a frag grenade's; ENTREGA-0.14.26-lata-gameplay.md,
+        /// 1A); none with the Motor silencioso (Setup.ArrivalHeard).
+        /// </summary>
+        public const double ArrivalNoise = 26;
+        /// <summary>
+        /// N19 (Arturo, cuadro 236: «La Lata no sale antes del turno 3»): the turn a run's La Lata may leave from, what it took
+        /// to walk to it from the far end before it came in with the squad (Rules.LataLeavesOn).
+        /// </summary>
+        public const int LataLeavesFrom = 3;
 
         /// <summary>Huerto (cuadro 165): the § the base gives back from each expedition, by level.</summary>
         public static readonly IReadOnlyList<int> GardenSupplies = new[] { 25, 50 };

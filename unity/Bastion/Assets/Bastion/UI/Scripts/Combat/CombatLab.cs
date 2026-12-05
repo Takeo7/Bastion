@@ -582,6 +582,40 @@ namespace Bastion.UI.Combat
                             var me = control.Players.FirstOrDefault(p => p.Slot == control.MySlot) ?? new PlayerInfo { Slot = control.MySlot, Name = "Arturo", Color = Content.PlayerColors[control.MySlot], Connected = true };
                             control.SetPlayers(new List<PlayerInfo> { me, new PlayerInfo { Slot = 1 - control.MySlot, Name = "Ana", Color = Content.PlayerColors[1 - control.MySlot], Connected = true, Paused = what == "pausa-otro" ? true : (bool?)null } });
                             break;
+                        case "mando-otro":
+                            // N4: the partner here and holding the command (as a shared turn passed to them), for this player's menu
+                            // in their turn: it goes on, and says so (Lore.PauseText.Running).
+                            var mine = control.Players.FirstOrDefault(p => p.Slot == control.MySlot) ?? new PlayerInfo { Slot = control.MySlot, Name = "Arturo", Color = Content.PlayerColors[control.MySlot], Connected = true };
+                            control.SetPlayers(new List<PlayerInfo> { mine, new PlayerInfo { Slot = 1 - control.MySlot, Name = "Ana", Color = Content.PlayerColors[1 - control.MySlot], Connected = true } });
+                            control.State.Command = 1 - control.MySlot;
+                            // (And on what is shown, which the turn strip and the menu read: the event would change both.)
+                            control.Shown.Command = control.State.Command;
+                            control.Refresh();
+                            break;
+                        case "pasa-mando":
+                            // J08: the command passed to the partner, as the host's event would come (their stamp, no line under it).
+                            var keep = control.Players.FirstOrDefault(p => p.Slot == control.MySlot) ?? new PlayerInfo { Slot = control.MySlot, Name = "Arturo", Color = Content.PlayerColors[control.MySlot], Connected = true };
+                            control.SetPlayers(new List<PlayerInfo> { keep, new PlayerInfo { Slot = 1 - control.MySlot, Name = "Ana", Color = Content.PlayerColors[1 - control.MySlot], Connected = true } });
+                            player?.Push(new List<GameEvent> { new CommandPassedEvent { To = 1 - control.MySlot } }, null);
+                            break;
+                        case "pide-seguir":
+                            // N4: the partner asking to go on, as the room would say (ResumeAskedMessage), over this player's menu.
+                            control.ResumeAsked("Ana");
+                            break;
+                        case "pedir":
+                            // N4: «Pedir que siga» pressed on the partner's pause card (it goes off for 10 s).
+                            foreach (var doc in FindObjectsByType<UnityEngine.UIElements.UIDocument>(FindObjectsSortMode.None))
+                            {
+                                var ask = doc.rootVisualElement == null ? null : UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Button>(doc.rootVisualElement, className: "game-menu__entry--ask");
+                                if (ask == null) continue;
+                                using (var e = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled())
+                                {
+                                    e.target = ask;
+                                    ask.SendEvent(e);
+                                }
+                                Debug.Log($"[lab] pedir que siga: {(ask.enabledSelf ? "sigue encendido" : "apagado")}");
+                            }
+                            break;
                         case "turnoenemigo":
                             // The enemy's stamp held up, as the event player puts it (its red plate).
                             Hud?.Banner("TURNO ENEMIGO", "turn", null, true);
@@ -994,6 +1028,13 @@ namespace Bastion.UI.Combat
                                     break;
                                 }
                                 Answer(new MoveCommand { Unit = to[0], To = new Pos { X = int.Parse(to[1]), Y = int.Parse(to[2]), Z = int.Parse(to[3]) } }, 1 - control.MySlot);
+                                break;
+                            }
+                            // «anda=s4/38/22/0» (N19): one of this player's own moves there, as its order would go (the last one into La Lata).
+                            if (what.StartsWith("anda="))
+                            {
+                                var to = what.Substring(5).Split('/');
+                                Answer(new MoveCommand { Unit = to[0], To = new Pos { X = int.Parse(to[1]), Y = int.Parse(to[2]), Z = int.Parse(to[3]) } });
                                 break;
                             }
                             if (what == "sonda" || what.StartsWith("sonda="))

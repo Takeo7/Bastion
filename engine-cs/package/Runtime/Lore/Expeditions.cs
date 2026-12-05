@@ -26,17 +26,40 @@ namespace Bastion.Engine
             /// <summary>The button that ends one, back to the base.</summary>
             public const string Return = "Volver a la base";
             public const string ReturnHelp = "Acaba la expedición. Todos se curan, y lo que llevan las mochilas se guarda.";
-            /// <summary>
-            /// On the stage map where «Volver a la base» was (G22, U21; cuadro 72): where one goes back from. The same rule as
-            /// RunTexts.EndFromRefuge, said as a fact.
-            /// </summary>
-            public const string ReturnWhere = "Se vuelve a la base desde un Refugio o al superar el capítulo.";
-            /// <summary>ReturnWhere with the Ruta de vuelta (cuadro 165): from a Trade too (RunTexts.EndFromRefugeOrTrade).</summary>
-            public const string ReturnWhereRoute = "Se vuelve a la base desde un Refugio o un Trueque, o al superar el capítulo.";
+            // (No ReturnWhere under the stage map since the 0.14.26: Arturo's I11, 5/12. The Refugio's card says it.)
             /// <summary>Over the stage map: «Expedición · Capítulo 1».</summary>
             public static string Header(int chapter) => $"Expedición · Capítulo {chapter}";
             /// <summary>What a fight with an objective gives on top when it is met (Gameplay's «caja de premio»).</summary>
             public const string Reward = "Recompensa";
+            /// <summary>Not going back: the Refugio's other key, and the answer «no» to going back.</summary>
+            public const string Stay = "Seguir la expedición";
+            /// <summary>
+            /// N19 (Arturo, 5/12, cuadro 236): at a stop's start, when La Lata made its noise coming in with the squad
+            /// (MissionState.ArrivalNoise not null); in an Asedio, when it comes at its turn.
+            /// </summary>
+            public const string ArrivalNoise = Bus.Name + " ha hecho ruido al llegar. Los muertos que lo han oído vienen hacia ella.";
+        }
+
+        /// <summary>
+        /// J02 (Arturo, 5/12; cuadro 232, «Una propuesta y una respuesta»): going back to the base with two players. Proposing
+        /// counts as a yes and waits; the other answers in one window, with ExpeditionText.Return or Stay under ReturnHelp
+        /// (WoundsText.ReturnHelp in Supervivencia). Both at once, one way home. A «no» or no answer, the expedition goes on.
+        /// </summary>
+        public static class HomeVoteText
+        {
+            public const string Propose = "Proponer volver";
+            /// <summary>For whoever proposed, until the other answers.</summary>
+            public const string Waiting = "Esperando respuesta";
+            /// <summary>Over the other's window: «Ana propone volver.»</summary>
+            public static string Asked(string? name) => $"{(string.IsNullOrEmpty(name) ? "El otro jugador" : name)} propone volver.";
+            /// <summary>The clock, if there is one: when it runs out, the expedition goes on. `left` comes formatted («0:25»).</summary>
+            public static string Clock(string left, bool mine) => mine ? $"Si no contesta, seguís en {left}" : $"Sin respuesta, seguís en {left}";
+            public static string Refused(string? name) => $"{(string.IsNullOrEmpty(name) ? "El otro jugador" : name)} prefiere seguir la expedición.";
+            public const string Expired = "Sin respuesta: seguís la expedición.";
+            /// <summary>Once both said yes, until the base is up.</summary>
+            public const string Going = "Volviendo a la base…";
+            public const string Failed = "No se ha podido volver a la base.";
+            public const string Retry = "Reintentar";
         }
 
         /// <summary>Each kind of stage by name (NodeKinds); the boss's is its own (BossName).</summary>
@@ -514,7 +537,7 @@ namespace Bastion.Engine
         /// </summary>
         public static string EngineShort(int level) => level >= 2
             ? $"No llegan zombis durante los {EngineTurns(level)} primeros turnos (antes, {EngineTurns(level - 1)})"
-            : $"No llegan zombis durante los {EngineTurns(1)} primeros turnos";
+            : $"{Bus.Name} no hace ruido al llegar, y no llegan zombis los {EngineTurns(1)} primeros turnos";
 
         /// <summary>The turns with none of the horde at the Motor silencioso's `level`: «dos», «cuatro».</summary>
         private static string EngineTurns(int level) => NumberWord(Runs.EngineHordeFrom[Math.Max(1, Math.Min(level, Runs.EngineHordeFrom.Count)) - 1] - 1);
@@ -557,7 +580,8 @@ namespace Bastion.Engine
                     return "Desde un Trueque también se puede volver a la base, no solo desde un Refugio.";
                 case UpgradeIds.Engine:
                     // Note 13 (Arturo, 28/11): in his words, but as the engine does it (Gameplay): none of the horde comes in.
-                    return $"No llegan zombis durante los {EngineTurns(level)} primeros turnos: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.";
+                    // N19 (cuadro 236): and La Lata comes in without its noise, at both levels.
+                    return $"{Bus.Name} no hace ruido al llegar. Durante los {EngineTurns(level)} primeros turnos no llegan zombis: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.";
                 case UpgradeIds.Garden:
                     return $"Al volver de cada expedición, el almacén recibe {Runs.GardenSupplies[Math.Max(1, Math.Min(level, Runs.GardenSupplies.Count)) - 1]} §, aunque haya ido mal.";
                 case UpgradeIds.Radio:
@@ -616,7 +640,7 @@ namespace Bastion.Engine
                 [LevelIds.Easy] = "Menos muertos, una horda más lenta y más suministros.",
                 [LevelIds.Medium] = "Algo menos de muertos, una horda algo más lenta y algo más de suministros.",
                 [LevelIds.Hard] = "Los muertos, la horda y los suministros normales. Los otros niveles cambian a partir de este.",
-                [LevelIds.Survival] = "Más muertos, una horda más rápida y menos suministros. Las heridas no se curan al volver a la base: solo en un Refugio, con medicinas o con «Curas en el camino».",
+                [LevelIds.Survival] = "Más muertos, una horda más rápida y menos suministros. Las heridas no se curan al volver a la base: solo en un Refugio, con medicinas, con botiquines o con «Curas en el camino».",
             };
 
             /// <summary>A game's level by name (null: Difícil, every game made before).</summary>
@@ -653,7 +677,7 @@ namespace Bastion.Engine
         public static class WoundsText
         {
             public const string ReturnHelp = "Acaba la expedición. Lo que llevan las mochilas se guarda. Los heridos siguen heridos.";
-            public static string Hurt(int hp, int max) => $"Herido: sale con {hp} de {max} de salud. Se cura en un Refugio o con medicinas.";
+            public static string Hurt(int hp, int max) => $"Herido: sale con {hp} de {max} de salud. Se cura en un Refugio, con medicinas o con botiquines.";
         }
     }
 }

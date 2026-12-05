@@ -25,6 +25,8 @@ namespace Bastion.Engine
         public const int ChargesApart = 3;
         /// <summary>The nest's dead, asleep inside, by difficulty 1–4.</summary>
         public static readonly IReadOnlyList<int> NestDead = new[] { 4, 6, 7, 8 };
+        /// <summary>The nest's group (its dead don't hear La Lata come in: N19, Setup.DeadHearing).</summary>
+        public const string NestPod = "pn";
 
         /// <summary>
         /// Las cargas' nest (CARGAS.md, after SeatZone and once the fight's Run is set, for the charges' gear): a building of
@@ -32,7 +34,8 @@ namespace Bastion.Engine
         /// it, by its walls, on three sides where it can (ChargesApart apart at least), each walked to from La Lata; its dead
         /// asleep inside it (NestDead), a group of their own; the three charges into the squad's packs, one each in turn
         /// alternating players (two to the first with two seats), to another with room when a pack is full, at the feet
-        /// when nobody has. With no such building, nothing of it: a Saqueo of the stage.
+        /// when nobody has. With none so far off, the one nearest to it (N19: La Lata where the squad comes in left some
+        /// maps with none); with no such building at all, nothing of it: a Saqueo of the stage.
         /// </summary>
         public static void PlaceCharges(GameState s, int difficulty, Rng rng)
         {
@@ -47,7 +50,9 @@ namespace Bastion.Engine
             walker.Pos = home;
             Pos At(int i) => new Pos { X = i % s.Width, Y = i / s.Width, Z = 0 };
             bool Walled(int i) => Grid.KindAt(s, At(i)) == TileKinds.Wall;
-            var nests = new List<(List<int> Floor, List<int> Points)>();
+            var nests = new List<(List<int> Floor, List<int> Points, int Off)>();
+            // Those so far off first; with none, the rest (the same draws where some are).
+            for (var pass = 0; pass < 2 && nests.Count == 0; pass++)
             foreach (var floor in Buildings.GroundTiles(s).Where((t) => t.Count >= ChargesHouse))
             {
                 var inside = floor.ToHashSet();
@@ -74,7 +79,8 @@ namespace Bastion.Engine
                     }
                 if (outside.Count < ChargesCount) continue;
                 var walk = outside.Min((j) => fromBus[j]);
-                if (walk < ChargesNear * Paths.CostOrtho || walk > ChargesFar * Paths.CostOrtho) continue;
+                var off = Math.Max(0, Math.Max(ChargesNear * Paths.CostOrtho - walk, walk - ChargesFar * Paths.CostOrtho));
+                if (pass == 0 && off > 0) continue;
                 // One a side (by where it lies from the middle), on three of them where it can; else spread out.
                 var mx = floor.Average((i) => i % s.Width);
                 var my = floor.Average((i) => i / s.Width);
@@ -98,9 +104,11 @@ namespace Bastion.Engine
                     if (some.Count == 0) break;
                     points.Add(some[rng.Int(some.Count)]);
                 }
-                if (points.Count == ChargesCount) nests.Add((floor, points));
+                if (points.Count == ChargesCount) nests.Add((floor, points, off));
             }
             if (nests.Count == 0) return;
+            var nearest = nests.Min((n) => n.Off);
+            nests = nests.Where((n) => n.Off == nearest).ToList();
             var nest = nests[rng.Int(nests.Count)];
             s.Mission.Charges = new ChargesState
             {
@@ -109,7 +117,7 @@ namespace Bastion.Engine
             };
             // Its dead, asleep inside it.
             var free = nest.Floor.Where((i) => Grid.KindAt(s, At(i)) == TileKinds.Floor && Grid.UnitAt(s, At(i)) == null).OrderBy((i) => i).ToList();
-            var pod = new Pod { Id = "pn", Active = false, UnitIds = new List<string>(), Patrol = new List<Pos>(), PatrolIndex = 0 };
+            var pod = new Pod { Id = NestPod, Active = false, UnitIds = new List<string>(), Patrol = new List<Pos>(), PatrolIndex = 0 };
             var count = Math.Min(free.Count, NestDead[Math.Max(1, Math.Min(4, difficulty)) - 1]);
             for (var k = 0; k < count; k++)
             {

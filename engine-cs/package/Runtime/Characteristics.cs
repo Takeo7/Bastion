@@ -4,6 +4,8 @@
 // than the one before, as Risk of Rain 2's Tougher Times stacks («igual que el oso»); skill points go on the hex board, as
 // before. Both come at the end of a stop whose objective was met (Runs.ApplyFight): 2 and 5 to every soldier who
 // fought it and lives, and the bonuses of cuadro 222. The board's cells add their numbers straight on top (Arturo).
+// 0.14.26 (Arturo's notes of 5/12): health and movement no longer take points, only cells (N8; cuadro 230: the points put
+// in them given back); a rise that takes several points takes them all at once (N16).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,7 +34,14 @@ namespace Bastion.Engine
         /// <summary>Movimiento (UnitMods.Mobility).</summary>
         public const string Move = "move";
 
+        /// <summary>The sheet's characteristics, in its order.</summary>
         public static readonly IReadOnlyList<string> All = new[] { Aim, Melee, Crit, Evade, Guard, Will, Luck, Hp, Move };
+
+        /// <summary>
+        /// Those points go into: the percents. Health and movement only with cells (N8, Arturo 5/12: «salud, movimiento y
+        /// acciones solo se consiguen con habilidades»).
+        /// </summary>
+        public static readonly IReadOnlyList<string> Raised = new[] { Aim, Melee, Crit, Evade, Guard, Will, Luck };
     }
 
     /// <summary>A characteristic: its name, what it is before any point, and the most its points add (never reached).</summary>
@@ -41,7 +50,7 @@ namespace Bastion.Engine
         public string Id { get; set; } = ""; // StatIds
         public string Name { get; set; } = "";
         public int Base { get; set; }
-        /// <summary>What its points tend to (Characteristics.Gain), on top of Base.</summary>
+        /// <summary>What its points tend to (Characteristics.Gain), on top of Base; 0 where points don't go (health, movement).</summary>
         public int Cap { get; set; }
         /// <summary>Counted in units (health, movement: drawn in pieces); otherwise a percent (drawn as a bar).</summary>
         public bool Units { get; set; }
@@ -49,11 +58,12 @@ namespace Bastion.Engine
 
     /// <summary>
     /// A line of a soldier's sheet (Characteristics.SheetOf): what it has now with everything (Value), what its points add
-    /// (FromPoints) and what one more would leave it at (Next; null where points don't go: actions, armour).
+    /// (FromPoints), and its next rise: the points it takes (Cost) and what it leaves it at (Next); both null where points
+    /// don't go (health, movement, actions, armour) or no longer raise it.
     /// </summary>
     public sealed class StatRow
     {
-        /// <summary>A StatIds, or "ap" (actions) or "armor" (armour), which take no points.</summary>
+        /// <summary>A StatIds, or "ap" (actions) or "armor" (armour), which take no points (nor health and movement: StatIds.Raised).</summary>
         public string Id { get; set; } = "";
         public string Name { get; set; } = "";
         public bool Units { get; set; }
@@ -63,8 +73,10 @@ namespace Bastion.Engine
         /// <summary>The points put in it, and what they add.</summary>
         public int Points { get; set; }
         public int FromPoints { get; set; }
-        /// <summary>Value with one more point; null where points don't go.</summary>
+        /// <summary>Value after the next rise (Cost points); null where points don't go.</summary>
         public int? Next { get; set; }
+        /// <summary>N16 (Arturo, 5/12): the points the next rise takes, spent at once by SpendStatCommand; null as Next.</summary>
+        public int? Cost { get; set; }
         /// <summary>What its points tend to with Base (Base + Cap); null where points don't go.</summary>
         public int? Ceiling { get; set; }
         /// <summary>The most it can be (the bar's end): 100 for a percent, Defensa's GuardMax, the units' Ceiling or the value.</summary>
@@ -99,20 +111,36 @@ namespace Bastion.Engine
             [StatIds.Guard] = new StatDef { Id = StatIds.Guard, Name = "Defensa", Base = 0, Cap = 40 },
             [StatIds.Will] = new StatDef { Id = StatIds.Will, Name = "Voluntad", Base = Bars.BaseWill, Cap = 50 },
             [StatIds.Luck] = new StatDef { Id = StatIds.Luck, Name = "Suerte al registrar", Base = Content.SearchLuck, Cap = 40 },
-            [StatIds.Hp] = new StatDef { Id = StatIds.Hp, Name = "Salud", Base = Bars.BaseHp, Cap = 6, Units = true },
-            [StatIds.Move] = new StatDef { Id = StatIds.Move, Name = "Movimiento", Base = (int)Content.SoldierMobility, Cap = 4, Units = true },
+            // N8 (0.14.26): only cells raise them (6 and 4 till then).
+            [StatIds.Hp] = new StatDef { Id = StatIds.Hp, Name = "Salud", Base = Bars.BaseHp, Units = true },
+            [StatIds.Move] = new StatDef { Id = StatIds.Move, Name = "Movimiento", Base = (int)Content.SoldierMobility, Units = true },
         };
 
         /// <summary>What `points` in `stat` add (rounded as JavaScript's Math.round): its cap's 1 − 1/(1 + Rate · points).</summary>
         public static int Gain(string stat, int points)
         {
-            if (points <= 0 || !Defs.TryGetValue(stat, out var def)) return 0;
+            if (points <= 0 || !Defs.TryGetValue(stat, out var def) || def.Cap <= 0) return 0;
             return (int)Js.Round(def.Cap * (1 - 1 / (1 + Rate * points)));
+        }
+
+        /// <summary>
+        /// N16: the points `stat` takes to rise from `points` (the fewest whose Gain is more), or null where points don't go
+        /// or it no longer rises (its Gain already the cap's, rounded).
+        /// </summary>
+        public static int? CostOfNext(string stat, int points)
+        {
+            if (!StatIds.Raised.Contains(stat)) return null;
+            var now = Gain(stat, points);
+            // Gain tends to the cap from below: rounded, it no longer rises once it is past the cap's last half.
+            if (now + 0.5 >= Defs[stat].Cap) return null;
+            var more = 1;
+            while (Gain(stat, points + more) <= now) more++;
+            return more;
         }
 
         private static int Of(IReadOnlyDictionary<string, int>? stats, string id) => stats != null && stats.TryGetValue(id, out var n) ? n : 0;
 
-        /// <summary>What the points add to a soldier's mods, characteristic by characteristic (health apart: HpOf).</summary>
+        /// <summary>What the points add to a soldier's mods, characteristic by characteristic.</summary>
         public static UnitMods ModsOf(string stat, int points)
         {
             var more = Gain(stat, points);
@@ -125,13 +153,9 @@ namespace Bastion.Engine
                 case StatIds.Guard: return new UnitMods { Dodge = more };
                 case StatIds.Will: return new UnitMods { Will = more };
                 case StatIds.Luck: return new UnitMods { SearchLuck = more };
-                case StatIds.Move: return new UnitMods { Mobility = more };
                 default: return new UnitMods();
             }
         }
-
-        /// <summary>The health the points in Salud add.</summary>
-        public static int HpOf(IReadOnlyDictionary<string, int>? stats) => Gain(StatIds.Hp, Of(stats, StatIds.Hp));
 
         /// <summary>
         /// Where a run's soldier's mods come from (as Bars.ModSourcesOf, the bars' growth swapped for the points): the base
@@ -141,9 +165,9 @@ namespace Bastion.Engine
         {
             var all = Bars.ModSourcesOf(null, board, gear, arms);
             var at = 1;
-            foreach (var id in StatIds.All)
+            foreach (var id in StatIds.Raised)
             {
-                if (id == StatIds.Hp || Of(stats, id) <= 0) continue;
+                if (Of(stats, id) <= 0) continue;
                 all.Insert(at++, new ModSource { Label = Defs[id].Name, Mods = ModsOf(id, Of(stats, id)) });
             }
             return all;
@@ -152,7 +176,7 @@ namespace Bastion.Engine
         /// <summary>A run's soldier's numbers (Bars.FighterStatsOf, with its points instead of its bars).</summary>
         public static FighterStats FighterOf(IReadOnlyDictionary<string, int>? stats, IReadOnlyList<string> board, IReadOnlyList<string>? gear = null, Arms? arms = null)
         {
-            return Bars.Fighter(SourcesOf(stats, board, gear, arms), HpOf(stats), board, gear, arms);
+            return Bars.Fighter(SourcesOf(stats, board, gear, arms), 0, board, gear, arms);
         }
 
         /// <summary>
@@ -191,7 +215,7 @@ namespace Bastion.Engine
         /// <summary>The points `s` has put in `stat`.</summary>
         public static int PointsIn(CampaignSoldier s, string stat) => Of(s.Stats, stat);
 
-        /// <summary>Why `slot` can't put a point of `s` into `stat` now, or null.</summary>
+        /// <summary>Why `slot` can't raise `stat` of `s` now (its next rise, CostOfNext's points at once), or null.</summary>
         public static string? RaiseRefusal(CampaignState c, int slot, string soldier, string stat)
         {
             var s = c.Soldiers.FirstOrDefault((x) => x.Id == soldier);
@@ -199,16 +223,45 @@ namespace Bastion.Engine
             if (s.Owner != slot) return Texts.NotYours;
             if (c.Run?.Phase == RunPhases.Fight) return RunTexts.LearnInFight;
             if (!Defs.ContainsKey(stat)) return Texts.NoStat;
+            if (!StatIds.Raised.Contains(stat)) return Texts.OnlyCells;
+            var cost = CostOfNext(stat, PointsIn(s, stat));
+            if (cost == null) return Texts.NoHigher;
             if ((s.StatPoints ?? 0) <= 0) return Texts.NoPoints;
+            if (s.StatPoints < cost) return Texts.Takes(cost.Value);
             return null;
         }
 
-        /// <summary>A point of `s` into `stat` (RaiseRefusal said yes).</summary>
+        /// <summary>The next rise of `stat` of `s`, all its points at once (N16; RaiseRefusal said yes).</summary>
         public static void Raise(CampaignSoldier s, string stat)
         {
+            var cost = CostOfNext(stat, PointsIn(s, stat)) ?? 0;
             s.Stats ??= new Dictionary<string, int>();
-            s.Stats[stat] = Of(s.Stats, stat) + 1;
-            s.StatPoints = (s.StatPoints ?? 0) - 1;
+            s.Stats[stat] = Of(s.Stats, stat) + cost;
+            s.StatPoints = (s.StatPoints ?? 0) - cost;
+        }
+
+        /// <summary>
+        /// N8 (cuadro 230): the points put in health and movement given back to spend, what they added gone. A run's health
+        /// no more than its most now, never below 1 (as the 0.14.23's). Once: nothing left in them after.
+        /// </summary>
+        public static void GiveBackUnits(CampaignState c)
+        {
+            foreach (var s in c.Soldiers)
+            {
+                if (s.Stats == null) continue;
+                foreach (var id in new[] { StatIds.Hp, StatIds.Move })
+                {
+                    var points = Of(s.Stats, id);
+                    s.Stats.Remove(id);
+                    if (points > 0) s.StatPoints = (s.StatPoints ?? 0) + points;
+                }
+            }
+            if (c.Run == null) return;
+            foreach (var id in c.Run.Hp.Keys.ToList())
+            {
+                var s = c.Soldiers.FirstOrDefault((x) => x.Id == id);
+                if (s != null) c.Run.Hp[id] = Math.Max(1, Math.Min(c.Run.Hp[id], Runs.MaxHp(s)));
+            }
         }
 
         /// <summary>
@@ -242,12 +295,15 @@ namespace Bastion.Engine
                 var points = PointsIn(s, id);
                 var value = ValueOf(id);
                 var from = Gain(id, points);
-                var next = value - from + Gain(id, points + 1);
-                if (id == StatIds.Guard) next = Math.Min(GuardMax, next);
+                // N16: the next rise, with all the points it takes; none for health and movement (N8).
+                var cost = CostOfNext(id, points);
+                int? next = cost == null ? (int?)null : value - from + Gain(id, points + cost.Value);
+                if (id == StatIds.Guard && next != null) next = Math.Min(GuardMax, next.Value);
+                var raised = StatIds.Raised.Contains(id);
                 rows.Add(new StatRow
                 {
-                    Id = id, Name = def.Name, Units = def.Units, Value = value, Base = def.Base, Points = points, FromPoints = from, Next = next,
-                    Ceiling = def.Base + def.Cap, Max = def.Units ? Math.Max(value, def.Base + def.Cap) : id == StatIds.Guard ? GuardMax : 100,
+                    Id = id, Name = def.Name, Units = def.Units, Value = value, Base = def.Base, Points = points, FromPoints = from, Next = next, Cost = cost,
+                    Ceiling = raised ? def.Base + def.Cap : (int?)null, Max = def.Units ? value : id == StatIds.Guard ? GuardMax : 100,
                 });
             }
             var ap = Content.ApPerTurn + (m.Rank >= Content.ThirdActionRank ? 1 : 0);
@@ -262,6 +318,11 @@ namespace Bastion.Engine
             public const string NotYours = "Solo puedes subir las características de tus soldados.";
             public const string NoStat = "Esa característica no existe.";
             public const string NoPoints = "No le quedan puntos de característica: se ganan al cumplir el objetivo de una parada.";
+            /// <summary>N8: health and movement, only with cells.</summary>
+            public const string OnlyCells = "La salud y el movimiento solo suben con habilidades.";
+            /// <summary>N16: what the next rise takes (UI shows the cost; this only if the order comes without them).</summary>
+            public static string Takes(int cost) => $"Hacen falta {cost} puntos.";
+            public const string NoHigher = "No sube más.";
             /// <summary>How skill points are won, for the board's refusals (Bars.UnlockBlocker: «No le quedan puntos de habilidad: …».</summary>
             public const string SkillPointsWon = "se ganan al cumplir el objetivo de una parada";
             /// <summary>The log, at a stop's end with its objective met: what each of the squad standing gets.</summary>

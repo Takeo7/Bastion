@@ -11,22 +11,30 @@ namespace Bastion.UI.Strategy
 {
     /// <summary>
     /// The map of an expedition as Arturo's mockup of 29/11 (0.14.20; producto/notas-2026-11-29-a, cuadros 208 and 211):
-    /// the whole screen a sheet of contour lines from a real ground (Resources/Strategy/mapa-curvas: USGS 3DEP, The National Map, public domain;
-    /// the Ozark Plateau in northern Arkansas, 92.90° W to 92.74° W and 35.950° N to 36.084° N, a line every 14 m, fetched
-    /// on 29/11/2026 with Arturo's leave, cuadro 208), taller than the window and scrolled, open at the foot with the base in sight. On it the ways, grey, with
+    /// the whole screen a sheet of contour lines from a real ground (USGS 3DEP, The National Map, public domain; the Ozark
+    /// Plateau in northern Arkansas, 92.90° W to 92.74° W and 35.950° N to 36.084° N, fetched on 29/11/2026 with Arturo's
+    /// leave, cuadro 208; since cuadro 234 a line every 28 m, still: Resources/Strategy/mapa-curvas-llano), the whole map in
+    /// view (scrolled, open at the foot with the base in sight, only on a window too low for it). On it the ways, grey, with
     /// bends and corners; the stops as filled symbols with no ring nor name (the mockup's atlas for the base, the four of
     /// a Saqueo, the first-aid box, the Trueque and the Refugio; our own, in the events' grey-green, for the rest; the
     /// boss in red); what isn't seen yet a grey disc. The game's map changes each game, so nothing is at the mockup's
     /// places: the stops stand in their rows, shifted on both axes by the expedition's seed, and each way has guides from
     /// the same seed, drawn by the mockup's rule (a clip of up to 3 px keeps the corner; else a quadratic curve, the clip
     /// no more than 36 % of the two segments beside it). The same expedition is always the same drawing.
-    /// An expedition half way (cuadro 211): La Lata drawn on the stop the squad is at; the way done, lighter; the stops one
+    /// An expedition half way (cuadro 211): a white ring round the stop the squad is at (I04); the way done, lighter; the stops one
     /// can go to now at full light and the rest dimmed; the picked one in a white ring. A stop's name, its notes and «Ir a
-    /// esta parada» are on a small card beside it, under the pointer or picked. Bottom left, «Volver a la base»; bottom
-    /// right, fixed, the squad's kit and under it La Lata's trunk. A stop's plate over the sheet, dimmed under it.
+    /// esta parada» are on a small card beside it, under the pointer or picked. Fixed at the left (Arturo, 5/12: «que lo de
+    /// los soldados esté a la izquierda del mapa»), the squad's kit and under it La Lata's trunk; the map in the rest, at its
+    /// right, the title over it and «Volver a la base» under it. A stop's plate over the sheet, dimmed under it.
     /// </summary>
     public sealed class RunMapScreen
     {
+        /// <summary>
+        /// The size (screen pixels per mockup's pixel; I02, cuadro 234: «entero»): the whole map in view, no smaller than
+        /// this while the window's width allows (then taller than the window, and scrolled).
+        /// </summary>
+        const float MinFit = 0.33f;
+
         /// <summary>The mockup's sheet (pixels): everything is laid out there and scaled to the screen's width.</summary>
         const float SheetW = 1920, SheetH = 1987;
         /// <summary>Where the stops go on it: the base at the foot, the last row at the top, between the two sides (the right is the panel's).</summary>
@@ -34,13 +42,15 @@ namespace Bastion.UI.Strategy
         /// <summary>A symbol's box and an unseen stop's disc (the mockup's 80 px cells and 30 px discs); a way's width.</summary>
         const float SymbolSide = 80, DiscSide = 30, WayWidth = 4.74f;
 
-        static readonly Color WayColour = new Color32(0x5B, 0x5B, 0x50, 0xff), WayDone = new Color32(0xC9, 0xCA, 0xBE, 0xff);
-        static readonly Color Unknown = new Color32(0x8C, 0x8C, 0x8C, 0xff), Event = new Color32(0x97, 0x9D, 0x93, 0xff);
+        // (I09, cuadro 234: p4 measured on Arturo's mockup, the ways #6C6C64, the discs #909090 lit or not, the dimmed symbols
+        // half their light, #777A73 on the white.)
+        static readonly Color WayColour = new Color32(0x6C, 0x6C, 0x64, 0xff), WayDone = new Color32(0xC9, 0xCA, 0xBE, 0xff);
+        static readonly Color Unknown = new Color32(0x90, 0x90, 0x90, 0xff), Event = new Color32(0x97, 0x9D, 0x93, 0xff);
         static readonly Color Ink = new Color32(0xEC, 0xEE, 0xE7, 0xff), BossInk = new Color(1f, 0.416f, 0.333f), Marker = new Color(0.94f, 0.31f, 0.24f);
         /// <summary>The trunk's rows in view on the panel; a taller trunk scrolls.</summary>
         const int TrunkRows = 2;
         /// <summary>A stop one can't go to now, and the ways to it: this much of their light.</summary>
-        const float Dim = 0.45f;
+        const float Dim = 0.5f;
 
         readonly VisualElement backdrop;
         readonly ScrollView scroll;
@@ -50,8 +60,6 @@ namespace Bastion.UI.Strategy
         readonly VisualElement marks;
         readonly Label head;
         readonly Button back;
-        /// <summary>Where the button went (G22, U21): «Se vuelve a la base desde un Refugio…».</summary>
-        readonly Label homeNote;
         readonly VisualElement side;
         readonly KitPanel squad;
         /// <summary>The squad's tabs and kits on the right (their busts: StrategyRoot).</summary>
@@ -66,7 +74,12 @@ namespace Bastion.UI.Strategy
         Label voteClock;
         string voteKey;
         /// <summary>The ways to the stops proposed, as drawn: each in its proposer's colour over the grey.</summary>
-        readonly List<(List<Vector2> line, int row, string colour)> proposedWays = new List<(List<Vector2>, int, string)>();
+        readonly List<(Way line, int row, string colour)> proposedWays = new List<(Way, int, string)>();
+        /// <summary>The ways that can be taken now, as drawn, by the stop they end at (the partner's pick's, N10).</summary>
+        readonly Dictionary<string, Way> openWays = new Dictionary<string, Way>();
+        /// <summary>The stop the partner has picked (N10) and their colour: its way, its ring and its symbol in it.</summary>
+        string partnerPicked, partnerHex;
+        Color partnerColour;
         /// <summary>La Lata's trunk (cuadro 165), under the kit: its head and its grid.</summary>
         readonly VisualElement trunk;
         readonly Label trunkHead;
@@ -79,8 +92,10 @@ namespace Bastion.UI.Strategy
 
         /// <summary>Where each mark is on the sheet as last laid out («start»: the base), and the ways as drawn.</summary>
         readonly Dictionary<string, Vector2> at = new Dictionary<string, Vector2>();
-        readonly List<(List<Vector2> line, int kind, int row)> ways = new List<(List<Vector2>, int, int)>();
+        readonly List<(Way line, int kind, int row)> ways = new List<(Way, int, int)>();
         Vector2 laidFor;
+        /// <summary>Where the map's room starts (screen pixels): right of the squad's panel, fixed at the left (5/12).</summary>
+        float mapLeft;
         float scale = 1;
 
         /// <summary>The stage under the pointer, and the one picked with a click (the card shows the first of them that is there).</summary>
@@ -110,7 +125,7 @@ namespace Bastion.UI.Strategy
             scroll.AddToClassList("runmap-scroll");
             plate.Add(scroll);
             field = Ui.El("runmap-field", scroll.contentContainer);
-            sheet = new Ground(Resources.Load<Texture2D>("Strategy/mapa-curvas")) { pickingMode = PickingMode.Ignore };
+            sheet = new Ground(Resources.Load<Texture2D>("Strategy/mapa-curvas-llano")) { pickingMode = PickingMode.Ignore };
             sheet.AddToClassList("runmap-sheet");
             field.Add(sheet);
             ink = Ui.El("runmap-ink", field);
@@ -142,10 +157,10 @@ namespace Bastion.UI.Strategy
             back = new Button(() => handlers.OnEndRun());
             Ui.AddClasses(back, "runmap-back font-title");
             foot.Add(back);
-            homeNote = Ui.Text("", "runmap-home muted", foot);
+            // (No «Se vuelve a la base desde un Refugio…» beside it any more: Arturo's I11, 5/12. The Refugio's card says it.)
             stop = new StopPlate(plate, tips, icon, handlers) { Floor = () => float.NaN };
-            // Bottom right, fixed while the sheet scrolls under it: the chosen one's kit, and under it La Lata's trunk.
-            // (gear-anchor: a kit place's list opens to its left, over the map; U4, cuadro 163.)
+            // At the left (Arturo, 5/12), fixed while the sheet scrolls under it: the chosen one's kit, and under it La Lata's
+            // trunk. (gear-anchor: a kit place's list opens beside it, over the map, to its right here; U4, cuadro 163.)
             side = Ui.El("runmap-side gear-anchor", view);
             // (As tall as the screen since the Duo's pass, its plates at its foot: the empty room over them lets the finger through.)
             side.pickingMode = PickingMode.Ignore;
@@ -173,8 +188,6 @@ namespace Bastion.UI.Strategy
             back.text = (v.Back ?? "").ToUpperInvariant();
             back.SetEnabled(v.BackWhy == null);
             tips.Attach(back, v.BackWhy ?? v.BackTip);
-            homeNote.text = v.HomeNote ?? "";
-            Ui.Show(homeNote, !string.IsNullOrEmpty(v.HomeNote));
             squad.Set(v.Squad, v.Kit, v.SquadHead);
             Ui.Show(trunk, v.Trunk != null);
             if (v.Trunk != null)
@@ -193,7 +206,11 @@ namespace Bastion.UI.Strategy
             if (k != key)
             {
                 key = k;
-                if (picked != null && !v.Nodes.Any(n => n.Id == picked && n.Open)) picked = null;
+                if (picked != null && !v.Nodes.Any(n => n.Id == picked && n.Open))
+                {
+                    picked = null;
+                    handlers.OnNodePicked(null);
+                }
                 hovered = null;
                 // (The labs' captures: BASTION_MAPA_ELIGE=n3-0, that stop picked, for its card.)
                 if (Application.isEditor && Environment.GetEnvironmentVariable("BASTION_MAPA_ELIGE") is string lab && v.Nodes.Any(n => n.Id == lab)) picked = lab;
@@ -207,6 +224,16 @@ namespace Bastion.UI.Strategy
                 else if (!Building) buildAt = -1;
                 laidFor = Vector2.zero;
                 Lay();
+            }
+            // The partner's pick (N10), when only it changed: its symbol painted again and the ink, no new map.
+            if (v.PartnerPicked != partnerPicked || v.PartnerColor != partnerHex)
+            {
+                var was = partnerPicked;
+                (partnerPicked, partnerHex) = (v.PartnerPicked, v.PartnerColor);
+                partnerColour = Ui.Hex(partnerHex, Marker);
+                if (was != null && was != hovered) Lit(was, false);
+                if (partnerPicked != null && partnerPicked != hovered) Lit(partnerPicked, false);
+                ink.MarkDirtyRepaint();
             }
             ShowCard();
             ShowVote();
@@ -457,76 +484,48 @@ namespace Bastion.UI.Strategy
         // ------------------------------------------------------------ the ground
 
         /// <summary>
-        /// Whether the contour lines move (Arturo, 29/11: «quiero que se muevan un poco, como el background de Balatro pero más
-        /// suave»). There is no setting for less movement yet: off with BASTION_FONDO_QUIETO=1, and the one place to hang a
-        /// setting from when there is one.
-        /// </summary>
-        public static bool GroundMoves = Environment.GetEnvironmentVariable("BASTION_FONDO_QUIETO") != "1";
-
-        /// <summary>
-        /// The sheet's ground: the picture of the contour lines on a mesh of 28 × 28 squares whose corners take the picture
-        /// from a little aside of their own place, the aside turning slowly and differently across the sheet. The lines sway
-        /// and bend a few pixels, never the sheet's edges nor anything drawn over it (the ways, the stops, the panel are other
-        /// elements). 841 corners worked out thirty times a second: no shader, no texture drawn to.
+        /// The sheet's ground (I02/I08, cuadro 234): the contour lines of the USGS ground, fewer (every 28 m, the ones between
+        /// the marked ones dashed: Resources/Strategy/mapa-curvas-llano), still (no sway any more: «fijo en reposo»), at the
+        /// picture's own proportions, never stretched to the window: its middle over the whole sheet, the rest cut.
         /// </summary>
         sealed class Ground : VisualElement
         {
-            const int Cells = 28;
-            /// <summary>
-            /// How far a line strays (a share of the sheet's width), and how long a sway takes (seconds). (0.6 % and 26 s at
-            /// first; Arturo, cuadro 213 of 29/11: «Más movimiento», nearer Balatro's: three times as far, twice as quick.)
-            /// </summary>
-            const float Stray = 0.018f, Slow = 13f;
             readonly Texture2D picture;
 
             public Ground(Texture2D picture)
             {
                 this.picture = picture;
                 generateVisualContent += Draw;
-                schedule.Execute(() =>
-                {
-                    if (GroundMoves && panel != null && resolvedStyle.display != DisplayStyle.None) MarkDirtyRepaint();
-                }).Every(33);
             }
 
             void Draw(MeshGenerationContext ctx)
             {
                 var r = contentRect;
-                if (picture == null || r.width <= 0 || r.height <= 0) return;
-                var mesh = ctx.Allocate((Cells + 1) * (Cells + 1), Cells * Cells * 6, picture);
+                if (picture == null || r.width <= 0 || r.height <= 0 || picture.height <= 0) return;
+                var mesh = ctx.Allocate(4, 6, picture);
                 var region = mesh.uvRegion;
-                var t = GroundMoves ? Time.time * (2 * Mathf.PI / Slow) : 0;
-                for (var j = 0; j <= Cells; j++)
-                    for (var i = 0; i <= Cells; i++)
+                var wide = r.width / r.height / (picture.width / (float)picture.height);
+                var su = wide > 1 ? 1 : wide;
+                var sv = wide > 1 ? 1 / wide : 1;
+                region = new Rect(region.x + region.width * (1 - su) / 2, region.y + region.height * (1 - sv) / 2, region.width * su, region.height * sv);
+                for (var k = 0; k < 4; k++)
+                {
+                    var u = k % 2;
+                    var v = k / 2;
+                    mesh.SetNextVertex(new Vertex
                     {
-                        var u = i / (float)Cells;
-                        var v = j / (float)Cells;
-                        // Two slow turns out of step, their phase running across the sheet: neighbours lean nearly alike, far
-                        // corners differently; nothing at the sheet's edge, so no line is pulled in from outside the picture.
-                        var hold = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * v);
-                        var a = t + u * 5.1f + Mathf.Sin(v * 4.3f + t * 0.6f) * 1.4f;
-                        var b = t * 0.73f + v * 4.6f + Mathf.Cos(u * 3.7f - t * 0.4f) * 1.6f;
-                        var du = GroundMoves ? Stray * hold * (Mathf.Sin(a) + 0.6f * Mathf.Sin(b * 1.7f)) : 0;
-                        var dv = GroundMoves ? Stray * hold * (Mathf.Cos(b) + 0.6f * Mathf.Cos(a * 1.3f)) : 0;
-                        mesh.SetNextVertex(new Vertex
-                        {
-                            position = new Vector3(r.x + u * r.width, r.y + v * r.height, Vertex.nearZ),
-                            tint = Color.white,
-                            // (The picture's v goes up.)
-                            uv = new Vector2(region.x + (u + du) * region.width, region.y + (1 - v - dv) * region.height),
-                        });
-                    }
-                for (var j = 0; j < Cells; j++)
-                    for (var i = 0; i < Cells; i++)
-                    {
-                        var k = j * (Cells + 1) + i;
-                        mesh.SetNextIndex((ushort)k);
-                        mesh.SetNextIndex((ushort)(k + 1));
-                        mesh.SetNextIndex((ushort)(k + Cells + 1));
-                        mesh.SetNextIndex((ushort)(k + 1));
-                        mesh.SetNextIndex((ushort)(k + Cells + 2));
-                        mesh.SetNextIndex((ushort)(k + Cells + 1));
-                    }
+                        position = new Vector3(r.x + u * r.width, r.y + v * r.height, Vertex.nearZ),
+                        tint = Color.white,
+                        // (The picture's v goes up.)
+                        uv = new Vector2(region.x + u * region.width, region.y + (1 - v) * region.height),
+                    });
+                }
+                mesh.SetNextIndex(0);
+                mesh.SetNextIndex(1);
+                mesh.SetNextIndex(2);
+                mesh.SetNextIndex(1);
+                mesh.SetNextIndex(3);
+                mesh.SetNextIndex(2);
             }
         }
 
@@ -547,11 +546,12 @@ namespace Bastion.UI.Strategy
         {
             var size = scroll.contentViewport.layout.size;
             if (view == null || float.IsNaN(size.x) || size.x <= 0 || size.y <= 0) return;
-            // The room left of the squad's panel (fixed at the right): the map never runs under it.
+            // The room right of the squad's panel (fixed at the left since Arturo's note of 5/12): the map never runs under it.
             var panel = side.resolvedStyle.display != DisplayStyle.None && !float.IsNaN(side.layout.width) && side.layout.width > 1 ? side.layout.width + 24 : 0;
             var room = new Vector2(Mathf.Max(200, size.x - panel), size.y);
-            if (room == laidFor) return;
+            if (room == laidFor && panel == mapLeft) return;
             laidFor = room;
+            mapLeft = panel;
             // The whole map on the screen at any size, from the base to the boss (Arturo, 29/11: «el mapa se ve zoomeado, que
             // ocupe toda la pantalla todo el rato»): no scrolling. The stops' box (the mockup's, with a symbol's room round
             // it) is fitted to the room on each axis by itself, so that a wide window spreads the columns and a low one
@@ -564,9 +564,28 @@ namespace Bastion.UI.Strategy
             // bien». What room is left over stays at its sides, the map in its middle.)
             var boxW = Right - Left + 2 * Around;
             var boxH = Foot - Top + 2 * Around;
-            var both = Mathf.Min((room.x - 2 * Edge) / boxW, (room.y - HeadRoom - Edge) / boxH);
+            var whole = Mathf.Min((room.x - 2 * Edge) / boxW, (room.y - HeadRoom - Edge) / boxH);
+            // (I02, cuadro 234: no smaller than readable while the width allows; then taller than the window, and scrolled.)
+            var both = Mathf.Max(whole, Mathf.Min(MinFit, (room.x - 2 * Edge) / boxW));
+            var tall = Mathf.Max(room.y, HeadRoom + Edge + boxH * both);
+            // Only a little taller than the window (the Duo's), it would open at its foot with the boss's row beside the title
+            // (Arturo, cuadro 234: «que el jefe no quede pegado al título»): there, whole, as it fits. Scrolled only when that
+            // row is out of sight at the foot, its symbol and its ring.
+            var over = tall - room.y;
+            if (over > 0 && over < HeadRoom + Around * both + SymbolSide * Mathf.Clamp(both * 1.5f, 0.3f, 1f) / 2 + 12)
+            {
+                both = whole;
+                tall = room.y;
+            }
+            field.style.height = tall;
             fit = new Vector2(both, both);
-            origin = new Vector2(Edge + (room.x - 2 * Edge - boxW * both) / 2 - (Left - Around) * both, HeadRoom + (room.y - HeadRoom - Edge - boxH * both) / 2 - (Top - Around) * both);
+            origin = new Vector2(mapLeft + Edge + (room.x - 2 * Edge - boxW * both) / 2 - (Left - Around) * both, HeadRoom + (tall - HeadRoom - Edge - boxH * both) / 2 - (Top - Around) * both);
+            // Opened at the foot, the base in sight (a lab's BASTION_MAPA_ARRIBA=1: at the top, the last rows).
+            if (tall > room.y + 1)
+            {
+                var top = Application.isEditor && Environment.GetEnvironmentVariable("BASTION_MAPA_ARRIBA") == "1";
+                scroll.schedule.Execute(() => scroll.scrollOffset = new Vector2(0, top ? 0 : tall - room.y));
+            }
             scale = Mathf.Clamp(both * 1.5f, 0.3f, 1f);
             var rows = Math.Max(1, view.Nodes.Count > 0 ? view.Nodes.Max(n => n.Row) : RunMap.Rows);
             unit.Clear();
@@ -688,7 +707,10 @@ namespace Bastion.UI.Strategy
             var box = field.WorldToLocal(plate.worldBound);
             var wanted = box.xMin + (voteLeft[i] - plate.resolvedStyle.left);
             var room = laidFor.x > 0 ? laidFor.x : field.layout.width;
-            var shift = wanted < 8 ? 8 - wanted : wanted + box.width > room - 8 ? room - 8 - wanted - box.width : 0;
+            // (Within the map's room, right of the squad's panel.)
+            var from = mapLeft + 8;
+            var to = mapLeft + room - 8;
+            var shift = wanted < from ? from - wanted : wanted + box.width > to ? to - wanted - box.width : 0;
             var left = voteLeft[i] + shift;
             if (Mathf.Abs(plate.resolvedStyle.left - left) > 0.5f) plate.style.left = left;
         }
@@ -704,23 +726,28 @@ namespace Bastion.UI.Strategy
             marks.Clear();
             marks.Add(card);
             proposedWays.Clear();
+            openWays.Clear();
             rising.Clear();
             var byId = v.Nodes.ToDictionary(n => n.Id);
             ways.Clear();
             var links = v.Links.Where(l => at.ContainsKey(l.From ?? "start") && at.ContainsKey(l.To)).ToList();
             var rowOf = v.Nodes.ToDictionary(n => n.Id, n => n.Row);
             var roads = Plan.Roads(v.Run, unit, rowOf, links.Select(l => (l.From ?? "start", l.To)).ToList());
+            // Each stop's icon's room (Arturo's I07, 5/12): the ways stop at its edge and go on past it, nothing under it.
+            Rooms(v);
             for (var i = 0; i < links.Count; i++)
             {
-                ways.Add((roads[i].Select(OnScreen).ToList(), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
+                ways.Add((Clipped(roads[i].Select(OnScreen).ToList()), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
                 // The way that would be taken to the stop proposed: the one open now that ends there.
                 if (links[i].Open && v.Proposals.Find(x => x.Node == links[i].To) is RunProposalView asked) proposedWays.Add((ways[ways.Count - 1].line, byId[links[i].To].Row, asked.Color));
+                if (links[i].Open) openWays[links[i].To] = ways[ways.Count - 1].line;
             }
             // The far ones under, then the ones open now, the way done on top.
             ways.Sort((x, y) => x.kind.CompareTo(y.kind));
 
-            // The base: La Lata; the squad there, nothing more to say (no «AQUÍ»).
-            Mark(at["start"], Atlas(0, 0), SymbolSide, Color.white, 1, null);
+            // The base: the Refugio's symbol (Arturo's I04, 5/12: La Lata no longer drawn on the map).
+            Mark(at["start"], Base, SymbolSide, Color.white, 1, null);
+            looks.Clear();
 
             foreach (var n in v.Nodes)
             {
@@ -752,19 +779,22 @@ namespace Bastion.UI.Strategy
                     disc.pickingMode = PickingMode.Ignore;
                     disc.style.width = disc.style.height = DiscSide * scale;
                     disc.style.left = disc.style.top = r - DiscSide * scale / 2;
-                    disc.style.backgroundColor = Unknown;
-                    disc.style.opacity = light;
+                    // Filled to its edge, the ground and the ways hidden under it (Arturo's I10, 5/12): dimmed by its colour, not seen through.
+                    // (The mockup's grey, lit or not, I09; the ones open now lighter.)
+                    disc.style.backgroundColor = lit ? Color.Lerp(Unknown, Color.white, 0.45f) : Unknown;
+                    looks[id] = new Look { E = disc, Colour = disc.style.backgroundColor.value, Disc = true };
                     continue;
                 }
                 var cell = CellOf(n);
                 // The mockup's own; else Arte's five, filled as those, white to be tinted (the events' grey-green, the boss
-                // in red: cuadro 211); a kind with neither, its small symbol of always.
-                if (cell != null) Mark(p, cell, SymbolSide, Color.white, light, hit, r);
-                else if (OursOf(n) is Sprite ours) Mark(p, ours, SymbolSide, n.Boss ? BossInk : Event, light, hit, r);
-                else Symbol(p, n.Icon, SymbolSide * 0.62f, n.Boss ? BossInk : Event, light, hit, r);
-                // La Lata on the stop the squad is at (cuadro 211), at its symbol's left.
-                if (n.At) Mark(p + new Vector2(-SymbolSide * 0.72f, SymbolSide * 0.12f) * scale, Atlas(0, 0), SymbolSide * 0.8f, Color.white, 1, null);
+                // in red: cuadro 211); a kind with neither, its small symbol of always. (I06, cuadro 234: these, no new set.)
+                if (cell != null) looks[id] = new Look { E = Mark(p, cell, SymbolSide, Color.white, light, hit, r), Sprite = cell, Colour = Color.white, Light = light };
+                else if (OursOf(n) is Sprite ours) looks[id] = new Look { E = Mark(p, ours, SymbolSide, n.Boss ? BossInk : Event, light, hit, r), Colour = n.Boss ? BossInk : Event, Light = light };
+                else looks[id] = new Look { E = Symbol(p, n.Icon, SymbolSide * 0.62f, n.Boss ? BossInk : Event, light, hit, r), Colour = n.Boss ? BossInk : Event, Light = light };
+                // (No La Lata beside the stop the squad is at (I04): the white ring says it, DrawInk.)
             }
+            if (hovered != null) Lit(hovered, true);
+            if (partnerPicked != null && partnerPicked != hovered) Lit(partnerPicked, false);
             marks.Add(card);
             ink.MarkDirtyRepaint();
             // (The card is beside its stop: only now is there a place for it.)
@@ -827,7 +857,7 @@ namespace Bastion.UI.Strategy
         }
 
         /// <summary>A sprite `side` wide (the mockup's pixels) centred on `p`, or in a stop's hit area of radius `r`.</summary>
-        void Mark(Vector2 p, Sprite sprite, float side, Color tint, float light, VisualElement into, float r = 0)
+        VisualElement Mark(Vector2 p, Sprite sprite, float side, Color tint, float light, VisualElement into, float r = 0)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             e.AddToClassList("runmap-symbol");
@@ -850,10 +880,11 @@ namespace Bastion.UI.Strategy
                 e.style.top = p.y - px / 2;
                 marks.Add(e);
             }
+            return e;
         }
 
         /// <summary>One of our own symbols (a line drawing, or the HUD's icon) in a colour, in a stop's hit area.</summary>
-        void Symbol(Vector2 p, string id, float side, Color colour, float light, VisualElement into, float r)
+        VisualElement Symbol(Vector2 p, string id, float side, Color colour, float light, VisualElement into, float r)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             e.AddToClassList("runmap-symbol");
@@ -870,14 +901,239 @@ namespace Bastion.UI.Strategy
                 else if (icon?.Invoke(id) is Sprite sprite) e.style.backgroundImage = new StyleBackground(sprite);
             }
             into.Add(e);
+            return e;
+        }
+
+        // ------------------------------------------------------------ the icons' rooms (I07) and their light (I05)
+
+        /// <summary>The gap left round an icon where a way stops (screen pixels).</summary>
+        const float RoomGap = 3;
+
+        /// <summary>The base's symbol: the Refugio's of the mockup's atlas (I04; cuadro 234, the same as the Refugios').</summary>
+        static Sprite Base => Atlas(3, 1);
+
+        /// <summary>A way as drawn: its points, whether the pen is lifted before each (a stop's icon in between), and where it starts.</summary>
+        sealed class Way
+        {
+            public readonly List<Vector2> Points = new List<Vector2>();
+            public readonly List<bool> Lift = new List<bool>();
+            public Vector2 From;
+        }
+
+        static void Stroke(Painter2D g, Way line, int count)
+        {
+            g.BeginPath();
+            for (var i = 0; i < count && i < line.Points.Count; i++)
+            {
+                if (i == 0 || line.Lift[i]) g.MoveTo(line.Points[i]);
+                else g.LineTo(line.Points[i]);
+            }
+            g.Stroke();
+        }
+
+        /// <summary>Each stop's ring's radius as laid out (Rooms; DrawInk).</summary>
+        readonly Dictionary<string, float> rings = new Dictionary<string, float>();
+
+        /// <summary>Each icon's room on the sheet as laid out (screen pixels): a box, or a disc's circle (Box.width &lt; 0: centre and radius in x, y and height).</summary>
+        readonly List<Rect> rooms = new List<Rect>();
+
+        /// <summary>The rooms of the base and of every stop: the painted part of its icon and a little round it.</summary>
+        void Rooms(RunMapView v)
+        {
+            rooms.Clear();
+            rings.Clear();
+            if (at.TryGetValue("start", out var b)) rooms.Add(BoxOf(b, Base, SymbolSide));
+            foreach (var n in v.Nodes)
+            {
+                if (!at.TryGetValue(n.Id, out var p)) continue;
+                if (n.Hidden)
+                {
+                    rooms.Add(new Rect(p.x, p.y, -1, DiscSide * scale / 2 + RoomGap));
+                    continue;
+                }
+                var sprite = CellOf(n) ?? OursOf(n);
+                var box = sprite != null ? BoxOf(p, sprite, SymbolSide) : BoxOf(p, null, SymbolSide * 0.62f);
+                rooms.Add(box);
+                // Its ring (picked, under the pointer, where the squad is) round all of its painted part, corners too.
+                var corner = new Vector2(box.width, box.height) / 2 - Vector2.one * RoomGap;
+                rings[n.Id] = Mathf.Max(SymbolSide * 0.78f * scale / 2 + 5, corner.magnitude + 4);
+                // Where the squad is, its white ring for good (DrawInk): the ways stop at the ring, not inside it.
+                if (n.At) rooms.Add(new Rect(p.x, p.y, -1, rings[n.Id] + RoomGap));
+            }
+        }
+
+        /// <summary>The room of a `side`-wide icon at `p`: its sprite's painted part (Painted), or all of it.</summary>
+        Rect BoxOf(Vector2 p, Sprite sprite, float side)
+        {
+            var px = side * scale;
+            var part = sprite != null ? Painted(sprite) : new Rect(-0.5f, -0.5f, 1, 1);
+            return Rect.MinMaxRect(p.x + part.xMin * px - RoomGap, p.y + part.yMin * px - RoomGap, p.x + part.xMax * px + RoomGap, p.y + part.yMax * px + RoomGap);
+        }
+
+        bool InRoom(Vector2 q)
+        {
+            foreach (var r in rooms)
+            {
+                if (r.width < 0)
+                {
+                    if ((q - r.position).sqrMagnitude < r.height * r.height) return true;
+                }
+                else if (r.Contains(q)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A way's line cut where it runs into a room (InRoom): walked in steps of a pixel and a half, each edge found to a
+        /// tenth of one; the pen lifted inside and put down again past it.
+        /// </summary>
+        Way Clipped(List<Vector2> line)
+        {
+            var way = new Way { From = line.Count > 0 ? line[0] : Vector2.zero };
+            if (line.Count == 0) return way;
+            void Add(Vector2 q, bool lift)
+            {
+                way.Points.Add(q);
+                way.Lift.Add(lift);
+            }
+            Vector2 Edge(Vector2 a, Vector2 b, bool aIn)
+            {
+                for (var k = 0; k < 6; k++)
+                {
+                    var m = (a + b) / 2;
+                    if (InRoom(m) == aIn) a = m;
+                    else b = m;
+                }
+                return aIn ? b : a;
+            }
+            var inside = InRoom(line[0]);
+            if (!inside) Add(line[0], true);
+            for (var i = 1; i < line.Count; i++)
+            {
+                var a = line[i - 1];
+                var b = line[i];
+                var steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / 1.5f));
+                var last = a;
+                for (var k = 1; k <= steps; k++)
+                {
+                    var q = Vector2.Lerp(a, b, k / (float)steps);
+                    var now = InRoom(q);
+                    if (now != inside) Add(Edge(last, q, inside), !now);
+                    last = q;
+                    inside = now;
+                }
+                if (!inside) Add(b, false);
+            }
+            return way;
+        }
+
+        /// <summary>A stop's icon as drawn, and how it is drawn when not under the pointer.</summary>
+        sealed class Look
+        {
+            public VisualElement E;
+            public Sprite Sprite;
+            public Color Colour;
+            public float Light = 1;
+            public bool Disc;
+        }
+
+        readonly Dictionary<string, Look> looks = new Dictionary<string, Look>();
+
+        /// <summary>
+        /// A stop's icon white under the pointer (Arturo's I05, 5/12), at its full light; as it was once it leaves, but the
+        /// partner's pick (N10), in their colour on the same white copy.
+        /// </summary>
+        void Lit(string id, bool on)
+        {
+            if (id == null || !looks.TryGetValue(id, out var l) || l.E == null) return;
+            Color? to = on ? Color.white : id == partnerPicked ? partnerColour : (Color?)null;
+            if (l.Disc)
+            {
+                l.E.style.backgroundColor = to ?? l.Colour;
+                return;
+            }
+            l.E.style.opacity = to != null ? 1 : l.Light;
+            l.E.style.unityBackgroundImageTintColor = to ?? l.Colour;
+            l.E.style.color = to ?? l.Colour;
+            // (A line drawing takes its parent's tint when painted: painted again.)
+            foreach (var c in l.E.Children()) c.MarkDirtyRepaint();
+            // The atlas's own colours (its greys) can't be tinted lighter: its white copy.
+            if (l.Sprite != null) l.E.style.backgroundImage = new StyleBackground(to != null ? White(l.Sprite) : l.Sprite);
+        }
+
+        static Texture2D atlasCopy, arteCopy, whiteAtlas;
+        static readonly Dictionary<Sprite, Rect> painted = new Dictionary<Sprite, Rect>();
+        static readonly Dictionary<Sprite, Sprite> whites = new Dictionary<Sprite, Sprite>();
+
+        /// <summary>
+        /// A copy of `src` that can be read (the GPU's: a picture as imported needn't be readable), and with `white`, every
+        /// pixel white but for its alpha.
+        /// </summary>
+        static Texture2D Copy(Texture2D src, bool white)
+        {
+            var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32);
+            var was = RenderTexture.active;
+            Graphics.Blit(src, rt);
+            RenderTexture.active = rt;
+            var copy = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false) { filterMode = src.filterMode, wrapMode = TextureWrapMode.Clamp };
+            copy.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
+            RenderTexture.active = was;
+            RenderTexture.ReleaseTemporary(rt);
+            if (white)
+            {
+                var px = copy.GetPixels32();
+                for (var i = 0; i < px.Length; i++) px[i] = new Color32(255, 255, 255, px[i].a);
+                copy.SetPixels32(px);
+            }
+            copy.Apply();
+            return copy;
+        }
+
+        /// <summary>The atlas cell's white copy (Lit).</summary>
+        static Sprite White(Sprite s)
+        {
+            if (s == null || s.texture != atlas) return s;
+            if (whites.TryGetValue(s, out var w) && w != null && w.texture != null) return w;
+            if (whiteAtlas == null) whiteAtlas = Copy(atlas, true);
+            return whites[s] = Sprite.Create(whiteAtlas, s.rect, Vector2.one * 0.5f);
+        }
+
+        /// <summary>
+        /// The part of a sprite's square that is painted, from its middle (−0.5 to 0.5 across, and down as the screen goes):
+        /// the pixels of some strength in its cell, once measured.
+        /// </summary>
+        static Rect Painted(Sprite s)
+        {
+            if (painted.TryGetValue(s, out var known)) return known;
+            var tex = s.texture == atlas ? atlasCopy ??= Copy(atlas, false) : s.texture == arte ? arteCopy ??= Copy(arte, false) : s.texture != null && s.texture.isReadable ? s.texture : null;
+            var all = new Rect(-0.5f, -0.5f, 1, 1);
+            if (tex == null) return painted[s] = all;
+            var r = s.rect;
+            int x0 = (int)r.x, y0 = (int)r.y, w = (int)r.width, h = (int)r.height;
+            var px = tex.GetPixels32();
+            int minX = int.MaxValue, maxX = -1, minY = int.MaxValue, maxY = -1;
+            for (var y = y0; y < y0 + h && y < tex.height; y++)
+                for (var x = x0; x < x0 + w && x < tex.width; x++)
+                {
+                    if (px[y * tex.width + x].a < 50) continue;
+                    minX = Mathf.Min(minX, x);
+                    maxX = Mathf.Max(maxX, x);
+                    minY = Mathf.Min(minY, y);
+                    maxY = Mathf.Max(maxY, y);
+                }
+            if (maxX < 0) return painted[s] = all;
+            // (The texture's rows go up, the screen's down.)
+            return painted[s] = Rect.MinMaxRect((minX - x0) / (float)w - 0.5f, 0.5f - (maxY + 1 - y0) / (float)h, (maxX + 1 - x0) / (float)w - 0.5f, 0.5f - (minY - y0) / (float)h);
         }
 
         // ------------------------------------------------------------ the pointer, the pick, the card
 
         void Hover(string id, bool over)
         {
+            if (hovered != null && hovered != id) Lit(hovered, false);
             if (over) hovered = id;
             else if (hovered == id) hovered = null;
+            Lit(id, over);
             ink.MarkDirtyRepaint();
             ShowCard();
         }
@@ -886,6 +1142,7 @@ namespace Bastion.UI.Strategy
         void Pick(string id)
         {
             picked = id;
+            handlers.OnNodePicked(id);
             ink.MarkDirtyRepaint();
             ShowCard();
         }
@@ -943,11 +1200,12 @@ namespace Bastion.UI.Strategy
                     card.Add(go);
                 }
             }
-            // Beside its stop: to its right, or to its left on the sheet's right half (the panel's side); a card only looked
-            // at lets the pointer through, so that leaving its stop isn't coming onto it.
+            // Beside its stop: to its right, or to its left on the map's right half (away from the squad's panel on its left,
+            // and from the screen's edge); a card only looked at lets the pointer through, so that leaving its stop isn't
+            // coming onto it.
             var p = at[n.Id];
             var gap = (n.Hidden ? DiscSide : SymbolSide * 0.7f) * scale / 2 + 12;
-            var leftwards = p.x > laidFor.x / 2;
+            var leftwards = p.x > mapLeft + laidFor.x / 2;
             card.style.left = leftwards ? StyleKeyword.Auto : p.x + gap;
             card.style.right = leftwards ? field.layout.width - p.x + gap : StyleKeyword.Auto;
             cardTop = Mathf.Max(4, p.y - 26);
@@ -988,28 +1246,27 @@ namespace Bastion.UI.Strategy
             {
                 var f = Up(row);
                 if (f <= 0) continue;
-                var count = f < 1 ? Mathf.Max(2, Mathf.CeilToInt(line.Count * f)) : line.Count;
+                var count = f < 1 ? Mathf.Max(2, Mathf.CeilToInt(line.Points.Count * f)) : line.Points.Count;
                 // (All in the mockup's grey, whether they can be taken now or not: what is dimmed is the stops. The way done, lighter.)
                 var colour = kind == 3 ? WayDone : WayColour;
                 // Its worn edge, faint (the mockup's «desgaste tenue»): under the way, a little wider, in stretches of
                 // uneven strength, so that its sides aren't two ruled lines.
+                var pts = line.Points;
                 for (var i = 1; i < count; i++)
                 {
-                    var worn = Plan.Chance(view.Run, "wear" + (int)(line[0].x * 7 + line[0].y) + "/" + (i / 3));
+                    if (line.Lift[i]) continue;
+                    var worn = Plan.Chance(view.Run, "wear" + (int)(line.From.x * 7 + line.From.y) + "/" + (i / 3));
                     if (worn < 0.35f) continue;
                     g.strokeColor = new Color(colour.r, colour.g, colour.b, 0.1f + 0.22f * worn);
                     g.lineWidth = Mathf.Max(1.5f, WayWidth * scale) + (1.2f + 1.8f * worn) * Mathf.Max(0.7f, scale);
                     g.BeginPath();
-                    g.MoveTo(line[i - 1]);
-                    g.LineTo(line[i]);
+                    g.MoveTo(pts[i - 1]);
+                    g.LineTo(pts[i]);
                     g.Stroke();
                 }
                 g.strokeColor = colour;
                 g.lineWidth = Mathf.Max(1.5f, WayWidth * scale);
-                g.BeginPath();
-                g.MoveTo(line[0]);
-                for (var i = 1; i < count; i++) g.LineTo(line[i]);
-                g.Stroke();
+                Stroke(g, line, count);
             }
             // The way proposed, in the colour of whoever proposes it (cuadro 223), over the grey one.
             foreach (var (line, row, colour) in proposedWays)
@@ -1017,21 +1274,36 @@ namespace Bastion.UI.Strategy
                 if (Up(row) < 1) continue;
                 g.strokeColor = Ui.Hex(colour, Marker);
                 g.lineWidth = Mathf.Max(3f, WayWidth * scale * 1.5f);
-                g.BeginPath();
-                g.MoveTo(line[0]);
-                for (var i = 1; i < line.Count; i++) g.LineTo(line[i]);
-                g.Stroke();
+                Stroke(g, line, line.Points.Count);
+            }
+            // The partner's pick (N10), in their colour: its way, a little thinner than a proposal's (no vote on it yet).
+            if (partnerPicked != null && openWays.TryGetValue(partnerPicked, out var theirs) && view.Nodes.Find(x => x.Id == partnerPicked) is RunNodeView pickedNode && Up(pickedNode.Row) >= 1)
+            {
+                g.strokeColor = partnerColour;
+                g.lineWidth = Mathf.Max(2.5f, WayWidth * scale * 1.25f);
+                Stroke(g, theirs, theirs.Points.Count);
             }
             foreach (var n in view.Nodes)
             {
                 if (!at.TryGetValue(n.Id, out var p) || Up(n.Row) < 1) continue;
-                var r = (n.Hidden ? DiscSide : SymbolSide * 0.78f) * scale / 2 + 5;
-                if (n.Id == picked || (n.Id == hovered && n.Open && n.Why == null))
+                var r = rings.TryGetValue(n.Id, out var ring) ? ring : (n.Hidden ? DiscSide : SymbolSide * 0.78f) * scale / 2 + 5;
+                // Picked, under the pointer, or where the squad is (I04: the white ring in La Lata's place).
+                if (n.Id == picked || n.At || (n.Id == hovered && n.Open && n.Why == null))
                 {
-                    g.strokeColor = new Color(1, 1, 1, n.Id == picked ? 1 : 0.55f);
-                    g.lineWidth = n.Id == picked ? 2 : 1.4f;
+                    var full = n.Id == picked || n.At;
+                    g.strokeColor = new Color(1, 1, 1, full ? 1 : 0.55f);
+                    g.lineWidth = full ? 2 : 1.4f;
                     g.BeginPath();
                     g.Arc(p, r, 0, 360);
+                    g.Stroke();
+                }
+                // The partner's pick (N10): a thin ring in their colour, outside the white one.
+                if (n.Id == partnerPicked)
+                {
+                    g.strokeColor = partnerColour;
+                    g.lineWidth = 2.4f;
+                    g.BeginPath();
+                    g.Arc(p, r + 4, 0, 360);
                     g.Stroke();
                 }
                 if (view.Proposals.Find(x => x.Node == n.Id) is RunProposalView mark)

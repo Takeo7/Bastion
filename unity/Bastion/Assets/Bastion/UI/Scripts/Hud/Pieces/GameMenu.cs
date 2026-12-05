@@ -97,12 +97,14 @@ namespace Bastion.UI.Hud
         /// <summary>
         /// The partner's menu open in the mission (Arturo, 28/10): the battle dimmed under a card with `line` and `sub`, the
         /// pointer going through (the partner's calls to evacuate or abandon are still answered on the bar). Null, gone.
+        /// With `ask` (N4, Arturo 5/12), «Pedir que siga» under them, off for AskEvery once pressed (the room's own wait).
         /// </summary>
-        public void SetPause(string line, string sub)
+        public void SetPause(string line, string sub, Action ask = null)
         {
-            var key = line == null ? null : line + "|" + sub;
+            var key = line == null ? null : line + "|" + sub + "|" + (ask != null);
             if (key == paused) return;
             paused = key;
+            askResume = ask;
             pause.Clear();
             Ui.Show(pause, line != null);
             if (line == null) return;
@@ -111,6 +113,50 @@ namespace Bastion.UI.Hud
             Ui.Text(line, "game-menu__paused font-title", card);
             if (!string.IsNullOrEmpty(sub)) Ui.Text(sub, "game-menu__note", card);
             card.Query<VisualElement>().ForEach(x => x.pickingMode = PickingMode.Ignore);
+            if (ask == null) return;
+            Button button = null;
+            button = Entry(card, Bastion.Engine.Lore.PauseText.Ask, () =>
+            {
+                askedAt = Time.realtimeSinceStartup;
+                askResume?.Invoke();
+                AskOff(button);
+            }, "game-menu__entry--ask");
+            AskOff(button);
+        }
+
+        /// <summary>«Pedir que siga» pressed: what it calls, when, and how long it stays off after (Room.ResumeAskMs).</summary>
+        Action askResume;
+        float askedAt = -1000;
+        const float AskEvery = 10;
+
+        /// <summary>The key off till AskEvery has gone by since it was pressed, then on again by itself.</summary>
+        void AskOff(Button button)
+        {
+            var left = askedAt + AskEvery - Time.realtimeSinceStartup;
+            button.SetEnabled(left <= 0);
+            if (left > 0) button.schedule.Execute(() => AskOff(button)).StartingIn((long)(left * 1000) + 50);
+        }
+
+        /// <summary>
+        /// N4: over the menu of whoever holds the pause, «Ana pide seguir.» (Lore's), on every page, till the pause ends; null,
+        /// gone. It is said over the card, not in it, so that it is seen at once and on Ajustes too.
+        /// </summary>
+        public void SetAsked(string line)
+        {
+            if (line == asked) return;
+            asked = line;
+            if (!string.IsNullOrEmpty(line)) sound?.Invoke("notice");
+            ShowAsked();
+        }
+
+        string asked;
+        Label askedLabel;
+
+        void ShowAsked()
+        {
+            if (askedLabel == null || askedLabel.parent != layer) return;
+            askedLabel.text = asked ?? "";
+            Ui.Show(askedLabel, !string.IsNullOrEmpty(asked));
         }
 
         /// <summary>Esc: the question first, then the menu. Whether there was one to close.</summary>
@@ -138,6 +184,8 @@ namespace Bastion.UI.Hud
             notes.Clear();
             hints.Clear();
             rowsById.Clear();
+            askedLabel = Ui.Text("", "game-menu__asked font-title", layer);
+            ShowAsked();
             var card = Ui.El("panel game-menu__card", layer);
             // mixta.css .game-menu-card: a big plate in the steel frame with rivets (Arturo, 24/10: as the 0.10.1).
             PlateFrame.Dress(card);

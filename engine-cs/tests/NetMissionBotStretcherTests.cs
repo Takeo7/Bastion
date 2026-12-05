@@ -68,6 +68,7 @@ namespace Bastion.Engine.Tests
             // The rest of the squad in La Lata (as BoardedEvent leaves them), the downed out: La Lata is called (taken for one
             // who walks, it waited for them for ever), and goes; the downed, left out, dies (Rules: LeftBehind).
             var (s, down) = Felled(3);
+            s.Turn = Runs.LataLeavesFrom; // N19 (cuadro 236): La Lata goes from turn 3 on, the test's call too.
             foreach (var u in s.Units.Where((x) => x.Team == Teams.Xcom && x.CampaignId != null && x.Id != down.Id && x.Alive).ToList())
             {
                 u.Pos = Rules.OpenTiles(s).Select((z) => new Pos { X = z.X, Y = z.Y, Z = 0 }).First((p) => Grid.UnitAt(s, p) == null);

@@ -84,24 +84,33 @@ namespace Bastion.Engine
         /// (Setup.PlacePieces).
         /// </summary>
         public const string Shelving = ShedDetailKinds.Shelving;
+        /// <summary>
+        /// J03 (Arturo, 5/12: «que algunas máquinas expendedoras se puedan registrar»): a street's vending machine (the
+        /// kiosk's decor, always drawn as one; its `high` tile) and a police station's (its mark). One in Setup.VendingShare
+        /// holds something (Setup.PlacePieces); the rest can't be searched.
+        /// </summary>
+        public const string Vending = DecorKinds.Kiosk;
+        public const string PoliceVending = PoliceDetailKinds.VendingMachine;
 
         /// <summary>A police station's: marks of its InteriorSite.</summary>
-        public static readonly IReadOnlyList<string> Police = new[] { WeaponRack, WeaponLocker, GunCase, AmmoCase, EvidenceShelf, LockerRow, CorpseOfficer };
+        public static readonly IReadOnlyList<string> Police = new[] { WeaponRack, WeaponLocker, GunCase, AmmoCase, EvidenceShelf, LockerRow, CorpseOfficer, PoliceVending };
         /// <summary>Anywhere: decor, by its anchor.</summary>
         public static readonly IReadOnlyList<string> Medical = new[] { MedicalCabinet, MedicalShelf, MedicalCart };
+        /// <summary>Anywhere out of doors: decor, by its anchor (J03).</summary>
+        public static readonly IReadOnlyList<string> Street = new[] { Vending };
         /// <summary>The tents (cuadro 188), marks of a camping site.</summary>
         public static readonly IReadOnlyList<string> Tents = new[] { TentDome, TentLong, TentMilitary };
         /// <summary>A camping site's: its tents (cuadro 188), and a raiders' camp's crates (G23.5).</summary>
         public static readonly IReadOnlyList<string> Camp = new[] { StashCrate, TentDome, TentLong, TentMilitary };
         /// <summary>A shed's: its shelving (nota 3 of the 0.14.22).</summary>
         public static readonly IReadOnlyList<string> Shed = new[] { Shelving };
-        public static readonly IReadOnlyList<string> All = Police.Concat(Medical).Concat(Camp).Concat(Shed).ToList();
+        public static readonly IReadOnlyList<string> All = Police.Concat(Medical).Concat(Street).Concat(Camp).Concat(Shed).ToList();
 
-        /// <summary>Furniture: its room isn't searched whole (LootRoom.Pieces). All but the officer's body.</summary>
-        public static bool Furniture(string kind) => kind != CorpseOfficer;
+        /// <summary>Furniture: its room isn't searched whole (LootRoom.Pieces). All but the officer's body, and a street's vending machine (no room's).</summary>
+        public static bool Furniture(string kind) => kind != CorpseOfficer && kind != Vending;
 
         /// <summary>The tall ones (a `high` tile); the rest stand `low`.</summary>
-        public static readonly IReadOnlyList<string> Tall = new[] { WeaponRack, WeaponLocker, EvidenceShelf, LockerRow, MedicalCabinet, MedicalShelf, TentMilitary, Shelving };
+        public static readonly IReadOnlyList<string> Tall = new[] { WeaponRack, WeaponLocker, EvidenceShelf, LockerRow, MedicalCabinet, MedicalShelf, TentMilitary, Shelving, Vending, PoliceVending };
 
         /// <summary>
         /// Whether the piece of `kind` on `p` still stands to be searched (Arte, 18/11): a blast knocks a tall one down to low
@@ -443,7 +452,7 @@ namespace Bastion.Engine
             if (decor == null) return null;
             var i = Grid.TileIndex(s, p.X, p.Y);
             var o = Decor.ObjectAt(decor, s.Width, i);
-            return o != null && (anyTile || o.Anchor == i) && SearchPieces.Medical.Contains(o.Kind) ? o.Kind : null;
+            return o != null && (anyTile || o.Anchor == i) && (SearchPieces.Medical.Contains(o.Kind) || SearchPieces.Street.Contains(o.Kind)) ? o.Kind : null;
         }
 
         /// <summary>
@@ -703,6 +712,10 @@ namespace Bastion.Engine
                     roll -= ShelvingBelt;
                     return (roll < ShelvingMod ? FoundMod(rng) : null, 0);
                 }
+                // J03: coins and cans to trade, a box's supplies; always, one holding something being one in Setup.VendingShare.
+                case SearchPieces.Vending:
+                case SearchPieces.PoliceVending:
+                    return (new Loot { Supplies = Supplies(d, rng, night) }, 0);
                 default:
                     return (null, 0);
             }

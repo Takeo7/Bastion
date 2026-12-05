@@ -216,8 +216,15 @@ namespace Bastion.UI.Gear
             t.Element = box;
             if (v.Gear == null)
             {
-                var label = Ui.Text(v.Label ?? GearText.SlotLabel(v.Slot), "gear-slot__label font-title", box);
-                label.pickingMode = PickingMode.Ignore;
+                // A weapon's place empty: the outline of the kind that goes there, light grey and faint, where the weapon
+                // worn shows its own in white (Arturo's N2, cuadro 230); the other places, their names.
+                if (Ghost(v.Slot) is Sprite ghost)
+                {
+                    var pic = Ui.El("gear-slot__ghost", box);
+                    pic.pickingMode = PickingMode.Ignore;
+                    pic.style.backgroundImage = new StyleBackground(ghost);
+                }
+                else Ui.Text(v.Label ?? GearText.SlotLabel(v.Slot), "gear-slot__label font-title", box).pickingMode = PickingMode.Ignore;
                 // An empty place's click opens its list (U4); a full one's, its thing's (Pick).
                 box.RegisterCallback<PointerUpEvent>(e =>
                 {
@@ -240,6 +247,9 @@ namespace Bastion.UI.Gear
             }
             Redrawn();
         }
+
+        /// <summary>The outline of the weapon that goes in an empty `slot`: a rifle, a pistol, a knife; null, not a weapon's place.</summary>
+        Sprite Ghost(string slot) => slot == "primary" ? icon?.Invoke("weapon:rifle") : slot == "pistol" ? icon?.Invoke("weapon:pistol") : slot == "melee" ? icon?.Invoke("weapon:knife") : null;
 
         /// <summary>The bin drawn into `holder`: a thing let go over it is asked about, then thrown away.</summary>
         public void SetBin(VisualElement holder)
@@ -1166,9 +1176,10 @@ namespace Bastion.UI.Gear
         }
 
         /// <summary>
-        /// The open place's list inside the screen (the panel's, in its own units), not before it has a size: to the left of
-        /// the panel it is in (an ancestor of class `gear-anchor`: Almacén's soldier, the map's side with the stage's card),
-        /// over the scene, level with its place (Arturo, cuadro 163: «sin tapar la mochila»); with none, under its place.
+        /// The open place's list inside the screen (the panel's, in its own units), not before it has a size: beside the panel
+        /// it is in (an ancestor of class `gear-anchor`), over the scene, level with its place (Arturo, cuadro 163: «sin tapar
+        /// la mochila»): to its left (Almacén's soldier, at the right), or to its right where there is no room at its left
+        /// (the expedition map's squad, at the left since 5/12); with none, under its place.
         /// </summary>
         void PlaceOpen()
         {
@@ -1184,6 +1195,11 @@ namespace Bastion.UI.Gear
             if (anchor != null && anchor.worldBound.xMin - w - 8 >= root.xMin + 8)
             {
                 x = anchor.worldBound.xMin - w - 8;
+                y = Mathf.Clamp(box.worldBound.yMin, root.yMin + 8, root.yMax - h - 8);
+            }
+            else if (anchor != null && anchor.worldBound.xMax + w + 8 <= root.xMax - 8)
+            {
+                x = anchor.worldBound.xMax + 8;
                 y = Mathf.Clamp(box.worldBound.yMin, root.yMin + 8, root.yMax - h - 8);
             }
             else

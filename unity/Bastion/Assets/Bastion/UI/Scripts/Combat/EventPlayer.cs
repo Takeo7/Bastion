@@ -1851,6 +1851,13 @@ namespace Bastion.UI.Combat
             control.LootSettled(e, by, V);
             // A call nobody answered lapses with the squad's turn.
             if (e is TurnBeganEvent && call != null && V.EvacCall == null) Log(Lore.EvacText.Lapsed, "#ffc93a");
+            // N19 (cuadro 236): an Asedio's La Lata come at its turn makes its noise, as any other stage's at its start (Intro).
+            if (e is TurnBeganEvent came && came.Team == Teams.Xcom && V.Mission.HoldUntil is int comes && came.Turn == comes && V.Mission.ArrivalNoise is double heard && heard > 0)
+                Log(Lore.ExpeditionText.ArrivalNoise, CombatController.ArrivalNoiseColor);
+            // N19 (cuadro 236): everyone in before La Lata may go: it waits, the turns pass by themselves, nothing on the field.
+            // Said as the last one gets in (the squad's next stamp says it again: LataLine).
+            if (e is BoardedEvent && Rules.AllAboard(V) && Rules.LataLeavesOn(V) is int waits)
+                Log(HudText.LataWait.Why(waits, true), "#6dff9a");
             // Plans (playtest 18/10 #3): the partner's go as a turn begins; one's own last until the command comes to this
             // player, who then walks them.
             if (e is TurnBeganEvent tb)
@@ -3408,7 +3415,7 @@ namespace Bastion.UI.Combat
                             if (o.Team != Teams.Xcom && !ShownToSquad(o)) units.Shade(o.Id, false);
                     }
                     if (turn.Team == Teams.Alien && !EnemyTurnShows()) return;
-                    TurnStamp(turn.Team, turn.Command, v.Concealed);
+                    TurnStamp(turn.Team, turn.Command, v.Concealed, turn.Turn);
                     // The squad's turn: the camera to the soldier who plays first (#47).
                     if (turn.Team == Teams.Xcom) control.TurnCamera(v, turn.Command ?? control.MySlot, true);
                     var left = v.Mission.TurnsLeft != null && turn.Turn > 1 ? v.Mission.TurnsLeft - 1 : v.Mission.TurnsLeft;
@@ -3428,8 +3435,9 @@ namespace Bastion.UI.Combat
                     control.Sfx.Command();
                     if (control.Players.Any(p => p.Slot != control.MySlot && p.Connected))
                     {
+                        // (The partner's: no «Mientras, puedes planear los movimientos» under it any more. Arturo's J08, 5/12.)
                         if (cp.To == control.MySlot) Hud?.Banner("TU TURNO", "turn", "Tienes el mando: das tú las órdenes", true);
-                        else Hud?.Banner($"TURNO DE {PlayerName(cp.To).ToUpperInvariant()}", "xcom", control.State.Ready[control.MySlot] ? $"Has terminado: juega {PlayerName(cp.To)}" : "Mientras, puedes planear los movimientos");
+                        else Hud?.Banner($"TURNO DE {PlayerName(cp.To).ToUpperInvariant()}", "xcom", control.State.Ready[control.MySlot] ? $"Has terminado: juega {PlayerName(cp.To)}" : null);
                     }
                     // To the soldier who plays now: the one in play of whoever takes the command, or their first with actions (#47).
                     control.TurnCamera(v, cp.To);
@@ -4124,11 +4132,24 @@ namespace Bastion.UI.Combat
         /// as the stage's sheet goes (cuadro 139, Arturo: the arrival card and its «Entendido» out; Producto: the same stamp as
         /// any other turn's).
         /// </summary>
-        public void TurnStamp(string team, int? command, bool concealed)
+        public void TurnStamp(string team, int? command, bool concealed, int turn = 0)
         {
             control.Sfx.Turn(team == Teams.Alien, !concealed);
             var partner = team == Teams.Xcom && control.Players.Any(p => p.Slot != control.MySlot && p.Connected) && command != null && command != control.MySlot;
-            Hud?.Banner(team == Teams.Alien ? "TURNO ENEMIGO" : partner ? $"TURNO DE {PlayerName(command).ToUpperInvariant()}" : "TU TURNO", "turn", null, team == Teams.Xcom && !partner);
+            Hud?.Banner(team == Teams.Alien ? "TURNO ENEMIGO" : partner ? $"TURNO DE {PlayerName(command).ToUpperInvariant()}" : "TU TURNO", "turn", team == Teams.Xcom ? LataLine(turn) : null, team == Teams.Xcom && !partner);
+        }
+
+        /// <summary>
+        /// N19 (cuadro 236): what La Lata does, under the squad's stamp of `turn` (nothing to close: the stamp goes as ever):
+        /// everyone in it before it may go, that it goes by itself as its turn begins; else its noise coming in, on the stage's
+        /// first turn (an Asedio's, on the turn it comes). The log says the noise too (Intro), to be read again.
+        /// </summary>
+        string LataLine(int turn)
+        {
+            var v = V;
+            if (v?.Run == null || turn <= 0) return null;
+            if (Rules.AllAboard(v) && Rules.LataLeavesOn(v) is int waits && turn < waits) return HudText.LataWait.Why(waits, true);
+            return turn == (v.Mission.HoldUntil ?? 1) && v.Mission.ArrivalNoise is double heard && heard > 0 ? Lore.ExpeditionText.ArrivalNoise : null;
         }
 
         // ------------------------------------------------------- the end

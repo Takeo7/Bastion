@@ -51,10 +51,15 @@ namespace Bastion.UI.Combat
                 bar.Abilities = shownKeys.keys;
             var u = Unit();
             // One inside La Lata too (T24): its Bajar waits for the command as any key.
-            if ((u ?? Inside()) is Unit commanded && Commands(commanded) && CanAct() && !mine) bar.Lock = HudText.Turn.PartnerLock(PlayerName(s.Command));
+            // The partner's orders: the keys rest, nothing said over them (Arturo's I03, 5/12: «Turno de Arturo: puedes planear…» out).
+            if ((u ?? Inside()) is Unit commanded && Commands(commanded) && CanAct() && !mine) bar.Resting = true;
             // Why the cards rest in the enemy's turn: the bar says it over itself (hud.ts setTurn).
             // (Till the end is on screen: the host may know it while the enemy's turn still plays.)
-            else if (Shown.Outcome == null && (s.ActiveTeam == Teams.Alien || Shown.ActiveTeam == Teams.Alien)) bar.Lock = HudText.Turn.EnemyLock;
+            else if (Shown.Outcome == null && (s.ActiveTeam == Teams.Alien || Shown.ActiveTeam == Teams.Alien))
+            {
+                bar.Resting = true;
+                bar.Lock = HudText.Turn.EnemyLock;
+            }
             // The picked soldier's movement left, before the keys (Arturo, 5/11 #14).
             var shownUnit = u != null ? UnitById(Shown, u.Id) ?? u : null;
             if (shownUnit != null && shownUnit.Team == Teams.Xcom && shownUnit.Automaton == null && Paths.FullMoves(Shown, shownUnit) > 0)
@@ -1672,6 +1677,9 @@ namespace Bastion.UI.Combat
         /// <summary>The log's colour for the living and the dead fighting each other (game.ts FEUD_COLOR).</summary>
         const string FeudColor = "#e8d8c0";
 
+        /// <summary>La Lata's noise coming in (N19): the log's orange of a warning (a floor giving way's).</summary>
+        public const string ArrivalNoiseColor = "#ffb070";
+
         /// <summary>
         /// A fresh mission's start, as the loading sheet goes: the log keeps a night's rules (Arturo, 22/10 #57), and says
         /// when the living are among the dead (18/10 #47). No arrival card since the cuadro 139 (Arturo: «Entendido» out, the
@@ -1688,6 +1696,9 @@ namespace Bastion.UI.Combat
             if (s.Mission.Night == true) Hud.Log(string.Join(" ", Lore.NightText.Rules), "#2a4a7a");
             // Saqueadores with no camp (U28): said once, as it starts.
             if (NoCamp(s)) Hud.Log(Lore.RaidersText.NoCamp, "#b4bec6");
+            // N19 (Arturo, cuadro 236): La Lata's noise coming in with the squad, in the log (nothing to close); an Asedio's
+            // when it comes at its turn (EventPlayer).
+            if (s.Mission.ArrivalNoise is double noise && noise > 0 && s.Mission.HoldUntil == null) Hud.Log(Lore.ExpeditionText.ArrivalNoise, ArrivalNoiseColor);
         }
 
         /// <summary>

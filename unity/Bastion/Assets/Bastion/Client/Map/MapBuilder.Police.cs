@@ -388,7 +388,8 @@ namespace Bastion.Client.Map
                 {
                     if (low) return false;
                     var machine = Stand("poVending", Back(k, x, y, f, Deep("poVending")), 0, 0);
-                    Insert(machine, "poVendingIn");
+                    // (J03: searched, or with nothing from the start, bare behind its glass.)
+                    if (!open) Insert(machine, "poVendingIn");
                     return true;
                 }
                 case PoliceDetailKinds.CellToilet:

@@ -37,6 +37,12 @@ namespace Bastion.Engine.Tests
             return c;
         }
 
+        /// <summary>
+        /// N19 (cuadro 236): `s` on the turn its La Lata may leave from (Runs.LataLeavesFrom, Rules.LataLeavesOn), for the tests
+        /// not about when it goes.
+        /// </summary>
+        public static void LataMayGo(GameState s) => s.Turn = Math.Max(s.Turn, Runs.LataLeavesFrom);
+
         /// <summary>The `nth` living soldier of `owner`.</summary>
         public static CampaignSoldier Soldier(CampaignState c, int owner = 0, int nth = 0) => c.Soldiers.Where((s) => s.Owner == owner && s.Alive).ElementAt(nth);
 

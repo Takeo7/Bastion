@@ -110,9 +110,11 @@ namespace Bastion.UI.Strategy
         public int Extra;
         /// <summary>Where the bar ends: as far as points can take it («71 % de 85»).</summary>
         public int End;
-        /// <summary>What one more point would make it; null, none goes here (actions, armour).</summary>
+        /// <summary>What its next rise would make it; null, points don't go here (health, movement, actions, armour) or it rises no more.</summary>
         public int? Next;
-        /// <summary>«+» is there: one's own soldier with points left, and the engine lets it.</summary>
+        /// <summary>The points its next rise takes, all at once (Arturo's N16, 5/12); 0, none: no «+».</summary>
+        public int Cost;
+        /// <summary>«+» can be pressed: one's own soldier with the points it takes, and the engine lets it (else it is there, off).</summary>
         public bool Raise;
         public string Tip;
     }
@@ -141,8 +143,6 @@ namespace Bastion.UI.Strategy
         public string Back;
         public string BackTip;
         public string BackWhy;
-        /// <summary>Where the button went (G22, U21): where one goes back from (Lore.ExpeditionText.ReturnWhere); null, none.</summary>
-        public string HomeNote;
         public string SquadHead;
         public List<KitTabView> Squad = new List<KitTabView>();
         public KitView Kit;
@@ -169,6 +169,12 @@ namespace Bastion.UI.Strategy
         /// above are the first's.
         /// </summary>
         public List<RunProposalView> Proposals = new List<RunProposalView>();
+        /// <summary>
+        /// The stop the partner has picked on their map, not proposed yet (N10, Arturo 5/12: Red's PlayerInfo.Picked), and
+        /// their colour: its way and its symbol in it; null, none.
+        /// </summary>
+        public string PartnerPicked;
+        public string PartnerColor;
         /// <summary>The stage card's words: «Ir a esta etapa» and its two heads; the legend's.</summary>
         public string Go;
         public string WhatHead;

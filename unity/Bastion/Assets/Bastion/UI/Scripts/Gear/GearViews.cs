@@ -32,6 +32,11 @@ namespace Bastion.UI.Gear
         public int Pile = 1;
         /// <summary>The words on hover when there is no card.</summary>
         public string Tip;
+        /// <summary>
+        /// The Trueque's shorter words on its tile's card (N17, cuadro 235; Producto: less said): its name, what it is in one
+        /// line and its figures in their colours, no line of what they weigh against nor of where a figure comes from; null, `Tip`.
+        /// </summary>
+        public string TradeTip;
         /// <summary>Given by the base (Botiquín de salida, Gear.Issued; cuadro 165): never offered, a lock on its tile.</summary>
         public bool Issued;
         /// <summary>

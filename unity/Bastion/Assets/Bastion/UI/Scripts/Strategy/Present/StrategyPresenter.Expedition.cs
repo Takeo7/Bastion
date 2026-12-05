@@ -36,9 +36,6 @@ namespace Bastion.UI.Strategy
                 // Supervivencia's (N9): the wounded stay wounded (Lore.WoundsText), not «todos se curan».
                 BackTip = Levels.Of(c).Wounds ? Lore.WoundsText.ReturnHelp : StrategyText.Runs.BackTip,
                 BackWhy = Runs.EndRunRefusal(c),
-                // (With the Ruta de vuelta, from a Trueque too: cuadro 165, Lore's line.)
-                HomeNote = run.HomeFromRefuge == true && !Runs.AtRefuge(run) && !(Runs.Level(c, UpgradeIds.Route) > 0 && Runs.AtTrade(run))
-                    ? (Runs.Level(c, UpgradeIds.Route) > 0 ? Lore.ExpeditionText.ReturnWhereRoute : Lore.ExpeditionText.ReturnWhere) : null,
                 SquadHead = StrategyText.Runs.Squad,
                 Run = $"{run.Chapter}:{run.Seed}",
                 Fresh = run.At == null && run.Path.Count == 0,
@@ -62,9 +59,13 @@ namespace Bastion.UI.Strategy
                     Line = way.By == Slot ? StrategyText.Runs.ProposedMine : StrategyText.Runs.ProposedBy(PlayerName(way.By)),
                 });
             if (v.Proposed == null && v.Proposals.Count > 0) (v.Proposed, v.ProposedLine, v.ProposedColor, v.ProposedMine) = (v.Proposals[0].Node, v.Proposals[0].Line, v.Proposals[0].Color, v.Proposals[0].Mine);
+            // The stop the partner has picked (N10): on this map in their colour, till they propose it (then the proposal's).
+            if (Partner is SeatInfo other && other.Connected && !string.IsNullOrEmpty(other.Picked) && !v.Proposals.Any(x => x.Node == other.Picked))
+                (v.PartnerPicked, v.PartnerColor) = (other.Picked, PlayerColor(other.Slot));
             foreach (var n in run.Nodes.OrderBy(n => n.Row).ThenBy(n => n.Col))
             {
-                var seen = RunMap.Visible(c, n);
+                // (A lab's BASTION_MAPA_VISTO=1: every stop seen, to see all the symbols at once; I06, 5/12.)
+                var seen = RunMap.Visible(c, n) || UnityEngine.Application.isEditor && System.Environment.GetEnvironmentVariable("BASTION_MAPA_VISTO") == "1";
                 var nv = new RunNodeView
                 {
                     Id = n.Id, Row = n.Row, Col = n.Col, Cols = cols[n.Row],
@@ -376,6 +377,8 @@ namespace Bastion.UI.Strategy
             // Against the soldier it would go to (T4), as it would have it (O7).
             var v = Item(g, Against(c, buyer));
             v.Name = Lore.GearName(g.Kind, g.Type, g.Count);
+            // Its card's shorter words (N17, cuadro 235).
+            v.TradeTip = GearTip(g, Against(c, buyer), true);
             return v;
         }
 

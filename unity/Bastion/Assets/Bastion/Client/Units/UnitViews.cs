@@ -258,6 +258,8 @@ namespace Bastion.Client.Units
             /// </summary>
             public int seat = -1;
             public float mounted = -1;
+            /// <summary>Its rucksack off: the motorbike's rider with one sat behind it (Ride, SoldierFigure.ShowPack).</summary>
+            public bool packOff;
             /// <summary>The camp loop a run's survivor waits in (UnitViews.Survivor), or null.</summary>
             public string survivorClip;
             /// <summary>The loop a guard by the fire sits in (UnitViews.Guard); null, up.</summary>
@@ -391,6 +393,11 @@ namespace Bastion.Client.Units
             public int maskCarried = -1;
             /// <summary>Its weapons as last shown (unitViews.ts armsKey: Unit.arms), to see one taken in hand from the pack.</summary>
             public string armsKey;
+            /// <summary>What it wore of its kit as its figure was made (Worn.KeyOf): Sync makes it anew when that changes (Redress).</summary>
+            public string wornKey;
+            /// <summary>What it wears now, while that is not what its figure has (Redress), and since when (Time.time).</summary>
+            public string wornWanted;
+            public float wornSince;
             /// <summary>The death it went down in (its clip's id), for one that gets up out of its body (Reanimate).</summary>
             public string deathId;
             /// <summary>
@@ -460,7 +467,9 @@ namespace Bastion.Client.Units
 
         void Update()
         {
-            if (Application.isPlaying) Step(Time.deltaTime);
+            if (!Application.isPlaying) return;
+            Step(Time.deltaTime);
+            Redressing();
         }
 
         /// <summary>Captures in edit mode step it by hand (Shots); in play mode it steps itself.</summary>
@@ -1351,7 +1360,7 @@ namespace Bastion.Client.Units
             {
                 // (Those FigureOf dresses as soldiers of the squad: not the risen, the civilians nor an objective.)
                 if (u.Team != "xcom" || u.Objective || u.RisenFrom != null || u.Template == TemplateIds.Civilian) continue;
-                try { dresses.Add(Dress.Of(u.Appearance, u.CampaignId ?? u.Name, u.Appearance == null ? Content.SexOfName(u.Name) : null)); }
+                try { dresses.Add(Dress.Of(u.Appearance, u.CampaignId ?? u.Name, u.Appearance == null ? Content.SexOfName(u.Name) : null).Wearing(Worn.Of(u))); }
                 catch (Exception e) { Debug.LogWarning($"[figures] {u.Id}: {e.Message}"); }
             }
             // (Whatever goes wrong here must not hang the load that waits for Preparing: nothing left queued, and Sync makes
@@ -1408,6 +1417,9 @@ namespace Bastion.Client.Units
                     if (down is Vector3 from) alighting.Add((u.Id, from, hop));
                 }
                 seen.Add(u.Id);
+                // (What it wears of its kit changed, N15: a vest put on, the last grenade thrown, the first thing into its
+                // pack: its figure made anew once it is ready and the soldier at rest: Redressing.)
+                if (views.TryGetValue(u.Id, out var dressed)) Redress(dressed, u);
                 bool made = false;
                 if (!views.TryGetValue(u.Id, out var v))
                 {
@@ -1501,13 +1513,63 @@ namespace Bastion.Client.Units
             if (loading >= 0) StageLoad.Figures(StageLoad.Clock() - loading - (StageLoad.CatalogSoFar - catalogBefore));
         }
 
+        /// <summary>How long what a soldier wears has to have been different before its figure is made anew (seconds): the throw that emptied its belt is over by then.</summary>
+        const float RedressAfter = 1.5f;
+
+        /// <summary>
+        /// What `u` wears of its kit (Worn, N15) is no longer what `v`'s figure was made with (a vest put on, the last
+        /// grenade thrown, the first thing into its pack): the new figure asked for in the background, a step a frame
+        /// (SoldierFigure.PrepareAlso: made at once it was a quarter of a second in one frame), and Redressing swaps it in
+        /// once it is there and the soldier stands at rest.
+        /// </summary>
+        void Redress(View v, Unit u)
+        {
+            if (u.Team != "xcom" || u.Kit == null || v.deadKind || v.dead) return;
+            string key = Worn.KeyOf(u);
+            if (key == v.wornKey)
+            {
+                v.wornWanted = null;
+                return;
+            }
+            if (key == v.wornWanted) return;
+            v.wornWanted = key;
+            v.wornSince = Application.isPlaying ? Time.time : 0;
+            try { SoldierFigure.PrepareAlso(DressOf(u, v)); }
+            catch (Exception e) { Debug.LogWarning($"[figures] {u.Id}: {e.Message}"); }
+        }
+
+        /// <summary>A squad soldier's dress: its look by its seed, wearing what it has of its kit.</summary>
+        static Dress DressOf(Unit u, View v) => Dress.Of(u.Appearance, v.seed, u.Appearance == null ? Content.SexOfName(u.Name) : null).Wearing(Worn.Of(u));
+
+        /// <summary>
+        /// Those whose figure waits to be made anew (Redress), swapped once theirs is made and they stand at rest: not dead
+        /// or down, walking, stepped out, hiding, in a whole-body clip, on La Lata's seat or thrown by it. One a frame; the
+        /// view is made again as one that comes into the game is (Sync).
+        /// </summary>
+        void Redressing()
+        {
+            if (state == null) return;
+            foreach (var v in views.Values)
+            {
+                if (v.wornWanted == null || Time.time - v.wornSince < RedressAfter) continue;
+                var u = state.Units.FirstOrDefault(x => x.Id == v.id);
+                if (u == null || !u.Alive || v.dead || u.Down == true || v.walking || v.hiding || v.steppingHome || v.seat >= 0 || v.runOver || SteppedOut(v)) continue;
+                if (v.anim != null && (v.anim.WholeShare > 0 || v.anim.FreeShare > 0)) continue;
+                if (!SoldierFigure.Ready(DressOf(u, v))) continue;
+                if (BulkLog) Debug.Log($"[bulk] redress {u.Id}: {v.wornKey} → {v.wornWanted}");
+                Remove(v.id);
+                Sync(state);
+                return;
+            }
+        }
+
         View Make(Unit u)
         {
             var root = new GameObject(u.Id).transform;
             root.SetParent(transform, false);
             // 0.10.1: a soldier's campaign id picks the same body everywhere; a skirmish soldier's name; the enemy's id
             // (they share their template's name).
-            var view = new View { id = u.Id, template = KindOf(u), team = u.Team, root = root, seed = u.CampaignId ?? (u.Team == "xcom" ? u.Name : u.Id), armsKey = ArmsKey(u), oddPhase = (made++ & 1) == 1 };
+            var view = new View { id = u.Id, template = KindOf(u), team = u.Team, root = root, seed = u.CampaignId ?? (u.Team == "xcom" ? u.Name : u.Id), armsKey = ArmsKey(u), wornKey = Worn.KeyOf(u), oddPhase = (made++ & 1) == 1 };
             view.deadKind = Gaits.MovesDead(view.template);
             if (view.deadKind) (view.dealt, view.map) = (TurnOf(u), state?.MapId);
             // (BASTION_LOG_BULK=1: how long its figure took to make, and all of it with its weapons: a line [bulk] make.)
@@ -1595,6 +1657,21 @@ namespace Bastion.Client.Units
             bool watch = u.Overwatch && u.Alive, guard = watch && u.WatchMelee == true;
             if (watch != v.watch || guard != v.guard)
             {
+                // Going on watch it turns to the nearest enemy its side sees (Arturo's J04 of 5/12: «al ponerse en vigilancia,
+                // el personaje quedó mirando en dirección contraria a los zombis»: it stayed as its last step had left it);
+                // with none in sight, as it was. Not as the map comes in: it faces as the game says then.
+                if (watch && !v.watch && v.synced && state != null && !v.walking)
+                {
+                    View nearest = null;
+                    float best = float.MaxValue;
+                    foreach (var enemy in Los.VisibleEnemies(state, u.Team))
+                    {
+                        if (!views.TryGetValue(enemy.Id, out var seen) || seen.root == null) continue;
+                        float far = (seen.root.position - v.root.position).sqrMagnitude;
+                        if (far < best) (nearest, best) = (seen, far);
+                    }
+                    if (nearest != null) Face(v.id, nearest.root.position);
+                }
                 v.watch = watch;
                 v.guard = guard;
                 if (!v.walking && !v.feeding && !v.aiming && !v.striking && v.picking == null && v.weapon != null)
@@ -1728,6 +1805,8 @@ namespace Bastion.Client.Units
                 var look = u.Appearance ?? (u.Template == TemplateIds.Civilian
                     ? new Appearance { Character = CivilianClothes[Mathf.Max(0, state?.Units.Where(x => x.Template == TemplateIds.Civilian).ToList().FindIndex(x => x.Id == u.Id) ?? 0) % CivilianClothes.Length], Head = HeadIds.Bare, Wardrobe = Appearances.Wardrobe } : null);
                 var dress = Dress.Of(look, view.seed, u.Appearance == null ? Content.SexOfName(u.Name) : null);
+                // (What it wears of its kit: its vest, its belt, its rucksack. N15.)
+                if (u.Team == "xcom") dress.Wearing(Worn.Of(u));
                 view.build = dress.sex == "f" ? "femn" : "masc";
                 var soldier = SoldierFigure.Make(dress, "Soldado");
                 // In their colours and with their player's band if Ajustes says so (SquadTint; syntyFigures.ts paint).

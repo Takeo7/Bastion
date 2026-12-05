@@ -30,6 +30,8 @@ namespace Bastion.Client.Map
         public float tall;
         /// <summary>Painted from another texture than its model's (syntyManifest.ts ATLASES: a container's colour), as MapArt.Atlases says; null, its own.</summary>
         public string atlas;
+        /// <summary>Its model lies on its back: stood up on its foot (the Apocalypse's smashed vending machine).</summary>
+        public bool stand;
     }
 
     /// <summary>

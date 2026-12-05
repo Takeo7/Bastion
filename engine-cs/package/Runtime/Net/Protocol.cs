@@ -237,6 +237,25 @@ namespace Bastion.Net
         public bool Paused { get; set; }
     }
 
+    /// <summary>
+    /// N4 (Arturo, 5/12): this player asks whoever holds the mission paused to go on (`resumeAsked` to them). Only a
+    /// request: the pause stays until its holder closes the menu. At most one every Room.ResumeAskMs; more are dropped.
+    /// </summary>
+    public sealed class ResumeAskMessage : ClientMessage
+    {
+        public override string T => "resumeAsk";
+    }
+
+    /// <summary>
+    /// N10 (Arturo, 5/12): the stop this player has picked on the run's map, before proposing it; null, none. No order:
+    /// the room keeps it on the seat while on the base and says it in PlayerInfo.Picked, for the partner's map.
+    /// </summary>
+    public sealed class MapPickMessage : ClientMessage
+    {
+        public override string T => "mapPick";
+        public string? Node { get; set; } // RunNode.Id
+    }
+
     /// <summary>A line for the host's red.log: how the screen draws (`[rend …]`), an error, a hang.</summary>
     public sealed class ReportMessage : ClientMessage
     {
@@ -280,6 +299,8 @@ namespace Bastion.Net
         public bool? Away { get; set; }
         /// <summary>Their game's menu open in the mission (the `pause` message): the mission waits for both.</summary>
         public bool? Paused { get; set; }
+        /// <summary>N10: the stop they have picked on the run's map (the `mapPick` message), on the base only; null, none.</summary>
+        public string? Picked { get; set; }
         /// <summary>
         /// Not connected, but still counted as here this many ms more (Room.ActiveSlots): the grace after a drop, or after
         /// a mission opened again without them. Null when connected or past it.
@@ -424,6 +445,14 @@ namespace Bastion.Net
         public Pos? Tile { get; set; }
     }
 
+    /// <summary>N4: the partner (`slot`, `name`) asks this player, who holds the mission paused, to go on (`resumeAsk`).</summary>
+    public sealed class ResumeAskedMessage : ServerMessage
+    {
+        public override string T => "resumeAsked";
+        public int Slot { get; set; }
+        public string Name { get; set; } = "";
+    }
+
     /// <summary>A command the rules refused, and why (for the player who sent it).</summary>
     public sealed class RejectedMessage : ServerMessage
     {
@@ -440,6 +469,12 @@ namespace Bastion.Net
         public override string T => "deadline";
         public string Kind { get; set; } = ""; // proposal | evac | abandon
         public long? Ms { get; set; }
+        /// <summary>
+        /// J02 (5/12): with Ms null, the wait ran out and the room answered for whoever didn't (Accepted: its answer). A
+        /// return home is answered no (cuadro 232: the expedition goes on, Lore's HomeVoteText.Expired); the rest, yes.
+        /// </summary>
+        public bool? Expired { get; set; }
+        public bool? Accepted { get; set; }
     }
 
     /// <summary>One player's turn clock: milliseconds left of the turn's total, and whether it runs now.</summary>

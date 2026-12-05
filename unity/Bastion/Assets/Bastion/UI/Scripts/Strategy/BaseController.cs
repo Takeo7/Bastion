@@ -34,6 +34,21 @@ namespace Bastion.UI.Strategy
         bool quitting;
         /// <summary>«Volver a la base» asked first (it ends the expedition at once when alone).</summary>
         bool endingRun;
+        /// <summary>
+        /// J02 (Red's contract, MENSAJE-DE-RED-n5-i03-j02.md): going back sent and waited for (Going) until the campaign comes
+        /// without the run, or it didn't go (Failed, with the room's word if it said one); null, neither.
+        /// </summary>
+        HomeStep? home;
+        string homeWhy;
+        /// <summary>The last of going back's orders this player sent (endrun, yes, withdraw) and when: a refusal soon after is its.</summary>
+        string homeSent;
+        float homeSentAt = -1;
+        /// <summary>The room said the return ran out (Deadline, expired): it says so just before the campaign without it (Red, 5/12).</summary>
+        bool homeExpired;
+        /// <summary>The partner's return answered «Seguir» here; one's own taken back. Until it goes.</summary>
+        bool homeAnswered, homeWithdrawn;
+        /// <summary>How long a refusal of going back's orders is taken as theirs.</summary>
+        const float HomeNoteSeconds = 5;
         /// <summary>When the proposal goes ahead on its own (the room's deadline) on this machine's clock, and how long it was.</summary>
         float? dueAt;
         float dueTotal;
@@ -115,6 +130,7 @@ namespace Bastion.UI.Strategy
             if (c.Proposal != null && c.Proposal.By == p.Slot && prev?.Proposal?.Text != c.Proposal.Text && p.Proposal()?.Cost != null)
                 root.Toast($"Propuesto a {PartnerName}: se paga cuando diga que sí.");
             if (c.Proposal == null) dueAt = null;
+            HomeChanged(prev, c);
             // The partner's proposal waits on its plate: it blinks, never taking this player away (screen.ts update); and so
             // does the plate when the partner just said «a punto» for the mission or the siege (renderWaiting).
             var partnerSlot = 1 - p.Slot;
@@ -170,7 +186,9 @@ namespace Bastion.UI.Strategy
         public void Players(IEnumerable<PlayerInfo> players)
         {
             var views = p.Seats.ToDictionary(s => s.Slot, s => s.View);
-            p.Seats = players.Select(x => new SeatInfo { Slot = x.Slot, Name = x.Name, Color = x.Color, Connected = x.Connected, View = views.TryGetValue(x.Slot, out var v) ? v : null }).ToList();
+            p.Seats = players.Select(x => new SeatInfo { Slot = x.Slot, Name = x.Name, Color = x.Color, Connected = x.Connected, View = views.TryGetValue(x.Slot, out var v) ? v : null, Picked = x.Picked }).ToList();
+            // (The room empties this player's pick after a stage: said again if the map still has it.)
+            if (players.FirstOrDefault(x => x.Slot == p.Slot) is PlayerInfo me && me.Picked != pickSent) pickSent = me.Picked;
             Render();
         }
 
@@ -183,10 +201,18 @@ namespace Bastion.UI.Strategy
             Render();
         }
 
-        /// <summary>The proposal's deadline (`deadline`, kind proposal): goes ahead on its own `ms` from now; null, answered.</summary>
-        public void Deadline(string kind, long? ms)
+        /// <summary>
+        /// The proposal's deadline (`deadline`, kind proposal): goes ahead on its own `ms` from now; null, answered. With
+        /// `expired` and not `accepted`, a return home ran out (J02): the expedition goes on, said to both.
+        /// </summary>
+        public void Deadline(string kind, long? ms, bool? expired = null, bool? accepted = null)
         {
             if (kind != DeadlineKinds.Proposal) return;
+            if (ms == null && expired == true && accepted == false)
+            {
+                homeExpired = true;
+                root.Toast(Lore.HomeVoteText.Expired);
+            }
             if (ms == null) dueAt = null;
             else
             {
@@ -200,6 +226,22 @@ namespace Bastion.UI.Strategy
         {
             if (string.IsNullOrEmpty(text)) return;
             Debug.Log($"[base] el anfitrión dice: {text}");
+            // J02: going back's order just sent and turned down. Back already, or the return gone meanwhile (taken back, run
+            // out: the room took the other first, Red 5/12), it came too late and says nothing; else its window, «Reintentar».
+            if (homeSent != null && Now() - homeSentAt < HomeNoteSeconds)
+            {
+                var sent = homeSent;
+                homeSent = null;
+                homeSentAt = -1;
+                if (p.State?.Run == null || sent != "endrun" && !(p.State.Proposal?.Action is EndRunAction)) return;
+                if (sent != "withdraw")
+                {
+                    home = HomeStep.Failed;
+                    homeWhy = text;
+                    Render();
+                    return;
+                }
+            }
             root.Toast(text);
         }
 
@@ -210,7 +252,75 @@ namespace Bastion.UI.Strategy
             if (proposal == null || dueAt == null) return null;
             var left = Math.Max(0, dueAt.Value - Now());
             var s = (int)Math.Ceiling(left);
-            return (Lore.ProposalClock($"{s / 60}:{s % 60:00}", proposal.By == p.Slot), left / dueTotal, left <= 10);
+            var time = $"{s / 60}:{s % 60:00}";
+            var mine = proposal.By == p.Slot;
+            return (proposal.Action is EndRunAction ? Lore.HomeVoteText.Clock(time, mine) : Lore.ProposalClock(time, mine), left / dueTotal, left <= 10);
+        }
+
+        /// <summary>
+        /// J02: what became of going back, as the campaign comes. Back at the base, nothing waits. A return gone with the
+        /// run still on (Red, 5/12: why is known by then): run out, said already (Deadline); one's own turned down, said;
+        /// taken back, nothing; else it didn't go, with the engine's word if it gave one. The yes given here: it couldn't,
+        /// with that word; else the other took it back or it ran out, and its window goes.
+        /// </summary>
+        void HomeChanged(CampaignState prev, CampaignState c)
+        {
+            if (c.Run == null)
+            {
+                home = null;
+                homeWhy = null;
+                // (Taken back as the other's yes went first: its refusal is still to come, and says nothing.)
+                if (homeSent != "withdraw") homeSent = null;
+                homeExpired = homeAnswered = homeWithdrawn = false;
+                return;
+            }
+            var now = c.Proposal?.Action is EndRunAction ? c.Proposal : null;
+            var was = prev?.Proposal?.Action is EndRunAction ? prev.Proposal : null;
+            // One's own on the table: the EndRun went through, a refusal later isn't its.
+            if (now != null && now.By == p.Slot && was == null && homeSent == "endrun") homeSent = null;
+            if (was == null || now != null) return;
+            var mine = was.By == p.Slot;
+            // The engine's lines in this campaign (Runs.Vote): its «no», or the yes that couldn't.
+            var lines = NewLines(prev, c);
+            var why = lines.FirstOrDefault(l => l.StartsWith("Propuesta aceptada", StringComparison.Ordinal));
+            // (The yes given here after the other took it back or it ran out: its refusal is still to come, and says nothing.)
+            if (!(home == HomeStep.Going && why == null)) homeSent = null;
+            if (home == HomeStep.Going)
+            {
+                home = why != null ? HomeStep.Failed : (HomeStep?)null;
+                homeWhy = why;
+            }
+            else if (mine && !homeWithdrawn && !homeExpired)
+            {
+                if (lines.Any(l => l.StartsWith("Propuesta rechazada:", StringComparison.Ordinal))) root.Toast(Lore.HomeVoteText.Refused(PartnerName));
+                else
+                {
+                    home = HomeStep.Failed;
+                    homeWhy = why;
+                }
+            }
+            homeExpired = homeAnswered = homeWithdrawn = false;
+        }
+
+        /// <summary>The log's lines new since `prev` (newest first: Campaign.Log puts them at the head), as far as its head lines up.</summary>
+        static List<string> NewLines(CampaignState prev, CampaignState c)
+        {
+            var old = prev.Log.Take(3).Select(e => e.Text).ToList();
+            for (var k = 0; k <= c.Log.Count; k++)
+                if (old.Count == 0 || c.Log.Skip(k).Take(old.Count).Select(e => e.Text).SequenceEqual(old)) return c.Log.Take(k).Select(e => e.Text).ToList();
+            return c.Log.Select(e => e.Text).ToList();
+        }
+
+        /// <summary>
+        /// J02: going back's order sent (`sent`: endrun, yes, withdraw), for its refusal to be told by. An EndRun alone, or
+        /// the yes: on its way until the base comes.
+        /// </summary>
+        void HomeSend(CampaignCommand cmd, string sent)
+        {
+            homeSent = sent;
+            homeSentAt = Now();
+            if (sent == "yes" || sent == "endrun" && !PartnerHere) home = HomeStep.Going;
+            Order(cmd);
         }
 
         string PartnerName => p.Seats.FirstOrDefault(s => s.Slot != p.Slot)?.Name ?? "el otro jugador";
@@ -267,7 +377,9 @@ namespace Bastion.UI.Strategy
             // capture of 2/11, «Un desertor»).
             // Nor over the map for a stop proposed: its way, its mark and its keys are on the map (RunMapScreen.ShowVote).
             var onMap = view == BaseViews.RunMap && Runs.WayProposals(p.State).Count > 0;
-            root.SetProposal(shown?.Vote != null || onMap ? null : p.Proposal(), p.Waiting(view));
+            // Nor going back (J02): its own window for each.
+            var goingBack = p.State.Proposal?.Action is EndRunAction;
+            root.SetProposal(shown?.Vote != null || onMap || goingBack ? null : p.Proposal(), p.Waiting(view));
             root.SetModal(shown);
             var clearing = Settlement.Instance;
             if (clearing == null) return;
@@ -305,12 +417,12 @@ namespace Bastion.UI.Strategy
                 };
             }
             if (leaving && c.Outcome == null) return p.Leave();
-            if (endingRun && c.Run != null)
-                return new StrategyModalView
-                {
-                    Kind = "endrun", Kicker = StrategyText.Runs.Head(c.Run.Chapter), Title = StrategyText.Runs.EndAsk, Text = StrategyText.Runs.BackTip,
-                    Buttons = { StrategyText.Runs.Back, StrategyText.Runs.EndNo },
-                };
+            // (Its help Supervivencia's without the healing, as under the map's key; with two, it proposes: J02.)
+            if (endingRun && c.Run != null) return p.EndAsk();
+            // J02: going back on its way or not gone, then the return on the table, one window for each (not the plate).
+            if (c.Run != null && home != null) return p.HomeVote(home.Value, homeWhy);
+            if (c.Run != null && c.Proposal?.Action is EndRunAction && !(homeAnswered && c.Proposal.By != p.Slot))
+                return p.HomeVote(c.Proposal.By == p.Slot ? HomeStep.Waiting : HomeStep.Asked);
             // A new game from the base of one lost (N8): its level first, the last one marked.
             if (choosingLevel && c.Outcome != null) return p.LevelChoice(levelPick);
             // (Come: the new game, its card gone.)
@@ -415,6 +527,19 @@ namespace Bastion.UI.Strategy
 
         /// <summary>The stage this player last sent the squad to (the loading window's, before the campaign says so).</summary>
         string chosenNode;
+
+        /// <summary>
+        /// N10 (Arturo, 5/12): the stage picked on the map, to the room (Red's mapPick), which says it in this player's
+        /// PlayerInfo.Picked for the partner's map; not an order, nothing changes. Only when it changes.
+        /// </summary>
+        public void OnNodePicked(string id)
+        {
+            if (id == pickSent) return;
+            pickSent = id;
+            send(new MapPickMessage { Node = id });
+        }
+
+        string pickSent;
 
         /// <summary>«Volver a la base»: asked first, then the expedition ends (with two, proposed).</summary>
         public void OnEndRun()
@@ -524,7 +649,28 @@ namespace Bastion.UI.Strategy
                     break;
                 case "endrun":
                     endingRun = false;
-                    if (index == 0) Order(new EndRunCommand());
+                    if (index == 0) HomeSend(new EndRunCommand(), "endrun");
+                    break;
+                // J02's windows: Retirar; the partner's answered; «Reintentar» sends it again.
+                case "homewait":
+                    if (index == 0)
+                    {
+                        homeWithdrawn = true;
+                        HomeSend(new WithdrawCommand(), "withdraw");
+                    }
+                    break;
+                case "homeask":
+                    if (index == 0) HomeSend(new VoteCommand { Accept = true }, "yes");
+                    else
+                    {
+                        homeAnswered = true;
+                        Order(new VoteCommand { Accept = false });
+                    }
+                    break;
+                case "homefail":
+                    home = null;
+                    homeWhy = null;
+                    if (index == 0) HomeSend(new EndRunCommand(), "endrun");
                     break;
                 default:
                     if (alerts.Count > 0 && shown == alerts[0]) alerts.RemoveAt(0);
@@ -867,9 +1013,10 @@ namespace Bastion.UI.Strategy
             // On the board, a cell held to buy is let go first (hexBoard.ts key), the board after.
             if (board != null && root.CancelBoardHold()) return;
             if (board != null) OnBoardClose();
-            else if (quitting || leaving || endingRun)
+            else if (quitting || leaving || endingRun || home == HomeStep.Failed)
             {
                 quitting = leaving = endingRun = false;
+                if (home == HomeStep.Failed) home = null;
                 Render();
             }
             else if (view == BaseViews.Barracks && root.CloseSoldierChoice()) return;

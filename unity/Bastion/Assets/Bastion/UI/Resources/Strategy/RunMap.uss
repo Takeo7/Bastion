@@ -65,12 +65,6 @@
     color: #6f756c;
 }
 
-/* Where the button went (G22, U21): where one goes back from, quiet. */
-.runmap-home {
-    margin: 0 0 0 12px;
-    font-size: 12px;
-}
-
 /* ================================================================ the sheet */
 
 .runmap-field {
@@ -395,7 +389,8 @@
 /* Solid, so that the map under it doesn't show through. */
 .runstop {
     position: absolute;
-    left: 110px;
+    /* (Right of the squad's panel, at the left since 5/12: it was 110 with the panel at the right.) */
+    left: 400px;
     top: 120px;
     width: 560px;
     padding: 16px 20px 16px 20px;
@@ -633,6 +628,13 @@
 }
 
 /* Why it can't be had now (B18), amber and small under its name, as «Sin plaza libre» on the map. */
+/* J06: a weapon's damage and aim (a vest's health and armour) under its name, against what is worn. */
+.runstop__ware-brief {
+    margin-top: 1px;
+    font-size: 12px;
+    color: #c9cdc5;
+}
+
 .runstop__ware-why {
     margin-top: 1px;
     font-size: 12px;
@@ -791,21 +793,22 @@
 }
 
 .runmap-sheet {
-    background-color: #060708;
+    background-color: #060606;
     -unity-background-scale-mode: stretch-to-fill;
 }
 
-/* «EXPEDICIÓN · CAPÍTULO 1», top left, over the sheet; «Volver a la base», bottom left. */
+/* «EXPEDICIÓN · CAPÍTULO 1», top left of the map, over the sheet; «Volver a la base», bottom left of it: right of the
+   squad's panel (5/12: 12 + 354 + 16). */
 .runmap-top {
     position: absolute;
-    left: 16px;
+    left: 382px;
     top: 10px;
     margin: 0;
 }
 
 .runmap-foot {
     position: absolute;
-    left: 16px;
+    left: 382px;
     bottom: 12px;
     margin: 0;
 }
@@ -850,12 +853,13 @@
     margin-top: 8px;
 }
 
-/* Bottom right, fixed over the sheet (the mockup's panel): the kit, and under it La Lata's trunk. */
+/* At the left (Arturo, 5/12: «que lo de los soldados esté a la izquierda del mapa»), fixed over the sheet (the mockup's
+   panel): the kit, and under it La Lata's trunk. */
 .runmap-side {
     position: absolute;
-    left: auto;
+    left: 12px;
     top: auto;
-    right: 12px;
+    right: auto;
     /* (The view ends 48 px over the screen's foot, where the base's tabs are: 12 px from the foot itself.) */
     bottom: -36px;
     width: 334px;
@@ -910,10 +914,11 @@
     width: auto;
 }
 
-/* A Trueque's plate over the new map (0.14.20): as wide as the sheet left of the squad's panel, which is fixed bottom right
-   (354 wide and 12 from the edge); it lay under the panel when it ran to the screen's right edge. */
+/* A Trueque's plate over the new map (0.14.20): as wide as the sheet right of the squad's panel, which is fixed at the left
+   since 5/12 (354 wide and 12 from the edge); it lay under the panel when it ran to the screen's edge. */
 .runstop.runstop--trade {
-    right: 380px;
+    left: 380px;
+    right: 16px;
 }
 
 /* The trunk's scroller on the panel (two rows in view, 0.14.20): a thin dark bar, no arrows, as the game's other lists. */
@@ -1017,9 +1022,10 @@
 
 /* ================================================================ with the finger (Arturo's Duo, 30/11) */
 
-/* What is pressed, 44 points tall; the foot clear of the frames' counter (bottom left with the finger: Perf). */
+/* What is pressed, 44 points tall; the foot right of the squad's panel (it was clear of the frames' counter, bottom left
+   with the finger: Perf, at 68). */
 .touch .runmap-foot {
-    left: 68px;
+    left: 382px;
 }
 
 .touch .runmap-back {
@@ -1072,10 +1078,11 @@
     flex-shrink: 0;
 }
 
-/* A stop's plate within the map's side, clear of the squad's plate (a suceso's choices ran under it on a Duo). */
+/* A stop's plate within the map's side, clear of the squad's plate (a suceso's choices ran under it on a Duo): right of
+   it since 5/12. */
 .touch .runstop {
-    left: 16px;
-    right: 380px;
+    left: 380px;
+    right: 16px;
     width: auto;
     max-width: 560px;
 }
@@ -1114,4 +1121,148 @@
 
 .touch .runmap-side .stash-label {
     margin-top: 4px;
+}
+
+/* The Trueque as Baldur's Gate 3's trades (N17, cuadro 235: «A», at once; StopPlate.Trade): the two sides as grids of
+   tiles alike, the soldier's on the left and the trader's on the right, each tile its picture, how many and its price. */
+.trade-side {
+    margin-top: 6px;
+}
+
+.trade-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.trade-tile {
+    width: 128px;
+    height: 66px;
+    margin: 0 6px 6px 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.08);
+    border-radius: 0;
+}
+
+.trade-tile:hover {
+    border-color: #c9cabe;
+}
+
+/* No room for it, or given by the base: faint, why on hover. */
+.trade-tile--off {
+    opacity: 0.45;
+}
+
+.trade-tile--asking {
+    border-color: #e8eae1;
+}
+
+.trade-tile__art {
+    width: 112px;
+    height: 46px;
+    margin-bottom: 8px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.trade-tile__count {
+    position: absolute;
+    top: 2px;
+    right: 5px;
+    font-size: 12px;
+    color: #e8eae1;
+}
+
+.trade-tile__tag {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    padding: 0 3px;
+    font-size: 9px;
+    color: #c9cabe;
+    border-width: 1px;
+    border-color: #8d908b;
+}
+
+/* The price at the tile's foot, on a dark band. */
+.trade-tile__price {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding: 0 4px 0 6px;
+    background-color: rgba(10, 11, 12, 0.8);
+}
+
+.trade-ask {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 2px 0 8px 0;
+}
+
+/* The question, its price with the supplies' crate as on the tiles: «¿Cambiar … por 55 [crate]?» (cuadro 235). */
+.trade-ask__line {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 4px;
+}
+
+.trade-ask__text {
+    flex-shrink: 1;
+    min-width: 0;
+    font-size: 12px;
+    white-space: normal;
+    color: rgb(242, 199, 115);
+}
+
+.trade-ask__amount {
+    flex-shrink: 0;
+    margin: 0 1px 0 5px;
+}
+
+.trade-ask__amount .supplies-mark__value {
+    font-size: 13px;
+    color: rgb(242, 199, 115);
+}
+
+.trade-ask__amount .supplies-mark__pic {
+    width: 18px;
+    height: 18px;
+}
+
+/* The card on hover: its name, what it is and its figures in their colours against what is worn (J06), why not. */
+.trade-card {
+    max-width: 300px;
+}
+
+.trade-card__name {
+    font-size: 15px;
+    color: #e8eae1;
+}
+
+.trade-card__brief {
+    margin-top: 2px;
+    font-size: 12px;
+}
+
+.trade-card__tip {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #b3ab9c;
+    white-space: normal;
+}
+
+.trade-card__note,
+.trade-card__why {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #f0503c;
+    white-space: normal;
+}
+
+.trade-card__note {
+    color: #c9cabe;
 }

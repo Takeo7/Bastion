@@ -409,6 +409,11 @@ namespace Bastion.Client
         void Ride(Stander s)
         {
             if (Lata == null || s.root == null || s.mounted < 0) return;
+            if (s.seat == 0 && !s.packOff && standers.Any(o => o.seat == 1 && o.mounted >= 0))
+            {
+                s.packOff = true;
+                SoldierFigure.ShowPack(s.root, false);
+            }
             var seat = Lata.Seat(s.seat);
             if (seat == null) return;
             if (s.mounted >= 1 && !Lata.Shown)

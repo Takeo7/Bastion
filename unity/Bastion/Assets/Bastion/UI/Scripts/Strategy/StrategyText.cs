@@ -189,6 +189,16 @@ namespace Bastion.UI.Strategy
                 var the = count > 1 ? $"{(female ? "las" : "los")} {Lore.GearThe(kind, type, count)}" : one;
                 return $"¿Cambiar {the} que lleva puest{(female ? "a" : "o")}{(many ? "s" : "")} por {price.TrimStart('+')} §?";
             }
+            /// <summary>
+            /// The same question round its price drawn as the tiles' (N17, cuadro 235: the supplies' crate, not «§»): what goes
+            /// before the price, «¿Cambiar el fusil de cerrojo que lleva puesto por», and after it, «?».
+            /// </summary>
+            public static string SellWornAsk(string kind, string type, int count)
+            {
+                var asked = SellWorn(kind, type, count, "");
+                return asked.Substring(0, asked.LastIndexOf(" por ") + 4);
+            }
+            public const string SellWornEnd = "?";
             /// <summary>Leaves the question: «Cancelar», as Partir and Tirar (Lore, 16/11 and 24/11).</summary>
             public const string SellNo = "Cancelar";
             public static string Waiting(string partner) => $"Esperando a {partner}.";
@@ -405,17 +415,17 @@ namespace Bastion.UI.Strategy
             public static string Earned(int n) => $"+{n} Características";
             public const string EarnedTip = "Puntos de característica: se gastan en la Base o entre paradas, en la característica que elijas.";
             public static string Left(int n) => $"{n} {(n == 1 ? "punto" : "puntos")} por gastar";
-            public static string Of(int end) => $" de {end}";
-            /// <summary>A row's help: where its figure comes from, and what one more point gives.</summary>
-            public static string Tip(string name, string help, int from, int points, int fromPoints, int extra, int? next, int? ceiling)
+            /// <summary>
+            /// A row's help: where its figure comes from, and what its next rise gives with the points it takes (Arturo's
+            /// N16, 5/12: no «con puntos nunca llega a…», no «un punto más aún no la sube»).
+            /// </summary>
+            public static string Tip(string name, string help, int from, int points, int fromPoints, int extra, int? next, int? cost)
             {
                 var parts = new System.Collections.Generic.List<string> { $"De base, {from}" };
                 if (points > 0) parts.Add($"{points} {(points == 1 ? "punto" : "puntos")}, +{fromPoints}");
-                if (extra != 0) parts.Add($"casillas, equipo y rango, {(extra > 0 ? "+" : "")}{extra}");
+                if (extra != 0) parts.Add($"casillas, equipo y rango, {(extra > 0 ? "+" : "−")}{System.Math.Abs(extra)}");
                 var line = $"{(string.IsNullOrEmpty(help) ? name + "." : help)}\n{string.Join("; ", parts)}.";
-                // (Lore, 29/11: health and movement go one by one, and a point may not raise them yet.)
-                if (next != null && next <= from + fromPoints + extra) line += "\nUn punto más aún no la sube: hacen falta más.";
-                else if (next != null) line += $"\nCon un punto más: {next}." + (ceiling != null ? $" Cada punto da menos que el anterior; con puntos nunca llega a {ceiling}." : "");
+                if (next != null && cost != null) line += $"\nCon {(cost == 1 ? "un punto" : cost + " puntos")} más: {next}.";
                 else if (string.IsNullOrEmpty(help)) line += "\nNo se sube con puntos.";
                 return line;
             }

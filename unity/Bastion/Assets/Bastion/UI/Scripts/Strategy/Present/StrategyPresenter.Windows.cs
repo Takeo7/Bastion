@@ -260,6 +260,59 @@ namespace Bastion.UI.Strategy
             Text = StrategyText.Leave.Text(Partner != null && Partner.Connected ? Partner.Name : null), Buttons = { StrategyText.Leave.Yes, StrategyText.Leave.No },
         };
 
+        /// <summary>What going back to the base does: Supervivencia's without the healing (N9), as under the map's key.</summary>
+        string HomeHelp => Levels.Of(State).Wounds ? Lore.WoundsText.ReturnHelp : StrategyText.Runs.BackTip;
+
+        /// <summary>«Volver a la base» asked first: alone, it ends the expedition; with the other one here, it proposes (J02).</summary>
+        public StrategyModalView EndAsk() => new StrategyModalView
+        {
+            Kind = "endrun", Kicker = StrategyText.Runs.Head(State.Run.Chapter), Title = StrategyText.Runs.EndAsk, Text = HomeHelp,
+            Buttons = { Voting ? Lore.HomeVoteText.Propose : StrategyText.Runs.Back, StrategyText.Runs.EndNo },
+        };
+
+        /// <summary>
+        /// J02 (Arturo, 5/12; cuadro 232, «Una propuesta y una respuesta»; Red's contract, MENSAJE-DE-RED-n5-i03-j02.md):
+        /// going back with two, one window for each. Who proposed waits (Retirar, the plate's, if the other never comes);
+        /// the other answers «Volver a la base» or «Seguir la expedición»; both under the clock when the room sends one.
+        /// Then «Volviendo a la base…» until the campaign comes without the run, or, if it didn't go, why and «Reintentar».
+        /// The titles without their full stop, as every window's.
+        /// </summary>
+        public StrategyModalView HomeVote(HomeStep step, string why = null)
+        {
+            var c = State;
+            var v = new StrategyModalView { Kicker = StrategyText.Runs.Head(c.Run?.Chapter ?? 1) };
+            switch (step)
+            {
+                case HomeStep.Waiting:
+                    v.Kind = "homewait";
+                    v.Title = Lore.HomeVoteText.Waiting;
+                    v.Text = HomeHelp;
+                    v.Clock = true;
+                    v.Buttons.Add(StrategyText.Proposal.Withdraw);
+                    break;
+                case HomeStep.Asked:
+                    v.Kind = "homeask";
+                    v.Title = Lore.HomeVoteText.Asked(c.Proposal != null ? PlayerName(c.Proposal.By) : null).TrimEnd('.');
+                    v.Text = HomeHelp;
+                    v.Clock = true;
+                    v.Buttons.Add(Lore.ExpeditionText.Return);
+                    v.Buttons.Add(Lore.ExpeditionText.Stay);
+                    break;
+                case HomeStep.Going:
+                    v.Kind = "homego";
+                    v.Title = Lore.HomeVoteText.Going;
+                    break;
+                default:
+                    v.Kind = "homefail";
+                    v.Title = Lore.HomeVoteText.Failed.TrimEnd('.');
+                    v.Text = why;
+                    v.Buttons.Add(Lore.HomeVoteText.Retry);
+                    v.Buttons.Add(Lore.ExpeditionText.Stay);
+                    break;
+            }
+            return v;
+        }
+
         /// <summary>
         /// A save of the 0.13.0 brought up to the 2 seats (N4, Arturo 17/11: «que se entienda al cargar»): Lore's note the
         /// engine logged as it did (Campaign.MigrateRuns, Lore.SeatsReset), once on this machine as a window, since the

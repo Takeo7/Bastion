@@ -139,6 +139,36 @@
     color: rgb(242, 199, 115);
 }
 
+/* (5/12) The host on a narrow screen (RoomMenu.TightBelow: the open Duo), the saved games in the column: the players at half
+   the width and smaller, not over the list (from 38 % they started where it ends). */
+.room--tight .room__players {
+    left: 50%;
+    right: 2%;
+}
+
+.room--tight .room__seat {
+    width: 200px;
+    height: 200px;
+    margin: 0 8px;
+}
+
+.room--tight .room__seat-icon {
+    width: 92px;
+    height: 92px;
+}
+
+.room--tight .room__seat-name {
+    font-size: 22px;
+}
+
+.room--tight .room__seat--empty .room__seat-name {
+    font-size: 16px;
+}
+
+.room--tight .room__invite {
+    width: 432px;
+}
+
 /* The plate in the middle: a new game's four levels wide, the skirmish's sheet narrower. */
 .room__sheet {
     width: 640px;

@@ -101,7 +101,8 @@ namespace Bastion.UI.Strategy
 
         /// <summary>
         /// The characteristics of `s` on its kit's plate (0.14.23, cuadros 222 and 224): the engine's sheet, each row with
-        /// what one more point would give; «+» on one's own while points are left and the engine lets it.
+        /// what its next rise would give; «+» on one's own while points are left, asking for all the rise takes (N16), off
+        /// while there aren't as many.
         /// </summary>
         void Sheet(KitView v, CampaignSoldier s)
         {
@@ -116,8 +117,9 @@ namespace Bastion.UI.Strategy
                 v.Stats.Add(new StatRowView
                 {
                     Id = r.Id, Name = r.Name, Units = r.Units, Value = r.Value, Extra = r.Value - r.Base - r.FromPoints, End = System.Math.Max(1, end), Next = r.Next,
+                    Cost = left > 0 && r.Next != null ? r.Cost ?? 0 : 0,
                     Raise = left > 0 && r.Next != null && Characteristics.RaiseRefusal(c, Slot, s.Id, r.Id) == null,
-                    Tip = StrategyText.Stats.Tip(r.Name, Lore.StatText.Help.TryGetValue(r.Id, out var help) ? help : null, r.Base, r.Points, r.FromPoints, r.Value - r.Base - r.FromPoints, r.Next, r.Next != null ? r.Ceiling : null),
+                    Tip = StrategyText.Stats.Tip(r.Name, Lore.StatText.Help.TryGetValue(r.Id, out var help) ? help : null, r.Base, r.Points, r.FromPoints, r.Value - r.Base - r.FromPoints, r.Next, r.Cost),
                 });
             }
         }
@@ -238,8 +240,11 @@ namespace Bastion.UI.Strategy
 
         static string SpanOf(int min, int max) => min == max ? min.ToString() : $"{min}–{max}";
 
-        /// <summary>On hover: its name (and how many of how many), what it is, what is mounted on it.</summary>
-        static string GearTip(Engine.Gear g, Wielder against)
+        /// <summary>
+        /// On hover: its name (and how many of how many), what it is, what is mounted on it. `trade`, the Trueque's card's (N17,
+        /// cuadro 235; Producto: less said): a weapon's place and Lore's line as one, and only its figures in their colours.
+        /// </summary>
+        static string GearTip(Engine.Gear g, Wielder against, bool trade = false)
         {
             var pile = Content.PileOf(g.Kind, g.Type);
             var lines = new List<string> { pile > 1 ? $"{GearName(g)} · {g.Count} de {pile}" : GearName(g) };
@@ -249,7 +254,10 @@ namespace Bastion.UI.Strategy
             {
                 case GearKinds.Weapon:
                     var d = Content.GearWeapon(g);
-                    if (d != null) lines.Add(d.Slot == FoundWeaponSlots.Primary ? StrategyText.Stash.Primary : d.Slot == FoundWeaponSlots.Sidearm ? StrategyText.Stash.Sidearm : StrategyText.Stash.Melee);
+                    var slot = d == null ? null : d.Slot == FoundWeaponSlots.Primary ? StrategyText.Stash.Primary : d.Slot == FoundWeaponSlots.Sidearm ? StrategyText.Stash.Sidearm : StrategyText.Stash.Melee;
+                    // (The card's: what it is in one line, «Arma principal. Mucho daño de cerca…».)
+                    if (trade && d != null) lines.Add(string.Join(" ", new[] { slot, Lore.WeaponLine(d.Weapon), Lore.MeleeLine(d.Id) }.Where(x => !string.IsNullOrEmpty(x))));
+                    else if (d != null) lines.Add(slot);
                     if (g.Mods != null && g.Mods.Count > 0) lines.Add(StrategyText.Stash.Mounted(g.Mods.Select(m => ModName(m).ToLowerInvariant()).ToList()));
                     // What it is good for and its figures, to tell one from another (Arturo, 18/11 T4; Lore's line and order).
                     if (d != null)
@@ -262,18 +270,20 @@ namespace Bastion.UI.Strategy
                         // What this soldier would do with each (O7): its skills and perks on the weapon's own figures.
                         var hand = against?.Hand?.Invoke(g);
                         var vsHand = vs != null ? against.Hand?.Invoke(theirs) : null;
-                        lines.AddRange(WeaponLines(d, g.Mods, vs, theirs?.Mods, vs != null ? StrategyText.Stash.Against(Lore.GearThe(theirs.Kind, theirs.Type, 1), against.Who) : null, hand, vsHand));
+                        var weighed = vs != null && !trade ? StrategyText.Stash.Against(Lore.GearThe(theirs.Kind, theirs.Type, 1), against.Who) : null;
+                        lines.AddRange(WeaponLines(d, g.Mods, vs, theirs?.Mods, weighed, hand, vsHand, trade));
                     }
                     break;
                 case GearKinds.Item:
                     // The belt's five, Lore's line with their uses (Arturo, 18/11, T4); the old armoury's others, their own.
-                    if (g.Type != null && Content.Items.TryGetValue(g.Type, out var i)) lines.Add(Lore.ItemLine(g.Type) ?? i.Description);
+                    // (What gives more in green, less in red: Arturo's N13, 5/12; Ui.Signs.)
+                    if (g.Type != null && Content.Items.TryGetValue(g.Type, out var i)) lines.Add(Ui.Signs(Lore.ItemLine(g.Type) ?? i.Description));
                     break;
                 case GearKinds.Mod:
-                    if (g.Type != null && Content.WeaponMods.TryGetValue(g.Type, out var m)) lines.Add(m.Line);
+                    if (g.Type != null && Content.WeaponMods.TryGetValue(g.Type, out var m)) lines.Add(Ui.Signs(m.Line));
                     break;
                 case GearKinds.Vest:
-                    if (g.Type != null && Content.Vests.TryGetValue(g.Type, out var v)) lines.Add(StrategyText.Stash.Vest(v.Hp, v.Armor));
+                    if (g.Type != null && Content.Vests.TryGetValue(g.Type, out var v)) lines.Add(Ui.Signs(StrategyText.Stash.Vest(v.Hp, v.Armor)));
                     break;
                 case GearKinds.Mags: lines.Add(StrategyText.Stash.MagsLine); break;
                 case GearKinds.Arrows: lines.Add(Lore.ArrowsText.Help); break;
@@ -295,11 +305,12 @@ namespace Bastion.UI.Strategy
         /// with `hand` (O7), damage, aim and crit as that soldier has them, each under it in small where it comes from, and
         /// the other weighed as the same soldier would have it (`vsHand`).
         /// </summary>
-        public static List<string> WeaponLines(FoundWeaponDef d, IReadOnlyList<string> mods, FoundWeaponDef vs = null, IReadOnlyList<string> vsMods = null, string against = null, HeldFigures? hand = null, HeldFigures? vsHand = null)
+        public static List<string> WeaponLines(FoundWeaponDef d, IReadOnlyList<string> mods, FoundWeaponDef vs = null, IReadOnlyList<string> vsMods = null, string against = null, HeldFigures? hand = null, HeldFigures? vsHand = null, bool figuresOnly = false)
         {
             var lines = new List<string>();
-            if (Lore.WeaponLine(d.Weapon) is string line) lines.Add(line);
-            if (Lore.MeleeLine(d.Id) is string blade) lines.Add(blade);
+            // (`figuresOnly`, the Trueque's card: no Lore's lines, nor where a figure comes from, under it in small.)
+            if (!figuresOnly && Lore.WeaponLine(d.Weapon) is string line) lines.Add(line);
+            if (!figuresOnly && Lore.MeleeLine(d.Id) is string blade) lines.Add(blade);
             // What the colours weigh against, right over the figures (Lore, 18/11).
             if (!string.IsNullOrEmpty(against)) lines.Add(against);
             // (Both as the soldier has them, or both as they are: never one of each.)
@@ -315,7 +326,10 @@ namespace Bastion.UI.Strategy
                 lines.Add($"{label}: {shown}");
             }
             int Cmp(double mine, double theirs, bool lowIsGood = false) => b == null || mine == theirs ? 0 : (mine > theirs) != lowIsGood ? 1 : -1;
-            void Small(string text) => lines.Add($"<size=90%><color={Source}>{text}</color></size>");
+            void Small(string text)
+            {
+                if (!figuresOnly) lines.Add($"<size=90%><color={Source}>{text}</color></size>");
+            }
             // Under a figure the soldier changes, in small, its own base (aim and crit, cuadro 156), the weapon's and each of
             // the soldier's by its name (O7).
             void From(string weapon, System.Func<HeldBonus, int> of, string unit = "", string own = null)
@@ -345,7 +359,8 @@ namespace Bastion.UI.Strategy
             }
             else
             {
-                if (a.Aim != 0 || (b?.Aim ?? 0) != 0) Figure(Lore.WeaponLabels.Aim, SignedFigure(a.Aim), Cmp(a.Aim, b?.Aim ?? 0), a.Aim - (b?.Aim ?? 0));
+                // (Alone, its own sign says it: «+10» green, «−10» red; N13.)
+                if (a.Aim != 0 || (b?.Aim ?? 0) != 0) Figure(Lore.WeaponLabels.Aim, SignedFigure(a.Aim), b == null ? System.Math.Sign(a.Aim) : Cmp(a.Aim, b.Value.Aim), b == null ? 0 : a.Aim - b.Value.Aim);
                 if (a.Crit != 0 || (b?.Crit ?? 0) != 0) Figure(Lore.WeaponLabels.Crit, $"{a.Crit} %", Cmp(a.Crit, b?.Crit ?? 0), a.Crit - (b?.Crit ?? 0));
             }
             // The crit's damage only when the soldier changes it (a perk's), with the weapon's under it (O7).
@@ -473,7 +488,10 @@ namespace Bastion.UI.Strategy
             }
         }
 
-        /// <summary>A thing's other orders: take off each mod (in the base), a medicine on each of the squad (in a run).</summary>
+        /// <summary>
+        /// A thing's other orders: take off each mod (in the base); in a run, what heals (Gears.HealOf: a medicine, and since J01
+        /// the belt's first-aid kit, Arturo 5/12) on each of the squad.
+        /// </summary>
         public IReadOnlyList<GearActionView> GearActions(string gear)
         {
             var c = State;
@@ -483,7 +501,7 @@ namespace Bastion.UI.Strategy
             if (g.Kind == GearKinds.Weapon && g.Mods != null)
                 foreach (var mod in g.Mods)
                     list.Add(new GearActionView { Id = "unmount:" + mod, Label = StrategyText.Stash.Unmount(Lore.GearThe(GearKinds.Mod, mod)), Why = Gears.UnmountRefusal(c, Slot, Connected, new UnmountCommand { Weapon = g.Id, Mod = mod }) });
-            if (g.Kind == GearKinds.Medicine && c.Run != null)
+            if (Gears.HealOf(g) > 0 && c.Run != null)
                 foreach (var id in c.Run.Squad)
                 {
                     var s = c.Soldiers.FirstOrDefault(x => x.Id == id);

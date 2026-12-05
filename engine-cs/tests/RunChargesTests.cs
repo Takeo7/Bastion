@@ -202,6 +202,7 @@ namespace Bastion.Engine.Tests
         public void LeavingBeforeTheThreeNoRewardTheRunGoesOnAndTheyNeverGoHome()
         {
             var (c, s) = Nest();
+            LataMayGo(s);
             NoDead(s);
             var squad = Squad(s);
             Assert.False(Rules.EvacWins(s));

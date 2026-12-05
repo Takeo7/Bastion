@@ -388,6 +388,17 @@ namespace Bastion.Engine
         /// </summary>
         public int? HordeFrom { get; set; }
         /// <summary>
+        /// N19 (Arturo, 5/12): the noise La Lata makes coming in with the squad, as far as it is heard, in tiles (the weather's
+        /// muffling in it): the dead within it heard it at its zone (Setup.ArrivalHeard). In an Asedio, it makes it when it
+        /// comes, at HoldUntil (a NoiseEvent then). Missing: none (the Motor silencioso, a Travesía, a mission of before).
+        /// </summary>
+        public double? ArrivalNoise { get; set; }
+        /// <summary>
+        /// J07 (cuadro 232): with two, the slot that opens the squad's first turn, by turns from one fight of the expedition to
+        /// the next (RunFights.Launch); the turns after it by turns from it (Sim.OpeningCommander). Missing: slot 0, as before.
+        /// </summary>
+        public int? Opener { get; set; }
+        /// <summary>
         /// La Camilla (cuadros 164 and 165): true, the squad's first soldier to fall in this fight is left on the floor alive
         /// (Unit.Downed, DownedEvent), once an expedition; false, it was so in this one (RunState.StretcherUsed). Missing: no
         /// Camilla, or used in an earlier fight.

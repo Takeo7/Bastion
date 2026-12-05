@@ -128,6 +128,7 @@ namespace Bastion.Engine.Tests
         public void ThePartnersCallWhileTheOtherGroupCanComeItSaysNoTo()
         {
             var s = Split(two: true);
+            s.Turn = Runs.LataLeavesFrom; // N19 (cuadro 236): La Lata goes from turn 3 on, the test's call too.
             var ana = Group(s, 0);
             Assert.All(ana, (u) => Assert.Equal(0, u.Owner));
             foreach (var u in ana) Board(s, u);
@@ -144,6 +145,7 @@ namespace Bastion.Engine.Tests
         public void WithAGroupAllFallenItGoesAsASaqueo()
         {
             var s = Split();
+            s.Turn = Runs.LataLeavesFrom; // N19 (cuadro 236): La Lata goes from turn 3 on, the test's call too.
             foreach (var u in Group(s, 0)) Board(s, u);
             var gone = s.Mission.Split![1].ToHashSet();
             s.Units.RemoveAll((u) => gone.Contains(u.Id));

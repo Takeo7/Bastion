@@ -516,7 +516,9 @@ namespace Bastion.UI.Hud
         public int Moves;
         public int MovesMax;
         public string MovesTip;
-        /// <summary>Why the keys rest (not this player's orders): «Turno de Ana: puedes planear los movimientos»; empty if they don't.</summary>
+        /// <summary>The keys rest: not this player's orders (the partner's, or the enemy's turn).</summary>
+        public bool Resting;
+        /// <summary>Why, said over the bar: «Turno enemigo»; empty, nothing said (the partner's: Arturo's I03, 5/12, the turn strip says it).</summary>
         public string Lock;
     }
 

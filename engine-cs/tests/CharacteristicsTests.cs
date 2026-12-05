@@ -23,8 +23,9 @@ namespace Bastion.Engine.Tests
             Assert.Equal(new[] { 0, 5, 17, 24, 30 }, At(StatIds.Guard));
             Assert.Equal(new[] { 40, 47, 61, 70, 78 }, At(StatIds.Will));
             Assert.Equal(new[] { 10, 15, 27, 34, 40 }, At(StatIds.Luck));
-            Assert.Equal(new[] { 5, 6, 8, 9, 10 }, At(StatIds.Hp));
-            Assert.Equal(new[] { 8, 9, 10, 10, 11 }, At(StatIds.Move));
+            // N8 (0.14.26): health and movement take no points, only cells.
+            Assert.Equal(new[] { 5, 5, 5, 5, 5 }, At(StatIds.Hp));
+            Assert.Equal(new[] { 8, 8, 8, 8, 8 }, At(StatIds.Move));
             // Never the cap, and never less with one more.
             foreach (var stat in StatIds.All)
             {
@@ -39,10 +40,11 @@ namespace Bastion.Engine.Tests
             var stats = new Dictionary<string, int> { [StatIds.Aim] = 5, [StatIds.Hp] = 5, [StatIds.Guard] = 5, [StatIds.Evade] = 1, [StatIds.Move] = 1, [StatIds.Will] = 1 };
             var st = Characteristics.FighterOf(stats, new[] { "steadyHand" });
             Assert.Equal(13 + 3, st.Mods.GunAim);
-            Assert.Equal(Bars.BaseHp + 3, st.MaxHp);
+            // N8: points left in health and movement (none after GiveBackUnits) add nothing.
+            Assert.Equal(Bars.BaseHp, st.MaxHp);
             Assert.Equal(17, st.Mods.Dodge);
             Assert.Equal(4, st.Mods.Defense);
-            Assert.Equal(1, st.Mods.Mobility);
+            Assert.Equal(0, st.Mods.Mobility);
             Assert.Equal(Bars.BaseWill + 7, st.Will);
             // Named on the weapon's card.
             Assert.Contains(Characteristics.SourcesOf(stats, new string[0]), (x) => x.Label == "Puntería al disparar" && x.Mods.GunAim == 13);
@@ -64,32 +66,75 @@ namespace Bastion.Engine.Tests
             Refused(RunTexts.LearnInFight, c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Aim });
         }
 
-        [Fact(DisplayName = "0.14.25 › a point or a cell of health raises the health it has too, keeping the damage (cuadro 228)")]
-        public void HealthRaisesTheHealthItHas()
+        [Fact(DisplayName = "0.14.26 › health and movement only with cells (N8); a cell of health raises the health it has too (cuadro 228)")]
+        public void HealthOnlyWithCells()
         {
             var c = Solo();
             var s = Soldier(c);
             var run = Start(c);
             var max = Runs.MaxHp(s);
-            // Whole: 5 of 5 → 6 of 6.
-            run.Hp[s.Id] = max;
             s.StatPoints = 4;
-            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
-            Assert.Equal((max + 1, max + 1), (Runs.MaxHp(s), run.Hp[s.Id]));
-            // Hurt: the damage kept (2 points for the second unit, 3 in all as the contract's table).
-            run.Hp[s.Id] = max - 1;
-            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
-            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
-            Assert.Equal((max + 2, max), (Runs.MaxHp(s), run.Hp[s.Id]));
-            // Another characteristic leaves it.
-            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Aim });
-            Assert.Equal(max, run.Hp[s.Id]);
-            // A cell of health (Fondista, +1) too.
+            Refused(Characteristics.Texts.OnlyCells, c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Hp });
+            Refused(Characteristics.Texts.OnlyCells, c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Move });
+            Assert.Equal(4, s.StatPoints);
+            // A cell of health (Fondista, +1): hurt, the damage kept (5 of 5 → 6 of 6; 3 of 5 → 4 of 6).
+            run.Hp[s.Id] = max - 2;
             s.SkillPoints = 1000;
             s.Board = Board.Cells.Select((x) => x.Id).Where((id) => id != "longRunner").ToList();
             var before = Runs.MaxHp(s);
             Ok(c, new UnlockCommand { Soldier = s.Id, Cell = "longRunner" });
-            Assert.Equal((before + 1, max + 1), (Runs.MaxHp(s), run.Hp[s.Id]));
+            Assert.Equal((before + 1, max - 1), (Runs.MaxHp(s), run.Hp[s.Id]));
+        }
+
+        [Fact(DisplayName = "0.14.26 › a rise that takes several points takes them all at once (N16)")]
+        public void ARiseTakesItsPointsAtOnce()
+        {
+            // Crítico with 11 points (19): the 12th leaves it at 19, the 13th at 20.
+            Assert.Equal((19, 19, 20), (Characteristics.Gain(StatIds.Crit, 11), Characteristics.Gain(StatIds.Crit, 12), Characteristics.Gain(StatIds.Crit, 13)));
+            Assert.Equal(2, Characteristics.CostOfNext(StatIds.Crit, 11));
+            // Every rise the fewest points that raise it.
+            foreach (var stat in StatIds.Raised)
+            {
+                for (var n = 0; n < 200; n++)
+                {
+                    var cost = Characteristics.CostOfNext(stat, n);
+                    if (cost == null) continue;
+                    Assert.True(Characteristics.Gain(stat, n + cost.Value) > Characteristics.Gain(stat, n));
+                    Assert.Equal(Characteristics.Gain(stat, n), Characteristics.Gain(stat, n + cost.Value - 1));
+                }
+            }
+            Assert.Null(Characteristics.CostOfNext(StatIds.Hp, 0));
+            var c = Solo();
+            var s = Soldier(c);
+            s.Stats = new Dictionary<string, int> { [StatIds.Crit] = 11 };
+            s.StatPoints = 1;
+            var row = Characteristics.SheetOf(c, s).Single((r) => r.Id == StatIds.Crit);
+            Assert.Equal((2, row.Value + 1), (row.Cost, row.Next));
+            Refused(Characteristics.Texts.Takes(2), c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Crit });
+            s.StatPoints = 3;
+            Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Crit });
+            Assert.Equal((13, 1), (Characteristics.PointsIn(s, StatIds.Crit), s.StatPoints));
+        }
+
+        [Fact(DisplayName = "0.14.26 › a save of before: the points in health and movement given back, the health no more than its most (cuadro 230)")]
+        public void UnitsGivenBack()
+        {
+            var c = Solo();
+            var s = Soldier(c);
+            var run = Start(c);
+            var max = Runs.MaxHp(s);
+            s.Stats = new Dictionary<string, int> { [StatIds.Aim] = 2, [StatIds.Hp] = 3, [StatIds.Move] = 1 };
+            s.StatPoints = 1;
+            // Whole with the +2 of its 3 points in health then.
+            run.Hp[s.Id] = max + 2;
+            var other = Soldier(c, 0, 1);
+            run.Hp[other.Id] = 1;
+            c.Version = 31;
+            Campaign.MigrateRuns(c);
+            Assert.Equal(Campaign.RunsCampaignVersion, c.Version);
+            Assert.Equal(5, s.StatPoints);
+            Assert.Equal(new Dictionary<string, int> { [StatIds.Aim] = 2 }, s.Stats);
+            Assert.Equal((max, max, 1), (Runs.MaxHp(s), run.Hp[s.Id], run.Hp[other.Id]));
         }
 
         [Fact(DisplayName = "0.14.23 › the board takes a run's soldier's skill points, not its bars")]
@@ -219,10 +264,12 @@ namespace Bastion.Engine.Tests
             Assert.Equal(StatIds.All.Concat(new[] { "ap", "armor" }), rows.Select((r) => r.Id));
             var aim = rows.Single((r) => r.Id == StatIds.Aim);
             Assert.Equal((5, 13, 85, 100), (aim.Points, aim.FromPoints, aim.Ceiling, aim.Max));
-            Assert.Equal(aim.Value - 13 + 14, aim.Next);
+            Assert.Equal((aim.Value - 13 + 14, 1), (aim.Next, aim.Cost));
             var hp = rows.Single((r) => r.Id == StatIds.Hp);
             Assert.Equal(Runs.MaxHp(s), hp.Value);
             Assert.True(hp.Units);
+            // N8: no points in it.
+            Assert.Equal((0, (int?)null, (int?)null, (int?)null), (hp.FromPoints, hp.Next, hp.Cost, hp.Ceiling));
             Assert.Equal(2, rows.Single((r) => r.Id == "armor").Value);
             Assert.Null(rows.Single((r) => r.Id == "ap").Next);
         }

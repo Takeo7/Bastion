@@ -308,6 +308,10 @@ Lo demás, código, modelos convertidos, sonidos, iconos y documentos, viene con
     - La defensa quita un % del daño (tope del 75 %), sin rozaduras.
     - El blindaje solo lo dan los chalecos.
     - El rango, cada 10 puntos de habilidad gastados.
+  - **Desde la 0.14.26** (notas de Arturo del 5/12, N8 y N16; cuadro 230):
+    - la salud, el movimiento y las acciones solo suben con habilidades; los puntos que ya había en salud y movimiento se devuelven;
+    - una subida que pide varios puntos los gasta de golpe;
+    - cuando sube su máximo con una habilidad, la salud actual sube con él (cuadro 228).
 - **Equilibrio:**
   - la Marea cae por zonas a 4/6/9/10/11 de infestación;
   - empieza con 16 raciones;

@@ -146,6 +146,13 @@ namespace Bastion.Client.Units
         void Ride(View v, float dt)
         {
             Door(v, dt);
+            // (The rider's rucksack would be through the one behind it: off from when that one starts to get on till either is down.)
+            bool packOff = v.seat == 0 && views.Values.Any(o => o.seat == 1 && o.mounted >= 0);
+            if (packOff != v.packOff)
+            {
+                v.packOff = packOff;
+                SoldierFigure.ShowPack(v.root, !packOff);
+            }
             if (v.seat < 0 || v.root == null) return;
             var lata = MapView.Current?.Lata;
             var seatNow = lata != null ? lata.Seat(v.seat) : null;
@@ -212,24 +219,47 @@ namespace Bastion.Client.Units
         public static void RiderHands(Animator a, Vector3 left, Vector3 right, float k)
         {
             if (a == null || !a.isHuman || k <= 0) return;
-            var body = a.transform;
-            foreach (var (upper, lower, handBone, knuckleBone, grip, side) in new[]
-            {
-                (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, left, -1f),
-                (HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, right, 1f),
-            })
-            {
-                var hand = a.GetBoneTransform(handBone);
-                var knuckle = a.GetBoneTransform(knuckleBone);
-                if (hand == null) continue;
-                // (The palm on the grip, not the wrist: the palm is ahead of the wrist, and turns with the forearm. Twice, as Support.)
-                for (int pass = 0; pass < 2; pass++)
+            // The handlebar's own right, and the rider's shoulders along it: the hands go to the grips only as the body
+            // comes round to the nose (Arturo, 5/12: «las manos al coger el manillar de la moto hay veces que se cruzan»:
+            // getting on with their back or their side to the nose, each hand set off at once for its grip, on the other
+            // side of the body then, and the arms crossed over the chest till it had turned; measured, BASTION_LOG_MANOS).
+            // The elbows out along the handlebar too, not by the body's own right: mid-turn that pointed across it.
+            var bar = (right - left).normalized;
+            Transform shoulderL = a.GetBoneTransform(HumanBodyBones.LeftUpperArm), shoulderR = a.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            float square = shoulderL != null && shoulderR != null ? Vector3.Dot((shoulderR.position - shoulderL.position).normalized, bar) : 1;
+            float reach = k * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.95f, square));
+            if (reach > 0)
+                foreach (var (upper, lower, handBone, knuckleBone, grip, side) in new[]
                 {
-                    var palm = knuckle != null ? Vector3.Lerp(hand.position, knuckle.position, 0.6f) : hand.position;
-                    var goal = Vector3.Lerp(palm, grip, k);
-                    Reach(a, upper, lower, handBone, hand.position + (goal - palm), body.right * side - body.up * 0.6f, 0.005f);
+                    (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, left, -1f),
+                    (HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, right, 1f),
+                })
+                {
+                    var hand = a.GetBoneTransform(handBone);
+                    var knuckle = a.GetBoneTransform(knuckleBone);
+                    if (hand == null) continue;
+                    // (The palm on the grip, not the wrist: the palm is ahead of the wrist, and turns with the forearm. Twice, as Support.)
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        var palm = knuckle != null ? Vector3.Lerp(hand.position, knuckle.position, 0.6f) : hand.position;
+                        var goal = Vector3.Lerp(palm, grip, reach);
+                        Reach(a, upper, lower, handBone, hand.position + (goal - palm), bar * side - Vector3.up * 0.6f, 0.005f);
+                    }
+                }
+            // (BASTION_LOG_MANOS=1, for the labs: whether the hands, or the elbows, are crossed now: the left one to the
+            // right of the right one along the handlebar.)
+            if (LogHands)
+            {
+                Transform l = a.GetBoneTransform(HumanBodyBones.LeftHand), r = a.GetBoneTransform(HumanBodyBones.RightHand);
+                Transform el = a.GetBoneTransform(HumanBodyBones.LeftLowerArm), er = a.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                if (l != null && r != null && el != null && er != null)
+                {
+                    float hands = Vector3.Dot(r.position - l.position, bar), elbows = Vector3.Dot(er.position - el.position, bar);
+                    Debug.Log(System.FormattableString.Invariant($"[manos] k {k:0.00}, alcance {reach:0.00}, hombros {square:0.00}, manos {hands:0.00} m, codos {elbows:0.00} m{(hands < 0 || elbows < 0 ? " CRUZADAS" : "")}, derecha del cuerpo {Vector3.Dot(a.transform.right, bar):0.00}"));
                 }
             }
         }
+
+        static readonly bool LogHands = System.Environment.GetEnvironmentVariable("BASTION_LOG_MANOS") == "1";
     }
 }

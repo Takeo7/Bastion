@@ -728,6 +728,53 @@ namespace Bastion.Engine.Tests
         }
 
         [Fact]
+        public void AskingToGoOnReachesWhoHoldsThePause()
+        {
+            // N4 (Arturo, 5/12): «Pedir que siga» goes to whoever holds the pause, as a request: the pause stays theirs.
+            using var rig = new Rig();
+            var (ana, pepe) = rig.Mission();
+            // Nobody paused: nothing to ask.
+            rig.Say(pepe, new { t = "resumeAsk" });
+            Assert.Empty(ana.Take("resumeAsked"));
+            rig.Say(ana, new { t = "pause", paused = true });
+            rig.Say(pepe, new { t = "resumeAsk" });
+            var asked = ana.Take("resumeAsked").Single();
+            Assert.Equal(1, (int)asked["slot"]!);
+            Assert.Equal("Pepe", (string?)asked["name"]);
+            Assert.Empty(pepe.Take("resumeAsked"));
+            // Still paused: the request lifts nothing.
+            Assert.True((bool)Players(Last(pepe, "room"))[0]["paused"]!);
+            rig.Say(pepe, new { t = "cmd", cmd = new { type = "endTurn", ready = true } });
+            Assert.Single(pepe.Take("rejected"));
+            // Asked again too soon, dropped; past ResumeAskMs, it goes.
+            rig.Say(pepe, new { t = "resumeAsk" });
+            Assert.Empty(ana.Take("resumeAsked"));
+            rig.Advance(Room.ResumeAskMs);
+            rig.Say(pepe, new { t = "resumeAsk" });
+            Assert.Single(ana.Take("resumeAsked"));
+            // Whoever holds the pause asks nobody.
+            rig.Advance(Room.ResumeAskMs);
+            rig.Say(ana, new { t = "resumeAsk" });
+            Assert.Empty(pepe.Take("resumeAsked"));
+        }
+
+        [Fact]
+        public void ArrangingOnesPackGoesThroughAPause()
+        {
+            // N6 (Arturo, 5/12): arranging a pack moves nothing of the fight; the rules say whose it is to arrange.
+            using var rig = new Rig();
+            var (ana, pepe) = rig.Mission();
+            rig.Say(ana, new { t = "pause", paused = true });
+            rig.Say(pepe, new { t = "cmd", cmd = new { type = "item", unit = "s3", action = "arrange", gear = "g1", x = 0, y = 0 } });
+            Assert.DoesNotContain(pepe.Take("rejected"), (r) => (string?)r["message"] == "La partida está en pausa: la orden no se ha hecho.");
+            Assert.Equal(("item", 1), rig.Rules.Executed.Single());
+            // Any other use of the pack still waits.
+            rig.Say(pepe, new { t = "cmd", cmd = new { type = "item", unit = "s3", action = "drop", index = 0 } });
+            Assert.Equal("La partida está en pausa: la orden no se ha hecho.", (string?)pepe.Take("rejected").Single()["message"]);
+            Assert.Single(rig.Rules.Executed);
+        }
+
+        [Fact]
         public void APauseIsOnlyForTheMissionUnderWay()
         {
             using var rig = new Rig();

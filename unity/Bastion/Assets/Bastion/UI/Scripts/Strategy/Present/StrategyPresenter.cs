@@ -13,6 +13,8 @@ namespace Bastion.UI.Strategy
         public bool Connected;
         /// <summary>The tab its player is on (Red's baseView); null, unknown.</summary>
         public string View;
+        /// <summary>The stage its player has picked on the expedition's map (Red's PlayerInfo.Picked, N10); null, none.</summary>
+        public string Picked;
     }
 
     /// <summary>

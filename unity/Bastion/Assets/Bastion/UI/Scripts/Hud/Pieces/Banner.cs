@@ -29,6 +29,17 @@ namespace Bastion.UI.Hud
             this.sound = sound;
             host.pickingMode = PickingMode.Ignore;
             host.RegisterCallback<ClickEvent>(_ => Release());
+            // With the finger, any touch on the HUD lets it go too, and does what it does (Arturo's N5, 5/12; the map's:
+            // CombatController.FingerOnMap). Before the touched element's own: down from the panel's root.
+            host.RegisterCallback<AttachToPanelEvent>(e => e.destinationPanel.visualTree.RegisterCallback<PointerDownEvent>(AnyTouch, TrickleDown.TrickleDown));
+            host.RegisterCallback<DetachFromPanelEvent>(e => e.originPanel.visualTree.UnregisterCallback<PointerDownEvent>(AnyTouch, TrickleDown.TrickleDown));
+            // (Made after HudRoot's CloneTree, the seal already in the panel: AttachToPanelEvent won't come again. Red's N5, 5/12.)
+            if (host.panel != null) host.panel.visualTree.RegisterCallback<PointerDownEvent>(AnyTouch, TrickleDown.TrickleDown);
+        }
+
+        void AnyTouch(PointerDownEvent _)
+        {
+            if (Bastion.Client.GameInput.Touch) Release(true);
         }
 
         /// <summary>Held and up: it covers the field to be read.</summary>

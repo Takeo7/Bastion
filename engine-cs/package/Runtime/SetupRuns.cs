@@ -798,9 +798,30 @@ namespace Bastion.Engine
             var bus = s.Mission.EvacZone.Select((z) => new Pos { X = (int)z.X, Y = (int)z.Y, Z = 0 }).FirstOrDefault((p) => Grid.InBounds(s, p.X, p.Y));
             var squad = s.Units.Where((u) => u.Team == Teams.Xcom && u.Alive && u.CampaignId != null).ToList();
             if (bus == null || squad.Count == 0) return;
+            var houses = CivilianHousesOf(s, squad, rng);
+            if (houses.Count < CivilianFewest) return;
+            var taken = new List<(List<int> Floor, double X, double Y)> { houses[rng.Int(houses.Count)] };
+            while (taken.Count < Civilians && taken.Count < houses.Count)
+                taken.Add(houses.Where((h) => !taken.Contains(h)).OrderByDescending((h) => taken.Min((t) => Js.Hypot(t.X - h.X, t.Y - h.Y))).First());
+            PlaceCiviliansIn(s, taken, rng, seed, squad, bus);
+        }
+
+        /// <summary>
+        /// N19: the buildings Evacuación's civilians would be drawn among (PlaceCivilians, on its own draw by the node's seed),
+        /// with La Lata where it is now: RunFights puts it where the squad comes in only where Civilians of them are.
+        /// </summary>
+        public static int CivilianHouses(GameState s, Rng rng)
+        {
+            var bus = s.Mission.EvacZone.FirstOrDefault((z) => Grid.InBounds(s, (int)z.X, (int)z.Y));
+            var squad = s.Units.Where((u) => u.Team == Teams.Xcom && u.Alive && u.CampaignId != null).ToList();
+            return bus == null || squad.Count == 0 ? 0 : CivilianHousesOf(s, squad, rng).Count;
+        }
+
+        /// <summary>PlaceCivilians' buildings: one floor tile drawn of each in its band from La Lata, the near ones where Civilians are.</summary>
+        private static List<(List<int> Floor, double X, double Y)> CivilianHousesOf(GameState s, List<Unit> squad, Rng rng)
+        {
             var walker = squad[0];
             var home = walker.Pos;
-            var area = s.Width * s.Height;
             var zone = s.Mission.EvacZone.Select((z) => Grid.TileIndex(s, (int)z.X, (int)z.Y)).ToHashSet();
             bool Free(int i) => s.Ground != null && i < s.Ground.Count && s.Ground[i] == 2 && Grid.KindAt(s, new Pos { X = i % s.Width, Y = i / s.Width, Z = 0 }) == TileKinds.Floor
                 && Grid.UnitAt(s, new Pos { X = i % s.Width, Y = i / s.Width, Z = 0 }) == null && !zone.Contains(i);
@@ -832,11 +853,14 @@ namespace Bastion.Engine
             }
             // Near (CivilianFar, R1 of 21/11) where the map has Civilians buildings so near; else as far as before (a service area).
             var near = all.Where((h) => h.Walk <= CivilianFar).ToList();
-            var houses = (near.Count >= Civilians ? near : all).Select((h) => (h.Floor, h.X, h.Y)).ToList();
-            if (houses.Count < CivilianFewest) return;
-            var taken = new List<(List<int> Floor, double X, double Y)> { houses[rng.Int(houses.Count)] };
-            while (taken.Count < Civilians && taken.Count < houses.Count)
-                taken.Add(houses.Where((h) => !taken.Contains(h)).OrderByDescending((h) => taken.Min((t) => Js.Hypot(t.X - h.X, t.Y - h.Y))).First());
+            return (near.Count >= Civilians ? near : all).Select((h) => (h.Floor, h.X, h.Y)).ToList();
+        }
+
+        private static void PlaceCiviliansIn(GameState s, List<(List<int> Floor, double X, double Y)> taken, Rng rng, int seed, List<Unit> squad, Pos bus)
+        {
+            var walker = squad[0];
+            var home = walker.Pos;
+            var area = s.Width * s.Height;
             var names = Content.SoldierNames.ToList();
             var used = s.Units.Select((u) => u.Name).ToHashSet();
             var spots = new List<CivilianSpot>();
@@ -1278,6 +1302,57 @@ namespace Bastion.Engine
             if (entry.Count == 0) return;
             foreach (var u in s.Units.Where((x) => x.Alive && x.Team == Teams.Alien && !Content.Templates[x.Template].Undead && !x.Captive && !x.Objective))
                 u.Heard = Events.CopyPos(entry.OrderBy((p) => Grid.Distance(p, u.Pos)).ThenBy((p) => p.Y).ThenBy((p) => p.X).First());
+        }
+
+        /// <summary>
+        /// N19 (Arturo, 5/12: «según apareces en el mapa hace ruido y atrae zombies»): La Lata come in with the squad makes
+        /// `radius` of noise at the middle of its zone (LataTile), muffled by the weather as any (Rules.SquadNoiseRadius; no
+        /// soldier's ×1.15). Only the dead hear it («atrae zombies»; the living don't come for it, as for theirs: N3), each
+        /// within it as a noise heard there (Unit.heard, looking at it): its group goes to look on its turn (Ai). Concealment
+        /// holds, as for any noise; the horde's clock doesn't wind. Its reach in MissionState.ArrivalNoise, for the client. In
+        /// an Asedio La Lata isn't there yet: only its reach, for when it comes (Sim.LataComes). Once all are placed
+        /// (RunFights.Launch, after Despiertos).
+        /// </summary>
+        public static void ArrivalHeard(GameState s, double radius)
+        {
+            var at = LataTile(s);
+            if (radius <= 0 || at == null) return;
+            radius = Rules.SquadNoiseRadius(s, radius, null);
+            s.Mission.ArrivalNoise = radius;
+            if (s.Mission.HoldUntil != null) return;
+            foreach (var u in DeadHearing(s, at, radius))
+            {
+                u.Heard = Events.CopyPos(at);
+                u.Facing = Los.FacingTo(u.Pos, at) ?? u.Facing;
+            }
+        }
+
+        /// <summary>
+        /// The dead who hear a noise of `radius` at `at` (Sim.MakeNoise's reckoning: a storey between them is one more tile);
+        /// never Las cargas' nest, asleep inside it for the charges (Setup.NestPod).
+        /// </summary>
+        public static List<Unit> DeadHearing(GameState s, Pos at, double radius)
+        {
+            var nest = s.Pods.FirstOrDefault((p) => p.Id == NestPod)?.UnitIds;
+            return s.Units.Where((o) =>
+                o.Alive &&
+                o.Team == Teams.Alien &&
+                Content.Templates[o.Template].Undead &&
+                !o.Objective &&
+                !o.Captive &&
+                string.IsNullOrEmpty(o.ControlledBy) &&
+                (nest == null || !nest.Contains(o.Id)) &&
+                Grid.Distance(o.Pos, at) + Grid.StoreysApart(s, o.Pos, at) <= radius).ToList();
+        }
+
+        /// <summary>La Lata's tile for its noise (N19): of its zone, the one nearest the zone's middle (the topmost, then leftmost, of a tie); null with none.</summary>
+        public static Pos? LataTile(GameState s)
+        {
+            var zone = s.Mission.EvacZone;
+            if (zone.Count == 0) return null;
+            double x = zone.Average((p) => p.X), y = zone.Average((p) => p.Y);
+            var best = zone.OrderBy((p) => (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y)).ThenBy((p) => p.Y).ThenBy((p) => p.X).First();
+            return new Pos { X = best.X, Y = best.Y, Z = 0 };
         }
 
         /// <summary>

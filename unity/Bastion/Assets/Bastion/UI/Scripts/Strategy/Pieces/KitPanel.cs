@@ -239,8 +239,10 @@ namespace Bastion.UI.Strategy
 
         /// <summary>
         /// The characteristics' rows: those in units as pieces (health, actions, movement, armour), then the head with the
-        /// points left, then those in a percent, each a bar up to where points can take it, what the board's tiles, the gear
-        /// and the rank add in green, and dotted what one more point would give (cuadro 224: «la B»). «+» spends a point.
+        /// points left, then those in a percent, a row each (N9, cuadro 235: «A», as Dofus's list): Arte's symbol, the name,
+        /// what the board's tiles, the gear and the rank add in green (red, what they take), the figure and «+», with what
+        /// the rise takes in its corner when it is more than a point. «+» spends them; under the pointer, the figure shows in
+        /// green what the rise makes it. The help one line, what it does (Lore's).
         /// </summary>
         void Stats(KitView kit)
         {
@@ -262,13 +264,21 @@ namespace Bastion.UI.Strategy
             Ui.Show(stats, on);
             if (!on) return;
             var soldier = kit.Soldier;
-            VisualElement Plus(VisualElement row, StatRowView r)
+            Button Plus(VisualElement row, StatRowView r)
             {
-                if (!r.Raise) return Ui.El("kstat__noplus", row);
+                if (r.Cost <= 0)
+                {
+                    Ui.El("kstat__noplus", row);
+                    return null;
+                }
                 var id = r.Id;
                 var plus = new Button(() => handlers.OnSpendStat(soldier, id)) { text = "+", name = "kstat-plus-" + id };
                 Ui.AddClasses(plus, "kstat__plus font-title");
+                // Off while there aren't as many points left as the rise takes (Arturo's N16, 5/12).
+                plus.SetEnabled(r.Raise);
                 row.Add(plus);
+                // What the rise takes when it is more than a point, in the corner of «+», as the grids' counts (cuadro 235).
+                if (r.Cost > 1) Ui.Text(r.Cost.ToString(), "kstat-row__cost font-title", plus).pickingMode = PickingMode.Ignore;
                 return plus;
             }
             foreach (var r in kit.Stats.Where(x => x.Units))
@@ -287,31 +297,45 @@ namespace Bastion.UI.Strategy
             if (!string.IsNullOrEmpty(kit.StatPoints)) Ui.Text(kit.StatPoints, "kstat-head__points font-title", head);
             foreach (var r in kit.Stats.Where(x => !x.Units))
             {
-                var box = Ui.El("kstat", stats);
-                var top = Ui.El("kstat__top", box);
-                Ui.Text(r.Name ?? "", "kstat__name", top);
-                if (r.Extra != 0) Ui.Text((r.Extra > 0 ? "+" : "") + r.Extra, "kstat__extra", top);
-                var value = Ui.El("kstat__value", top);
-                Ui.Text(r.Id == "will" ? r.Value.ToString() : r.Value + " %", "kstat__figure font-title", value);
-                // (Past where points take it, with tiles or gear: no «de 85», which would read as a mistake. Lore, 29/11.)
-                if (r.Value <= r.End) Ui.Text(StrategyText.Stats.Of(r.End), "kstat__of", value);
-                var low = Ui.El("kstat__low", box);
-                var bar = Ui.El("kstat__bar", low);
-                float Part(int n) => 100f * Mathf.Clamp(n, 0, r.End) / r.End;
-                var extra = Mathf.Clamp(r.Extra, 0, r.Value);
-                Ui.El("kstat__fill", bar).style.width = Length.Percent(Part(r.Value - extra));
-                if (extra > 0) Ui.El("kstat__fill kstat__fill--extra", bar).style.width = Length.Percent(Part(r.Value) - Part(r.Value - extra));
-                if (r.Next is int next && next > r.Value && r.Value < r.End)
+                var box = Ui.El("kstat-row", stats);
+                var line = Ui.El("kstat-row__line", box);
+                var icon = Ui.El("kstat-row__icon", line);
+                if (StatIcon(r.Id) is Texture2D t) icon.style.backgroundImage = new StyleBackground(t);
+                Ui.Text(r.Name ?? "", "kstat-row__name", line);
+                // (In green what tiles, gear and rank add; in red what they take: N13, Producto 5/12.)
+                if (r.Extra != 0) Ui.Text((r.Extra > 0 ? "+" : "−") + System.Math.Abs(r.Extra), r.Extra > 0 ? "kstat-row__extra" : "kstat-row__extra kstat-row__extra--less", line);
+                var figure = Ui.Text(Figure(r, r.Value), "kstat-row__figure font-title", line);
+                var plus = Plus(line, r);
+                // What the rise makes it, in green in the figure's place while «+» is under the pointer.
+                if (plus != null && r.Next is int next)
                 {
-                    // What one more point gives, as short strokes (a dotted stretch).
-                    var more = Ui.El("kstat__next", bar);
-                    more.style.width = Length.Percent(Part(next) - Part(r.Value));
-                    for (var i = 0; i < 12; i++) Ui.El("kstat__dot", more);
+                    void Show(bool on)
+                    {
+                        figure.text = Figure(r, on ? next : r.Value);
+                        figure.EnableInClassList("kstat-row__figure--next", on);
+                    }
+                    plus.RegisterCallback<PointerEnterEvent>(_ => Show(true));
+                    plus.RegisterCallback<PointerLeaveEvent>(_ => Show(false));
+                    if (hovered == r.Id) Show(true);
                 }
-                Plus(low, r);
-                tips.Attach(box, r.Tip);
+                tips.Attach(box, r.Tip?.Split('\n')[0]);
             }
         }
+
+        /// <summary>(A lab's BASTION_CARACT_PASA=<id>: that row's «+» as if hovered, for the photo.)</summary>
+        static readonly string hovered = Application.isEditor ? Environment.GetEnvironmentVariable("BASTION_CARACT_PASA") : null;
+
+        static readonly System.Collections.Generic.Dictionary<string, Texture2D> statIcons = new System.Collections.Generic.Dictionary<string, Texture2D>();
+
+        /// <summary>A characteristic's symbol by its id (Arte's, from Synty's Military Combat HUD: cuadro 235); null, none.</summary>
+        static Texture2D StatIcon(string id)
+        {
+            if (!statIcons.TryGetValue(id, out var t)) statIcons[id] = t = Resources.Load<Texture2D>("Strategy/caract/" + id);
+            return t;
+        }
+
+        /// <summary>A figure as it reads: «55 %», and the will bare («40»).</summary>
+        static string Figure(StatRowView r, int n) => r.Id == "will" ? n.ToString() : n + " %";
 
         /// <summary>A bust came (StrategyRoot.Repaint): the tabs drawn again with it, the grids left as they are.</summary>
         public void Repaint()

@@ -22,6 +22,8 @@ namespace Bastion.Client.Units
         public float bandLeft, bandRight;
         public float pack;
         public bool holster;
+        /// <summary>It wears a vest of its kit over its torso (Worn): the gun across its back rides out over it.</summary>
+        public bool padded;
     }
 
     /// <summary>

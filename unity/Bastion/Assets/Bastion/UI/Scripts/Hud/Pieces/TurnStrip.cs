@@ -5,7 +5,7 @@ namespace Bastion.UI.Hud
 {
     /// <summary>
     /// Whose turn it is (hud.ts setTurn; docs/UNITY-UI.md §2.5): the frame round the screen in that player's colour
-    /// (fainter for the partner's), and the action bar resting when the orders aren't ours (ActionBarView.Lock, set by the
+    /// (fainter for the partner's), and the action bar resting when the orders aren't ours (ActionBarView.Resting, set by the
     /// presenter); the stamp in the middle as each turn starts (Banner). The tab with «TU TURNO» and «OCULTOS» went, and the
     /// floors' (UI-COMBATE UI-03, UI-10; the floors keep their keys). At the top, the night and the soldier in play; then the
     /// players (setPlayers).

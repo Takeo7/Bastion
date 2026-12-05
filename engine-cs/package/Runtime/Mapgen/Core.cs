@@ -249,6 +249,11 @@ namespace Bastion.Engine
             public int BusLength = BusL;
             /// <summary>How long La Lata is drawn on it, centred (LaLata.Park): a shorter place only where that has no wall under it.</summary>
             public int BusDrawn = BusL;
+            /// <summary>
+            /// N19 (Producto and Arte, 5/12: La Lata at the entry went through trees and rocks): its place with a tile round it
+            /// clear (ParkBus, BusRing), on a road or track if there is one (Mapgen.EntryEvac).
+            /// </summary>
+            public bool BusClear;
             /// <summary>The cars no fire takes, by their nose: a police station's patrol cars (G19).</summary>
             public readonly HashSet<int> Spared = new HashSet<int>();
             /// <summary>The side of the map the squad comes in by, where it comes in by a way through the outline (docs/MAPAS.md §5.10).</summary>

@@ -14,9 +14,10 @@ namespace Bastion.Engine
         /// <summary>
         /// A campaign of runs: the stash, the kits, the upgrades and the node maps (H0). CampaignVersion stays for the one of
         /// before. 29 since N3 and N4 (17/11): no Superviviente stop, and the squad's seats from 2; 30 since T2 (18/11): no
-        /// «Arreglar la radio» (MigrateRuns); 31 since the 0.14.23: points, not bars (Characteristics.FromBars).
+        /// «Arreglar la radio» (MigrateRuns); 31 since the 0.14.23: points, not bars (Characteristics.FromBars); 32 since the
+        /// 0.14.26: no points in health and movement (Characteristics.GiveBackUnits).
         /// </summary>
-        public const int RunsCampaignVersion = 31;
+        public const int RunsCampaignVersion = 32;
 
         /// <summary>The first campaign of runs, the 0.13.0's (SaveStore.FreshVersion): from it, MigrateRuns brings it up to date.</summary>
         public const int FirstRunsVersion = 28;
@@ -105,6 +106,8 @@ namespace Bastion.Engine
                     }
                 }
             }
+            // N8 (0.14.26, cuadro 230): health and movement no longer take points; those put in them given back to spend.
+            if (c.Version < 32 && c.Stash != null) Characteristics.GiveBackUnits(c);
             c.Version = RunsCampaignVersion;
             return c;
         }

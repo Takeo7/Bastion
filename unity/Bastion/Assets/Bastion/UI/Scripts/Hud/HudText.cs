@@ -20,8 +20,6 @@ namespace Bastion.UI.Hud
             public const string InPlayTip = "Un soldado cada vez: sigue en juego hasta que no le quede nada, termines su turno o cedas el mando.";
             public const string EnemyLock = "Turno enemigo";
 
-            /// <summary>The bar resting while the partner holds the command: the keys do nothing then (Arturo, 5/11 #15), moves are planned.</summary>
-            public static string PartnerLock(string name) => $"Turno de {name}: puedes planear los movimientos";
             public static string InPlay(string name) => $"EN JUEGO · {name.ToUpperInvariant()}";
         }
 
@@ -225,7 +223,7 @@ namespace Bastion.UI.Hud
                     case "waterTower": return "depósito";
                     // (Lore, 25/11: low with P6, so not the water tower's high «depósito».)
                     case "tank": return "depósito de gas";
-                    case "kiosk": return "quiosco";
+                    case "kiosk": return "máquina expendedora";
                     case "fountain":
                     case "fountainCorner":
                         return "fuente";
@@ -736,6 +734,20 @@ namespace Bastion.UI.Hud
                 if (left.Count > 0) line += $" También hay {Ui.List(left)}, pero {fits}.";
                 return line;
             }
+        }
+
+        /// <summary>
+        /// N19 (Arturo, cuadro 236): a run's La Lata, not before its turn (Rules.LataLeavesOn): on its key, the turn; on its
+        /// card, why (the engine's refusal) or, everyone in, that it goes by itself as that turn begins. Lore: provisional.
+        /// </summary>
+        public static class LataWait
+        {
+            /// <summary>Over the key, short: the same with everyone in (the stamp and the help say it goes by itself).</summary>
+            public static string Note(int turn) => $"Sale en el turno {turn}";
+
+            public static string Why(int turn, bool all) => all
+                ? $"Estáis todos dentro: {Bastion.Engine.Lore.Bus.Name} sale sola al empezar el turno {turn}."
+                : $"{Bastion.Engine.Lore.Bus.Name} no sale hasta el turno {turn}.";
         }
 
         public static class Pack

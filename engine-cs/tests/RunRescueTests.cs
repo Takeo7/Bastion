@@ -160,6 +160,7 @@ namespace Bastion.Engine.Tests
         public void TheSurvivorFallenTheFightGoesOnAsASaqueo()
         {
             var (c, s) = Rescue();
+            LataMayGo(s);
             var vip = Survivor(s);
             var u = Squaddies(s)[0];
             u.Pos = Beside(s, vip);
@@ -182,6 +183,7 @@ namespace Bastion.Engine.Tests
             // Two seats alone, both taken: since the 0.14.19 (nota 2, cuadro 205) the survivor talked to doesn't join; they
             // offer a trade and go (NotesOf28NovNightTests). Nobody is left behind, and La Lata goes as a Saqueo's, won.
             var (c, s) = Rescue(level: 0);
+            LataMayGo(s);
             Assert.Equal(2, s.Mission.Seats);
             Assert.Equal(2, s.Mission.EvacZone.Count);
             Assert.False(Runs.SeatFree(c));

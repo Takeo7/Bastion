@@ -112,6 +112,11 @@ namespace Bastion.Engine
         /// from where it comes in (Mapgen.NearWalk), where the map allows. Null: where the map puts it.
         /// </summary>
         public bool? EvacNear { get; set; }
+        /// <summary>
+        /// N19 (Arturo, 5/12: «donde apareces ahí está la lata también»): La Lata where the squad comes in (Mapgen.EntryWalk),
+        /// where the map allows; else near, as EvacNear. Null: as EvacNear says.
+        /// </summary>
+        public bool? EvacAtEntry { get; set; }
         /// <summary>G23.5 Saqueadores: a camp of the living (Mapgen.RaidersCamp) in a clearing of the wilds, or in the camping's military area.</summary>
         public bool? Camp { get; set; }
         /// <summary>A Limpieza with La Lata (a run's, cuadro 122: MissionOptions.EvacAlways). Null: a Limpieza has none, as before.</summary>

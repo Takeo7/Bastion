@@ -47,7 +47,31 @@ namespace Bastion.UI.Combat
                 Paused = paused;
                 Halt?.Invoke(paused);
             }
-            Hud?.SetPause(!mine && partner != null ? HudText.Menu.PartnerPaused(partner.Name) : null, HudText.Menu.PartnerPausedSub);
+            Hud?.SetPause(!mine && partner != null ? HudText.Menu.PartnerPaused(partner.Name) : null, HudText.Menu.PartnerPausedSub, Ask);
+            // The partner's ask is said only while this player's menu holds the game; it goes with the pause.
+            if (!mine && askedBy != null)
+            {
+                askedBy = null;
+                Hud?.SetAsked(null);
+            }
+        }
+
+        /// <summary>N4 (Arturo, 5/12): «Pedir que siga», to the partner holding the pause (Red's; the room spaces them out).</summary>
+        /// <summary>(Once: SetPause is told every frame, and a method group would be a new delegate each time.)</summary>
+        static readonly Action Ask = () => NetLink.Instance?.AskResume();
+
+        /// <summary>Who asked this player to go on, while their menu holds the game (N4); null, nobody.</summary>
+        string askedBy;
+
+        /// <summary>
+        /// The partner asks to go on (ResumeAskedMessage): over this player's menu, «Ana pide seguir.», till it is closed. A
+        /// request: the pause is still this player's.
+        /// </summary>
+        public void ResumeAsked(string name)
+        {
+            if (!pauseSent) return;
+            askedBy = string.IsNullOrEmpty(name) ? PartnerHere()?.Name : name;
+            Hud?.SetAsked(Lore.PauseText.AskedBy(askedBy));
         }
 
         /// <summary>
@@ -63,7 +87,10 @@ namespace Bastion.UI.Combat
             return v.Command == null || v.Command == MySlot || !Players.Any(p => p.Slot == v.Command && p.Connected);
         }
 
-        /// <summary>Whether `c` waits for the pause to end (all orders but the answer to the partner's call to evacuate).</summary>
-        bool HeldByPause(Command c) => Paused && !(c is EvacAnswerCommand);
+        /// <summary>
+        /// Whether `c` waits for the pause to end: all orders but the answer to the partner's call to evacuate, and a thing
+        /// moved within one's own pack (N6, Arturo 5/12; the room lets it through too, Red's), which moves nothing in the fight.
+        /// </summary>
+        bool HeldByPause(Command c) => Paused && !(c is EvacAnswerCommand) && !(c is ItemCommand item && item.Action == ItemActions.Arrange);
     }
 }

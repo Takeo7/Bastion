@@ -193,7 +193,7 @@ namespace Bastion.Client
             var s = lifeCampaign?.Soldiers.FirstOrDefault(q => q.Id == entry.Seed);
             var look = entry.Appearance;
             string named = s != null && (look == null || string.IsNullOrEmpty(look.Sex)) ? Content.SexOfName(s.Name) : null;
-            var dress = Dress.Of(look, entry.Seed, named);
+            var dress = Dress.Of(look, entry.Seed, named).Wearing(Worn.Of(s));
             var holder = new GameObject(s?.Name ?? entry.Seed).transform;
             holder.SetParent(lifeRoot, false);
             var stander = new Stander { root = holder, build = dress.sex == "f" ? "femn" : "masc" };

@@ -22,6 +22,11 @@ namespace Bastion.UI.Start
         public const string Quit = "Salir";
         public const string Back = "Volver";
 
+        // I01/N3 (Arturo, 5/12; cuadro 234): «Jugar», and in it the two modes, each with its own saved games («Single player»
+        // called «Un jugador»: cuadro 230).
+        public const string Play = "Jugar";
+        public const string Solo = "Un jugador";
+
         // «Multijugador» (p2): to host; to join the game heard on the network (0.14.17, Arturo: «Todo en local», no addresses).
         public const string Host = "Alojar";
         /// <summary>In the infinitive as «Alojar» (Lore, 23/11; Producto's review: two forms of the verb side by side).</summary>

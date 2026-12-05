@@ -49,7 +49,7 @@ namespace Bastion.Engine.Tests
             Assert.False(games.Full(true));
             Played(games.New(true)!, 2, "Ana", "Pepe");
             Assert.Equal((5, 1), (games.List(false).Count, games.List(true).Count));
-            Assert.Equal("Ya hay 5 partidas guardadas en solitario. Borra una para empezar otra.", Lore.SavesText.Full(false));
+            Assert.Equal("Ya hay 5 partidas de un jugador guardadas. Borra una para empezar otra.", Lore.SavesText.Full(false));
         }
 
         [Fact]

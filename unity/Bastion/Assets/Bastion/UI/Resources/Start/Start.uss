@@ -394,20 +394,8 @@
 }
 
 
-/* The saved games (SavesPicker; Arturo's note 6, 28/11): a plate in the middle, a row a game: its name and when it was
-   played (pressed, it goes on), «Renombrar» and «Borrar». */
-.start__form.saves {
-    width: 600px;
-    padding: 16px 18px 6px;
-}
-
-.saves__title {
-    margin-bottom: 10px;
-    font-size: 24px;
-    letter-spacing: 1px;
-    color: #e6dccb;
-}
-
+/* The saved games (SavesPicker; Arturo's note 6, 28/11): a plate a game, its name and when it was played (pressed, it
+   goes on), «Renombrar» and «Borrar». */
 .saves__row {
     flex-direction: row;
     align-items: center;
@@ -481,4 +469,50 @@
 .touch .saves__act {
     height: 44px;
     padding: 0 14px;
+}
+
+/*
+   I01/N3 (Arturo, 5/12; cuadro 234): «Un jugador»'s page and the room's host, the saved games in the band's column, under
+   its heading, between «Nueva partida» and «Volver»; the picture's middle left free. The heading as the room's
+   «MULTIJUGADOR» (Room.uss .room__title).
+*/
+.start__heading {
+    margin-bottom: 18px;
+    font-size: 46px;
+    letter-spacing: 2px;
+    color: #e6dccb;
+    text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* Plates, narrower than the old panel's rows, on the veil: each with its name, when, «Renombrar» and «Borrar». */
+.saves {
+    width: 470px;
+    margin: 8px 0 12px;
+}
+
+.saves .saves__row {
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    background-color: rgba(10, 11, 12, 0.62);
+    border-color: rgba(196, 198, 194, 0.26);
+}
+
+.saves .saves__name {
+    font-size: 19px;
+}
+
+.saves .saves__note {
+    max-width: 460px;
+    margin: 6px 0 10px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.saves__empty {
+    margin: 4px 0 10px;
+    font-size: 15px;
+}
+
+/* In the room, short of the players' cards (they start at 43 % of the Duo's width). */
+.room .saves {
+    width: 390px;
 }

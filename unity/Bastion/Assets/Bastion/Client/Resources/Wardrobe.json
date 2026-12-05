@@ -798,7 +798,7 @@
    "piece": "outfit",
    "id": "civilian2",
    "parts": [
-    "SK_MDRN_CIVL_06_10TORS_HU01",
+    "SK_MDRN_CIVL_07_10TORS_HU01",
     "SK_MDRN_CIVL_09_11AUPL_HU01",
     "SK_MDRN_CIVL_09_12AUPR_HU01",
     "SK_MDRN_CIVL_06_13ALWL_HU01",
@@ -1015,7 +1015,7 @@
    "piece": "outfit",
    "id": "civilian7",
    "parts": [
-    "SK_MDRN_CIVL_08_10TORS_HU01",
+    "SK_MDRN_CIVL_15_10TORS_HU01",
     "SK_MDRN_CIVL_08_11AUPL_HU01",
     "SK_MDRN_CIVL_08_12AUPR_HU01",
     "SK_MDRN_CIVL_08_13ALWL_HU01",
@@ -1098,7 +1098,7 @@
    "piece": "outfit",
    "id": "police1",
    "parts": [
-    "SK_MDRN_POLC_09_10TORS_HU01",
+    "SK_MDRN_POLC_06_10TORS_HU01",
     "SK_MDRN_POLC_02_11AUPL_HU01",
     "SK_MDRN_POLC_02_12AUPR_HU01",
     "SK_MDRN_POLC_03_13ALWL_HU01",
@@ -1147,7 +1147,7 @@
    "piece": "outfit",
    "id": "police2",
    "parts": [
-    "SK_MDRN_POLC_08_10TORS_HU01",
+    "SK_MDRN_POLC_05_10TORS_HU01",
     "SK_MDRN_POLC_02_11AUPL_HU01",
     "SK_MDRN_POLC_02_12AUPR_HU01",
     "SK_MDRN_POLC_03_13ALWL_HU01",
@@ -1436,7 +1436,7 @@
    "piece": "outfit",
    "id": "survivor2",
    "parts": [
-    "SK_APOC_SURV_06_10TORS_HU01",
+    "SK_APOC_SURV_02_10TORS_HU01",
     "SK_APOC_SURV_04_11AUPL_HU01",
     "SK_APOC_SURV_04_12AUPR_HU01",
     "SK_APOC_SURV_02_13ALWL_HU01",
@@ -1721,6 +1721,123 @@
     "ApocalypseSurvivor_02"
    ],
    "base": "ApocalypseSurvivor_01",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "cans",
+   "parts": [
+    "SK_MDRN_POLC_05_27AHPL_HU01"
+   ],
+   "palettes": [
+    "ModernPolice_03"
+   ],
+   "base": "ModernPolice_03",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "firstAid",
+   "parts": [
+    "SK_APOC_OUTL_01_26AHPB_HU01"
+   ],
+   "palettes": [
+    "ApocalypseOutlaw_01"
+   ],
+   "base": "ApocalypseOutlaw_01",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "firstAidSide",
+   "parts": [
+    "SK_APOC_SURV_01_28AHPR_HU01"
+   ],
+   "palettes": [
+    "ApocalypseSurvivor_02"
+   ],
+   "base": "ApocalypseSurvivor_02",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "frag",
+   "parts": [
+    "SK_APOC_OUTL_01_25AHPF_HU01"
+   ],
+   "palettes": [
+    "ApocalypseOutlaw_01"
+   ],
+   "base": "ApocalypseOutlaw_01",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "heavyVest",
+   "parts": [
+    "SK_MDRN_POLC_08_10TORS_HU01"
+   ],
+   "palettes": [
+    "ModernPolice_03"
+   ],
+   "base": "ModernPolice_03",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "medicine",
+   "parts": [
+    "SK_APOC_OUTL_10_25AHPF_HU01"
+   ],
+   "palettes": [
+    "ApocalypseOutlaw_01"
+   ],
+   "base": "ApocalypseOutlaw_01",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "molotov",
+   "parts": [
+    "SK_APOC_OUTL_04_26AHPB_HU01"
+   ],
+   "palettes": [
+    "ApocalypseOutlaw_01"
+   ],
+   "base": "ApocalypseOutlaw_01",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "pack",
+   "parts": [
+    "SK_APOC_SURV_07_24ABAC_HU01"
+   ],
+   "palettes": [
+    "ApocalypseSurvivor_02"
+   ],
+   "base": "ApocalypseSurvivor_02",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {}
+  },
+  {
+   "piece": "worn",
+   "id": "vest",
+   "parts": [
+    "SK_APOC_SURV_06_10TORS_HU01"
+   ],
+   "palettes": [
+    "ApocalypseSurvivor_02"
+   ],
+   "base": "ApocalypseSurvivor_02",
    "fallback": "ApocalypseSurvivor_02",
    "paint": {}
   }

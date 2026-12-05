@@ -309,7 +309,7 @@ namespace Bastion.Engine
         public string Mod { get; set; } = ""; // WeaponModIds
     }
 
-    /// <summary>A medicine between nodes: +3 health to `soldier`, up to the most.</summary>
+    /// <summary>A medicine between nodes: +3 health to `soldier`, up to the most; a first-aid kit of the belt, +8 (J01: Gears.HealOf).</summary>
     public sealed class UseGearCommand : CampaignCommand
     {
         public override string Type => "useGear";
@@ -370,7 +370,10 @@ namespace Bastion.Engine
         public string Ware { get; set; } = "";
     }
 
-    /// <summary>0.14.23 (Characteristics): a characteristic point of `soldier` into `stat` (StatIds), out of a fight.</summary>
+    /// <summary>
+    /// 0.14.23 (Characteristics): the next rise of `stat` (StatIds.Raised) of `soldier`, out of a fight; since the 0.14.26 all
+    /// the points it takes at once (StatRow.Cost, N16).
+    /// </summary>
     public sealed class SpendStatCommand : CampaignCommand
     {
         public override string Type => "spendStat";

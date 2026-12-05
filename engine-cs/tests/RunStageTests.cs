@@ -90,6 +90,7 @@ namespace Bastion.Engine.Tests
                 var incoming = Of<ReinforcementsIncomingEvent>(sim.Events);
                 Assert.NotEmpty(incoming);
                 Assert.All(incoming, (e) => Assert.Equal(s.Mission.HordeSide, e.R.Side));
+                LataMayGo(s);
                 // Won by getting out.
                 Assert.True(Leave(s).Ok);
                 Assert.Equal(Outcomes.Victory, s.Outcome);
@@ -156,12 +157,14 @@ namespace Bastion.Engine.Tests
             Assert.Equal(new[] { guard }.Concat(Setup.GuardPod), pod.UnitIds.Select((id) => Grid.GetUnit(s, id)!.Template));
             Assert.All(pod.UnitIds, (id) => Assert.True(Grid.Distance(Grid.GetUnit(s, id)!.Pos, lair) <= 4));
             Assert.Equal(Lore.StageLine(NodeKinds.Elite, guard: guard), Runs.StageLine(node));
+            LataMayGo(s);
             // Out without opening it: lost.
             Assert.True(Leave(s).Ok);
             Assert.Equal((Outcomes.Defeat, EndReasons.Abandoned), (s.Outcome, s.OutcomeReason));
 
             // Opened, then out: won, the reward in the pack.
             var (d, t) = LaunchAt(NodeKinds.Elite, 3);
+            LataMayGo(t);
             var box = t.Mission.Lair!;
             var u = Squaddie(t);
             var side = Grid.Dirs4.Select((dd) => new Pos { X = box.X + dd.X, Y = box.Y + dd.Y, Z = 0 }).First((p) => Flights.CanStopAt(t, p));

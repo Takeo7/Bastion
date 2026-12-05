@@ -49,6 +49,21 @@ namespace Bastion.Engine
         /// The saved games' picker (0.14.18: notes of 28/11, third PDF, #6; cuadro 202: up to SavesText.Cap a mode): opened by
         /// «Continuar», alone and in Multijugador. Each game by its name, by default who played its last session, and when.
         /// </summary>
+        /// <summary>
+        /// N4 (Arturo, 5/12): the menu pauses the game only in one's own turn. Whoever sees the other's pause can ask them to
+        /// go on: a request, the pause stays until they close the menu, and it can be asked again a while later (Red's).
+        /// UI's HudText keeps the rest of the pause («Partida en pausa…»).
+        /// </summary>
+        public static class PauseText
+        {
+            /// <summary>The key, for whoever sees the other's pause.</summary>
+            public const string Ask = "Pedir que siga";
+            /// <summary>In the menu of whoever paused.</summary>
+            public static string AskedBy(string? name) => $"{(string.IsNullOrEmpty(name) ? "El otro jugador" : name)} pide seguir.";
+            /// <summary>Under «MENÚ» when it is opened in the other's turn: the game goes on.</summary>
+            public static string Running(string? name) => $"Turno de {(string.IsNullOrEmpty(name) ? "tu compañero" : name)}: la partida no se para.";
+        }
+
         public static class SavesText
         {
             public const int Cap = 5;
@@ -79,8 +94,8 @@ namespace Bastion.Engine
             public static string DeleteTitle(string name) => $"¿Borrar «{name}»?";
             public const string DeleteText = "Se borra para siempre: no se puede recuperar.";
             public const string Cancel = "Cancelar";
-            /// <summary>«Nueva partida» with the mode's Cap games saved: one is deleted first.</summary>
-            public static string Full(bool two) => $"Ya hay {Cap} partidas guardadas {(two ? "en multijugador" : "en solitario")}. Borra una para empezar otra.";
+            /// <summary>«Nueva partida» with the mode's Cap games saved: one is deleted first. The modes as the menu names them (cuadro 230).</summary>
+            public static string Full(bool two) => $"Ya hay {Cap} partidas {(two ? "de multijugador" : "de un jugador")} guardadas. Borra una para empezar otra.";
         }
 
         /// <summary>«Arturo ha cerrado la partida.»; without the host's name, a neutral one.</summary>

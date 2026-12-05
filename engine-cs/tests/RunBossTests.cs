@@ -181,6 +181,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(Runs.BossPod(1).OrderBy((x) => x), group.OrderBy((x) => x));
             Assert.Equal((4, 1), (group.Count((t) => t == TemplateIds.Zombie), group.Count((t) => t == TemplateIds.Xenoid)));
             Assert.Equal(Runs.BossPod(3).Count, Runs.BossPod(1).Count + 2);
+            LataMayGo(s);
             // Out without killing him: lost.
             var u = s.Units.First((x) => x.CampaignId != null);
             var z = s.Mission.EvacZone[0];
@@ -191,6 +192,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal((Outcomes.Defeat, EndReasons.Abandoned), (s.Outcome, s.OutcomeReason));
             // Him dead, then out: won, his reward, the chapter done.
             var (d, t) = LaunchAt(NodeKinds.Boss);
+            LataMayGo(t);
             var him = t.Units.Single((x) => x.Template == TemplateIds.Brute);
             NewSim(t).Damage(him, 99, 0);
             Assert.True(t.Mission.ObjectiveDone);

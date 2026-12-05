@@ -41,6 +41,8 @@ namespace Bastion.UI.Strategy
             key = k;
             host.Clear();
             vote = null;
+            clockText = null;
+            clockFill = null;
             Ui.Show(host, v != null);
             host.EnableInClassList("strat-modal--high", v?.High == true);
             if (v == null) return;
@@ -107,6 +109,14 @@ namespace Bastion.UI.Strategy
             }
             else if (!string.IsNullOrEmpty(v.Foot)) Ui.Text(v.Foot, "strat-modal__foot", card);
             if (!string.IsNullOrEmpty(v.Note)) Ui.Text(v.Note, "strat-modal__note", card);
+            // The proposal's clock without its plate (J02), the plate's own pieces: hidden until a deadline comes.
+            if (v.Clock)
+            {
+                var clock = Ui.El("strat-proposal__clock strat-modal__clock", card);
+                clockText = Ui.Text("", "strat-proposal__clock-text", clock);
+                clockFill = Ui.El("strat-proposal__fill", Ui.El("strat-proposal__track well", clock));
+                Ui.Show(clock, false);
+            }
             if (v.Buttons.Count > 0)
             {
                 var actions = Ui.El("strat-modal__actions", card);
@@ -121,7 +131,18 @@ namespace Bastion.UI.Strategy
             }
         }
 
-        /// <summary>The vote's clock, when the window carries one.</summary>
-        public void Tick(string text, float left, bool hurry) => vote?.Tick(text, left, hurry);
+        /// <summary>The vote's clock, when the window carries one; or its own (StrategyModalView.Clock).</summary>
+        public void Tick(string text, float left, bool hurry)
+        {
+            vote?.Tick(text, left, hurry);
+            if (clockText == null) return;
+            Ui.Show(clockText.parent, !string.IsNullOrEmpty(text));
+            clockText.text = text ?? "";
+            clockFill.style.width = Length.Percent(Mathf.Clamp01(left) * 100);
+            clockText.parent.EnableInClassList("strat-proposal__clock--hurry", hurry);
+        }
+
+        Label clockText;
+        VisualElement clockFill;
     }
 }

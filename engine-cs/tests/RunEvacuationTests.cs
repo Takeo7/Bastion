@@ -117,7 +117,9 @@ namespace Bastion.Engine.Tests
                 }
             }
             Assert.True(fewer <= 2, $"{fewer} of 24 with three");
-            Assert.True(far <= 24, $"{far} beyond the near band");
+            // (30 of 94 since La Lata's hole at the entry, 5/12: on the plaza's road where the squad comes in, 10 tiles further
+            // from its buildings in three seeds; 21 before.)
+            Assert.True(far <= 32, $"{far} beyond the near band");
         }
 
         [Fact]
@@ -373,6 +375,7 @@ namespace Bastion.Engine.Tests
         {
             // Producto's review of 21/11, 2: not wiped; La Lata waits for them, and one aboard may call it to leave.
             var (_, s) = Evac(3);
+            LataMayGo(s);
             NoDead(s);
             var c = Civilians(s)[0];
             Found(s, c);
@@ -391,6 +394,7 @@ namespace Bastion.Engine.Tests
             // Red's question (Producto, 21/11): «ETAPA SUPERADA, SIN LA RECOMPENSA», as Separados': a defeat «abandoned», the
             // squad safe, the run on, no reward.
             var (c, s) = Evac(3);
+            LataMayGo(s);
             NoDead(s);
             var one = Civilians(s)[0];
             Found(s, one);

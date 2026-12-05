@@ -657,6 +657,10 @@ namespace Bastion.EditorTools
             Difficulty = 3,
             // (BASTION_VEHICULO=3: La Lata the bus of eight seats, Gameplay's G19: where the engine parks it.)
             Vehicle = int.TryParse(Environment.GetEnvironmentVariable("BASTION_VEHICULO"), out int vehicle) ? vehicle : (int?)null,
+            // (BASTION_LATA=entrada: La Lata where the squad comes in, as a run's stop asks for it, N19; =cerca, near, as before.)
+            EvacNear = Environment.GetEnvironmentVariable("BASTION_LATA") is string lata && (lata == "entrada" || lata == "cerca") ? true : (bool?)null,
+            EvacAtEntry = Environment.GetEnvironmentVariable("BASTION_LATA") == "entrada" ? true : (bool?)null,
+            EvacAlways = Environment.GetEnvironmentVariable("BASTION_LATA") != null ? true : (bool?)null,
         });
 
         /// <summary>
@@ -1434,6 +1438,19 @@ namespace Bastion.EditorTools
                         var spot = new Pos { X = i % state.Width, Y = i / state.Width, Z = z };
                         if (Looting.PieceAt(state, spot) is string piece) Debug.Log($"[piezas] {piece} at {spot.X},{spot.Y},{spot.Z}: {(state.Mission.Pieces.Contains(Bastion.Engine.Grid.NodeOf(state, spot)) ? "full" : "empty")}");
                     }
+            // (BASTION_LATA: what stands in La Lata's place and within a tile and a half of it, [lata]: N19's sheet.)
+            if (Environment.GetEnvironmentVariable("BASTION_LATA") != null && Bastion.Client.Map.LaLata.Hole(state) is var hole && hole != null)
+            {
+                var near = new List<string>();
+                for (int y = 0; y < state.Height; y++)
+                    for (int x = 0; x < state.Width; x++)
+                    {
+                        int i = y * state.Width + x;
+                        if (state.Tiles[i] == TileKinds.Floor || !Bastion.Client.Map.LaLata.InHole(hole, x + 0.5, y + 0.5, 1.5)) continue;
+                        near.Add($"{x},{y} {state.Tiles[i]} {Bastion.Engine.Decor.DecorOf(i < (state.Decor?.Count ?? 0) ? state.Decor[i] : (int?)null)?.Kind}{(Bastion.Client.Map.LaLata.InHole(hole, x + 0.5, y + 0.5, 0) ? " IN" : "")}");
+                    }
+                Debug.Log($"[lata] bay {hole.Value.mid.x:0.0},{hole.Value.mid.y:0.0} along {hole.Value.along.x:0},{hole.Value.along.y:0} half {hole.Value.halfLong:0.0}; not floor within 1.5: {(near.Count == 0 ? "none" : string.Join("; ", near))}");
+            }
             // BASTION_REGISTRADO=x0,y0,x1,y1: every cover tile in there on the ground searched (the furniture opened, a car's boot up).
             var searched = Environment.GetEnvironmentVariable("BASTION_REGISTRADO")?.Split(',').Select(int.Parse).ToArray();
             if (searched != null && searched.Length == 4)

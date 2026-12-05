@@ -194,6 +194,7 @@ namespace Bastion.Engine
         {
             string what;
             var thrown = true;
+            var after = "";
             switch (item)
             {
                 case ItemIds.FragGrenade:
@@ -206,18 +207,20 @@ namespace Bastion.Engine
                     what = "Humo durante 2 turnos. Nadie ve a través, ni desde fuera ni desde dentro, salvo a quien tiene al lado. Disparar a quien está dentro: −20 a la puntería.";
                     break;
                 case ItemIds.Flashbang:
-                    what = "Desorienta a los enemigos de la zona: −20 de puntería. No hace daño.";
+                    what = "Desorienta a los enemigos de la zona: {+−20 de puntería}. No hace daño."; // N13: green, it is the enemy's
                     break;
                 case ItemIds.FirstAid:
                     what = "Cura 4 de salud a uno mismo o a un compañero de al lado.";
                     thrown = false;
+                    // J01 (Arturo, 5/12): used between stops too, both uses at once (Gears.HealOf), and it goes whole.
+                    after = " Entre paradas, cura 8 y se gasta.";
                     break;
                 default:
                     return null;
             }
             var n = Content.Items.TryGetValue(item, out var def) && def.Charges != null ? def.Charges.Values.Sum() : 1;
             var uses = thrown ? (n == 1 ? "Un lanzamiento" : $"{UsesWord(n)} lanzamientos") : (n == 1 ? "Un uso" : $"{UsesWord(n)} usos");
-            return $"{uses}. {what} {(thrown ? "Se lanza" : "Se usa")} desde el cinturón.";
+            return $"{uses}. {what} {(thrown ? "Se lanza" : "Se usa")} desde el cinturón.{after}";
         }
 
         /// <summary>«Dos», «Tres»… at the head of ItemLine; past five, the figure.</summary>

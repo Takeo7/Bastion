@@ -219,6 +219,40 @@ namespace Bastion.Engine.Tests
         }
 
         [Fact]
+        public void AStopPickedOnTheMapIsThePartnersToSee()
+        {
+            // N10 (Arturo, 5/12): the stop picked on the run's map, before it is proposed, in both rooms' players.
+            using var rig = new Rig();
+            var (ana, pepe) = rig.Base();
+            JToken Picked(MemoryEnd p, int slot) => Last(p, "room")["players"]![slot]!["picked"] ?? JValue.CreateNull();
+            rig.Say(ana, new { t = "mapPick", node = "n2-1" });
+            foreach (var p in new[] { ana, pepe })
+            {
+                var players = Last(p, "room")["players"]!;
+                Assert.Equal("n2-1", (string?)players[0]!["picked"]);
+                Assert.Null(players[1]!["picked"]);
+            }
+            // The same again says nothing new; none takes it away.
+            rig.Say(ana, new { t = "mapPick", node = "n2-1" });
+            Assert.Empty(pepe.Take("room"));
+            rig.Say(ana, new { t = "mapPick" });
+            Assert.Equal(JTokenType.Null, Picked(pepe, 0).Type);
+            // In a stage it isn't said, and the base the stage comes back to starts with none.
+            rig.Say(ana, new { t = "mapPick", node = "n2-2" });
+            Assert.Equal("n2-2", (string?)Picked(pepe, 0));
+            rig.Say(ana, Ccmd(new { type = "launch", ready = true }));
+            Assert.Equal("mission", (string?)Last(ana, "room")["phase"]);
+            Assert.Equal(JTokenType.Null, Picked(pepe, 0).Type);
+            rig.Campaign.LastMission!.Outcome = Outcomes.Victory;
+            rig.Say(ana, new { t = "cmd", cmd = new { type = "endTurn", ready = true } });
+            rig.Say(pepe, new { t = "cmd", cmd = new { type = "endTurn", ready = true } });
+            rig.Say(ana, new { t = "returnToBase" });
+            var back = Last(pepe, "room");
+            Assert.Equal("base", (string?)back["phase"]);
+            Assert.Null(back["players"]![0]!["picked"]);
+        }
+
+        [Fact]
         public void APartnerArrivingLateGetsSoldiersAndTheSquadIsRedone()
         {
             using var rig = new Rig();

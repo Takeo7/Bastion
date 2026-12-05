@@ -21,11 +21,13 @@ namespace Bastion.Engine.Tests
         /// <summary>A run's fight alone with `level` of the squad upgrade (0: 2 seats; 1: 4), the squad as many as the seats.</summary>
         private static (CampaignState C, GameState S) Fight(int level = 1, string kind = NodeKinds.Normal, int seed = 1)
         {
-            return LaunchAt(kind, seed, before: (c) =>
+            var (c, s) = LaunchAt(kind, seed, before: (c) =>
             {
                 c.Upgrades![UpgradeIds.Squad] = level;
                 c.Squad = Runs.DefaultSquad(c, c.Players);
             }, node: (n) => { while (RunMap.LooseSurvivor(n)) n.Seed++; });
+            LataMayGo(s);
+            return (c, s);
         }
 
         /// <summary>A tile next to `zone`'s tile `z`, free, that can be stood on and is not in the zone: a step away from it.</summary>
@@ -399,6 +401,7 @@ namespace Bastion.Engine.Tests
                 c.Upgrades![UpgradeIds.Squad] = 1;
                 c.Squad = Runs.DefaultSquad(c, c.Players);
             }, node: (n) => { n.Seed = seed; n.Site = Places.Town; });
+            LataMayGo(s);
             var loose = s.Units.Single((u) => u.Id == s.Mission.Survivor);
             Assert.True(loose.Captive);
             var squad = Squaddies(s);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -40,13 +41,55 @@ namespace Bastion.UI
             return e;
         }
 
-        /// <summary>A label with its text and `classes`, added to `parent` if given.</summary>
+        /// <summary>A label with its text (Lore's marks, Marks) and `classes`, added to `parent` if given.</summary>
         public static Label Text(string text, string classes = null, VisualElement parent = null)
         {
-            var l = new Label(text ?? "");
+            var l = new Label(Marks(text) ?? "");
             AddClasses(l, classes);
             parent?.Add(l);
             return l;
+        }
+
+        /// <summary>What gives more (Mixta's good) and what gives less (its danger): Arturo's N13, 5/12.</summary>
+        public const string Good = "#8fd05a", Bad = "#f0503c";
+
+        static readonly Regex MarkRx = new Regex(@"\{([+\-])([^{}]*)\}");
+        static readonly Regex SignRx = new Regex(@"(?<![\p{L}\p{N}\-−+])([+−-])(\d+(?:,\d+)?(?:\s?%)?\s+de\s+(\p{L}+))");
+        static readonly Regex ColourRx = new Regex(@"<color=[^>]*>.*?</color>", RegexOptions.Singleline);
+
+        /// <summary>
+        /// Lore's marks where a figure's sign would read the wrong way (N13; MENSAJE-DE-LORE-0.14.26-n13.md): «{+…}» in
+        /// green, «{-…}» in red, the braces gone; in every text drawn (Text), so they are never seen as they are written.
+        /// </summary>
+        public static string Marks(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0) return text;
+            return MarkRx.Replace(text, m => $"<color={(m.Groups[1].Value == "+" ? Good : Bad)}>{m.Groups[2].Value}</color>");
+        }
+
+        /// <summary>
+        /// A help's figures by what they give (Arturo's N13, 5/12: «lo que da más en verde y lo que da menos en rojo»):
+        /// «+N de algo» green, «−N de algo» red, noise the other way round; Lore's marks as Marks says; what is already in
+        /// a colour, and a figure that isn't «de» something («−20 a la puntería», the smoke's, for both sides), as it is.
+        /// </summary>
+        public static string Signs(string text)
+        {
+            text = Marks(text);
+            if (string.IsNullOrEmpty(text) || (text.IndexOf('+') < 0 && text.IndexOf('−') < 0 && text.IndexOf('-') < 0)) return text;
+            string Paint(string part) => SignRx.Replace(part, m =>
+            {
+                var more = m.Groups[1].Value == "+";
+                if (m.Groups[3].Value == "ruido") more = !more;
+                return $"<color={(more ? Good : Bad)}>{m.Value}</color>";
+            });
+            var all = new System.Text.StringBuilder();
+            var at = 0;
+            foreach (Match c in ColourRx.Matches(text))
+            {
+                all.Append(Paint(text.Substring(at, c.Index - at))).Append(c.Value);
+                at = c.Index + c.Length;
+            }
+            return all.Append(Paint(text.Substring(at))).ToString();
         }
 
         public static void AddClasses(VisualElement e, string classes)

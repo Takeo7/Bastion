@@ -253,6 +253,7 @@ namespace Bastion.Engine.Tests
         {
             // Producto, 19/11: the bitten not cured can't get in; the rest in, La Lata goes by itself, leaving them (no prize).
             var (_, s) = Bitten();
+            LataMayGo(s);
             var b = Found(s);
             foreach (var u in s.Units.Where((x) => x.Team == Teams.Xcom && x.CampaignId != null && x.Alive).ToList()) Events.ApplyEvent(s, new BoardedEvent { Unit = u.Id });
             Assert.True(b.Alive);
@@ -263,6 +264,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal(Outcomes.Defeat, s.Outcome);
             // The antiviral in a pack of theirs, the same: they go.
             var (_, s2) = Bitten();
+            LataMayGo(s2);
             var b2 = Found(s2);
             var u2 = Soldier(s2);
             TakeTheAntiviral(s2, u2);

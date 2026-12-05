@@ -64,6 +64,19 @@
     margin: 0 4px;
 }
 
+/* A weapon's place empty (Arturo's N2, cuadro 230): the outline of the kind that goes there, light grey and faint, as big
+   as the worn one's (.gear-item__pic--plain). */
+.gear-slot__ghost {
+    position: absolute;
+    left: 9%;
+    right: 9%;
+    top: 9%;
+    bottom: 9%;
+    -unity-background-scale-mode: scale-to-fit;
+    -unity-background-image-tint-color: #c9cdc5;
+    opacity: 0.3;
+}
+
 /* While a thing is dragged: the places that take it. */
 .gear-slot--takes {
     border-color: rgba(143, 208, 90, 0.55);

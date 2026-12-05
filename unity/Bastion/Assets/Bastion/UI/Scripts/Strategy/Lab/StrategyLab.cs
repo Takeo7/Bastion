@@ -136,6 +136,22 @@ namespace Bastion.UI.Strategy
                 // BASTION_ESTRATEGIA_ENCIMA=s3: the pointer on that soldier's row of Escuadra, their sheet in short beside the list.
                 var pointed = System.Environment.GetEnvironmentVariable("BASTION_ESTRATEGIA_ENCIMA");
                 if (!string.IsNullOrEmpty(pointed)) root.PeekSquad(pointed);
+                // BASTION_TABLERO_CELDA=eagleEye: that cell's card shown on the open board (N13's colours).
+                var cellShown = System.Environment.GetEnvironmentVariable("BASTION_TABLERO_CELDA");
+                if (!string.IsNullOrEmpty(cellShown)) root.LabBoardCell(cellShown);
+                // BASTION_ESTRATEGIA_PASA=rnode-n4-0: the pointer entering the element by that name (a map's stop: white, I05).
+                var passing = System.Environment.GetEnvironmentVariable("BASTION_ESTRATEGIA_PASA");
+                if (!string.IsNullOrEmpty(passing))
+                {
+                    var over = UnityEngine.UIElements.UQueryExtensions.Q(root.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement, passing);
+                    if (over != null)
+                        using (var e = UnityEngine.UIElements.PointerEnterEvent.GetPooled())
+                        {
+                            e.target = over;
+                            over.SendEvent(e);
+                        }
+                    Debug.Log($"[estrategia] pasa por «{passing}»: {(over != null ? "hecho" : "no está")}");
+                }
                 // BASTION_ESTRATEGIA_DESPLEGABLE=hand|belt: that choice of the sheet open, as a click on its head.
                 var choice = System.Environment.GetEnvironmentVariable("BASTION_ESTRATEGIA_DESPLEGABLE");
                 if (!string.IsNullOrEmpty(choice)) root.OpenSoldierChoice(choice);
@@ -794,6 +810,10 @@ namespace Bastion.UI.Strategy
                 // «n4-0:mia:n4-1»: and the other player's, on that other stop, at once (two proposals, 0.14.23).
                 if (asked.Split(':').Length > 2) p.State.SecondProposal = new Bastion.Engine.Proposal { By = mine ? 1 - p.Slot : p.Slot, Action = new Bastion.Engine.ChooseNodeAction { Node = asked.Split(':')[2] }, Text = "elegir la parada" };
             }
+            // BASTION_RUNS_ELIGE_OTRO=n4-1: the partner's pick on the map (N10), as the room says it (PlayerInfo.Picked).
+            if (System.Environment.GetEnvironmentVariable("BASTION_RUNS_ELIGE_OTRO") is string theirs && theirs != "")
+                foreach (var seat in p.Seats.Where(x => x.Slot != p.Slot))
+                    (seat.Picked, seat.Connected) = (theirs, true);
             var view = p.State.Run != null && (scene == null || scene == "respondido") ? "runmap" : scene == "parte" ? "debrief" : scene == "mejoras" ? "upgrades" : scene == "salir" ? "squad" : scene == "soldados" || scene == "personalizar" ? "barracks" : scene == "taller" ? "engineering" : "stash";
             root.SetTop(p.Top());
             root.SetNav(p.Nav(view));
@@ -849,6 +869,19 @@ namespace Bastion.UI.Strategy
                 // «taller»: the Taller's plate where the kit's is (cuadro 165), over the base's one view.
                 if (view == "engineering") root.SetWorkshop(p.Workshop());
             }
+            // BASTION_J02=confirma|solo|espera|pide|vuelve|falla (cuadro 232): going back, each window over the map as
+            // BaseController shows it, the clock as the room would send it. «confirma»: the question with Arturo here (it
+            // proposes); «solo»: with nobody else; «espera»: this player proposed; «pide»: Arturo did; «vuelve»: both said
+            // yes; «falla»: it didn't go, with no word from the room.
+            if (J02 != null && p.State.Run != null)
+            {
+                var mineHome = J02 == "espera";
+                if (J02 == "pide" || J02 == "espera")
+                    p.State.Proposal = new Bastion.Engine.Proposal { By = mineHome ? p.Slot : 1 - p.Slot, Action = new Bastion.Engine.EndRunAction(), Text = "volver a la base" };
+                if (J02 == "solo") foreach (var seat in p.Seats.Where(s => s.Slot != p.Slot)) seat.Connected = false;
+                root.SetModal(J02 == "confirma" || J02 == "solo" ? p.EndAsk() : J02 == "vuelve" ? p.HomeVote(HomeStep.Going) : J02 == "falla" ? p.HomeVote(HomeStep.Failed) : p.HomeVote(mineHome ? HomeStep.Waiting : HomeStep.Asked));
+                root.ClockOf = () => (EngineLore.HomeVoteText.Clock("0:24", mineHome), 0.6f, false);
+            }
             // In Arte's scene «Base»: the runs' clearing as BaseController shows it, the tab's shot, and Soldados' soldier (with
             // the draft's look while customizing).
             if (Bastion.Client.Settlement.Instance is Bastion.Client.Settlement clearing)
@@ -869,6 +902,7 @@ namespace Bastion.UI.Strategy
 
         string runsChosen;
         bool proposalBusts;
+        static readonly string J02 = System.Environment.GetEnvironmentVariable("BASTION_J02") is string j && j != "" ? j : null;
 
         /// <summary>The grids of a runs sample with the engine's rules: each move asked (Gears.*Refusal) and applied as the server would.</summary>
         sealed class RunsGear : IGearHandlers
@@ -1166,6 +1200,7 @@ namespace Bastion.UI.Strategy
         public void OnDebriefContinue() => Debug.Log("[estrategia] debrief continue");
         public void OnWait() => Debug.Log("[estrategia] wait");
         public void OnNode(string id) => Debug.Log("[estrategia] etapa " + id);
+        public void OnNodePicked(string id) => Debug.Log("[estrategia] elige " + (id ?? "ninguna"));
         public void OnEndRun() => Debug.Log("[estrategia] volver a la base");
         public void OnBuy(string ware) => Debug.Log("[estrategia] cambiar " + ware);
         public void OnSell(string gear) => Debug.Log("[estrategia] ofrecer " + gear);

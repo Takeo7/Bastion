@@ -1290,6 +1290,8 @@ namespace Bastion.Client.Map
             {
                 int i = f.y * s.Width + f.x;
                 if (f.z < 0 || f.z >= Storeys.Length || (f.z > 0 && s.Levels?[f.z - 1]?.Tiles == null) || plan.Breached(i, f.z)) continue;
+                // (A police station's vending machine stands on a drinks fridge's tile: the machine alone, J03.)
+                if (f.id == "drinksFridge" && MarkAt(f.z, f.x, f.y, PoliceDetailKinds.VendingMachine) != null) continue;
                 var o = PlaceGame(props[f.z], f.id, f.matrix);
                 if (o == null) continue;
                 if (!f.cast) foreach (var r in o.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -1972,7 +1974,19 @@ namespace Bastion.Client.Map
             if (Furnished(k, i, look, low, turn, floor)) return;
             var ids = MapArt.Set(set);
             string id = ids[Mathf.Min(ids.Length - 1, Mathf.FloorToInt(MapArt.Hash(x, y, 1) * ids.Length))];
-            Own(Place(props[k], id, new Vector3(cx * MapSpace.Tile, floor, -cz * MapSpace.Tile), -yaw), k, new[] { i });
+            // J03: a street's vending machine searched, or with nothing from the start (G19's way), smashed open and bare.
+            if (id == "vending" && (PieceOf(k, i) == Piece.Searched || PieceOf(k, i) == Piece.Empty)) id = "vendingOpen";
+            var placed = Place(props[k], id, new Vector3(cx * MapSpace.Tile, floor, -cz * MapSpace.Tile), -yaw);
+            // N19: within two tiles of La Lata's place a tree or a rock keeps to its own tile (a crown, a boulder's bulk
+            // went through the bus's side from the tile beside it): narrower, a tree less so in height. Still there: it is cover.
+            if (placed != null && (look.Kind == "tree" || look.Kind == "rock") && LaLata.InHole(LaLata.Hole(s), cx, cz, 2.5))
+            {
+                var box = BoundsIn(placed, placed.transform);
+                float half = Mathf.Max(Mathf.Abs(box.min.x), Mathf.Abs(box.max.x), Mathf.Abs(box.min.z), Mathf.Abs(box.max.z));
+                float narrow = half > 0.5f * MapSpace.Tile ? 0.5f * MapSpace.Tile / half : 1;
+                placed.transform.localScale = new Vector3(narrow, look.Kind == "tree" ? Mathf.Sqrt(narrow) : narrow, narrow);
+            }
+            Own(placed, k, new[] { i });
             // A fence's rails, from its middle to each fence or gate post beside it still standing (boards in town, wire elsewhere).
             if (look.Kind == "fence" || look.Kind == "gatePost")
             {
@@ -2973,7 +2987,7 @@ namespace Bastion.Client.Map
             var model = UnityEngine.Object.Instantiate(prefab, holder, false);
             Breeze(model, Wind);
             model.transform.localPosition = Vector3.zero;
-            model.transform.localRotation = Quaternion.identity;
+            model.transform.localRotation = art.stand ? Quaternion.Euler(90, 0, 0) : Quaternion.identity;
             // Its box as it stands, then the longest side to `fit` tiles; centred (or on its origin) and on the floor.
             var bounds = BoundsIn(model, holder);
             var size = bounds.size;

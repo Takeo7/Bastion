@@ -116,8 +116,10 @@ namespace Bastion.UI.Combat
                 // The main menu (#7): not once it is over, the report has its own way out; nor abandoning then.
                 Leave = !over,
                 // The mission waits while it is open (Arturo, 28/10), for both; the battle hidden under it (Ana).
-                // (With two, only in one's own turn: in the other's and the enemy's it goes on, seen under the menu. Cuadro 223.)
-                PauseNote = over || !MenuPauses() ? null : ActiveSlots().Count > 1 ? HudText.Menu.PausedBoth : HudText.Menu.PausedSolo,
+                // (With two, only in one's own turn: in the other's and the enemy's it goes on, seen under the menu. Cuadro 223;
+                // N4, 5/12: in the partner's turn, said so, Lore's «Turno de Ana: la partida no se para.».)
+                PauseNote = over ? null : MenuPauses() ? ActiveSlots().Count > 1 ? HudText.Menu.PausedBoth : HudText.Menu.PausedSolo
+                    : partner != null && s.ActiveTeam == Teams.Xcom ? Lore.PauseText.Running(partner.Name) : null,
                 Cover = !over && MenuPauses(),
                 // Not in an expedition's fights (cuadro 122, Arturo 22/11: La Lata is the way out, a retreat), but as a safety
                 // net when there is none (Gameplay, 23/11: Rules.AbandonAllowed: no La Lata, a save from before, or a soldier

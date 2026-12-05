@@ -95,7 +95,7 @@ namespace Bastion.UI.Hud
                 Tell(false);
                 return;
             }
-            host.EnableInClassList("abilities--locked", !string.IsNullOrEmpty(view.Lock));
+            host.EnableInClassList("abilities--locked", view.Resting || !string.IsNullOrEmpty(view.Lock));
             if (!string.IsNullOrEmpty(view.Lock)) Ui.Text(view.Lock, "abilities__lock", host).pickingMode = PickingMode.Ignore;
             // (No count of the movement left before the keys since the 0.14.19: Arturo's note 9, 28/11; the reach on the map says it.)
             var keys = new List<AbilityView>();

@@ -23,6 +23,11 @@ namespace Bastion.Engine
             public List<List<int>> Nodes = new List<List<int>>();
             /// <summary>The nodes just before a window or an open door, with the rooms it looks into.</summary>
             public Dictionary<int, List<int>> Peeks = new Dictionary<int, List<int>>();
+            /// <summary>
+            /// N14 (Arturo, 5/12: «el interior de las celdas debería verse desde el pasillo de la comisaría»): by room, the rooms
+            /// behind bars on its side (TileKinds.Bars), found with it.
+            /// </summary>
+            public Dictionary<int, List<int>> Behind = new Dictionary<int, List<int>>();
         }
 
         /// <summary>The last map's rooms. One per thread, as the buildings' plan.</summary>
@@ -101,6 +106,11 @@ namespace Bastion.Engine
                         var at = z * area + outside;
                         if (!plan.Peeks.TryGetValue(at, out var list)) plan.Peeks[at] = list = new List<int>();
                         if (!list.Contains(room)) list.Add(room);
+                        // Bars hide nothing: the room on the other side (a police station's corridor) finds the cell.
+                        var side = plan.Of[z * area + outside];
+                        if (kind != TileKinds.Bars || side < 0) continue;
+                        if (!plan.Behind.TryGetValue(side, out var behind)) plan.Behind[side] = behind = new List<int>();
+                        if (!behind.Contains(room)) behind.Add(room);
                     }
                 }
             }
@@ -124,6 +134,8 @@ namespace Bastion.Engine
             var node = p.Z * plan.Area + i;
             if (stopped && plan.Peeks.TryGetValue(node, out var through)) found.AddRange(through);
             if (s.Storeys![i] > p.Z) foreach (var r in RoomsUnder(s, plan, node)) if (!found.Contains(r)) found.Add(r);
+            // N14: what is behind bars, with the room it gives onto.
+            foreach (var r in found.ToList()) if (plan.Behind.TryGetValue(r, out var behind)) foreach (var b in behind) if (!found.Contains(b)) found.Add(b);
             return found;
         }
 

@@ -62,12 +62,25 @@ namespace Bastion.Net
         /// <summary>A run's Saqueo: rooms farther than this many turns' walk aren't gone for (RoomGoal); with none nearer, the squad goes.</summary>
         public const int RoomTurns = 2;
 
+        /// <summary>
+        /// N19 (0.14.26): with La Lata at the squad's entrance, the first room may lie farther than RoomTurns (a roadside's
+        /// shops, 3–4 turns off): till a room is searched, the squad goes this far for one (RoomGoal).
+        /// </summary>
+        public const int FirstRoomTurns = 4;
+
         /// <summary>A run's Saqueo: the rooms the squad searches before it goes (Gameplay, 16/11: «las 3–4 más cercanas»).</summary>
         public const int RoomsWanted = 4;
 
         /// <summary>A run's Saqueo: the dead the squad sees this near (tiles) to one of it, and this many, and it goes (RunLeaving).</summary>
         public const double ThreatNear = 5;
         public const int ThreatMany = 3;
+
+        /// <summary>
+        /// N19 (0.14.26): La Lata's noise as it came (MissionState.ArrivalNoise, told to the squad) brings the dead that heard it
+        /// to the entrance on the first turns. Until this turn, with nothing searched yet, those aren't a reason to go
+        /// (RunLeaving): the squad deals with them and searches, as a player would.
+        /// </summary>
+        public const int ArrivalTurns = 3;
 
         /// <summary>The next order of `slot`, or null: nothing for it now (the partner holds the command, or it is done).</summary>
         public static Command? Next(GameState s, int slot, IReadOnlyList<int> connected)
@@ -79,9 +92,10 @@ namespace Bastion.Net
             var holds = s.Command == slot || s.Command == null || !connected.Contains(s.Command.Value);
             if (!holds || s.Ready[slot]) return null;
             // Inside La Lata (T24, Gameplay 18/11), with nobody left outside that can get to it: one of them asks it to go
-            // (it goes by itself only with all the living in).
+            // (it goes by itself only with all the living in). Not before its turn (N19, cuadro 236: Rules.LataLeavesOn): then
+            // it goes by itself as that turn begins.
             var inside = s.Run != null ? s.Units.FirstOrDefault((u) => u.Aboard == true && Content.CommandsFor(slot, u.Owner, connected)) : null;
-            if (inside != null && s.Mission.EvacDone != true && AllAboard(s)) return new EvacCommand { Unit = inside.Id };
+            if (inside != null && s.Mission.EvacDone != true && AllAboard(s) && Rules.LataLeavesOn(s) == null) return new EvacCommand { Unit = inside.Id };
             // El herido alive and out with the squad's living all in La Lata, which won't go without them and isn't a wipe
             // (G23.3): one gets down, the nearest tile to them, to go for them (R1, 19/11: fábrica, cuchillos, semilla 16,
             // one in La Lata for 2900 turns).
@@ -751,7 +765,8 @@ namespace Bastion.Net
             if (s.Turn >= RunLeaveTurn || (s.RoomsSearched?.Count ?? 0) >= RoomsWanted) return true;
             var squad = Squad(s).Where((o) => !o.Evacuated).ToList();
             if (squad.Any((o) => o.Hp * 2 <= o.MaxHp)) return true;
-            var near = Enemies(s).Count((e) => e.Caged != true && Aim.TeamSees(s, Teams.Xcom, e) && squad.Any((o) => Grid.Distance(o.Pos, e.Pos) <= ThreatNear));
+            var arriving = s.Mission.ArrivalNoise != null && s.Turn < ArrivalTurns && (s.RoomsSearched?.Count ?? 0) == 0;
+            var near = arriving ? 0 : Enemies(s).Count((e) => e.Caged != true && Aim.TeamSees(s, Teams.Xcom, e) && squad.Any((o) => Grid.Distance(o.Pos, e.Pos) <= ThreatNear));
             return near >= ThreatMany || squad.All((o) => roomOf(o) == null);
         }
 
@@ -763,7 +778,7 @@ namespace Bastion.Net
         /// </summary>
         private static Pos? RoomGoal(GameState s, Unit u, Reach walks, Dictionary<int, LootRoom?> known)
         {
-            var most = RoomTurns * Paths.FullMoves(u);
+            var most = ((s.RoomsSearched?.Count ?? 0) == 0 ? FirstRoomTurns : RoomTurns) * Paths.FullMoves(u);
             foreach (var kv in walks.Cost.Where((kv) => kv.Value <= most).OrderBy((kv) => kv.Value).ThenBy((kv) => kv.Key))
             {
                 if (!known.TryGetValue(kv.Key, out var room))

@@ -527,8 +527,25 @@ namespace Bastion.Engine.Tests
             Assert.Equal("26 de noviembre, 18:30", Lore.SavesText.When(new System.DateTime(2026, 11, 26, 18, 30, 0), new System.DateTime(2026, 11, 28, 1, 0, 0)));
             Assert.Equal("31 de diciembre de 2026, 23:59", Lore.SavesText.When(new System.DateTime(2026, 12, 31, 23, 59, 0), new System.DateTime(2027, 1, 2, 10, 0, 0)));
             Assert.Equal("¿Borrar «Arturo y Ana»?", Lore.SavesText.DeleteTitle("Arturo y Ana"));
-            Assert.Equal("Ya hay 5 partidas guardadas en solitario. Borra una para empezar otra.", Lore.SavesText.Full(false));
-            Assert.Equal("Ya hay 5 partidas guardadas en multijugador. Borra una para empezar otra.", Lore.SavesText.Full(true));
+            // J02 (5/12, cuadro 232): back to the base with two players, one proposal and one answer.
+            Assert.Equal("Seguir la expedición", Lore.ExpeditionText.Stay);
+            Assert.Equal("Proponer volver", Lore.HomeVoteText.Propose);
+            Assert.Equal("Esperando respuesta", Lore.HomeVoteText.Waiting);
+            Assert.Equal("Ana propone volver.", Lore.HomeVoteText.Asked("Ana"));
+            Assert.Equal("Si no contesta, seguís en 0:25", Lore.HomeVoteText.Clock("0:25", true));
+            Assert.Equal("Sin respuesta, seguís en 0:25", Lore.HomeVoteText.Clock("0:25", false));
+            Assert.Equal("Ana prefiere seguir la expedición.", Lore.HomeVoteText.Refused("Ana"));
+            Assert.Equal("Sin respuesta: seguís la expedición.", Lore.HomeVoteText.Expired);
+            Assert.Equal("Volviendo a la base…", Lore.HomeVoteText.Going);
+            Assert.Equal("No se ha podido volver a la base.", Lore.HomeVoteText.Failed);
+            Assert.Equal("Reintentar", Lore.HomeVoteText.Retry);
+            // N4 (5/12): asking the one who paused to go on.
+            Assert.Equal("Pedir que siga", Lore.PauseText.Ask);
+            Assert.Equal("Ana pide seguir.", Lore.PauseText.AskedBy("Ana"));
+            Assert.Equal("El otro jugador pide seguir.", Lore.PauseText.AskedBy(null));
+            Assert.Equal("Turno de Ana: la partida no se para.", Lore.PauseText.Running("Ana"));
+            Assert.Equal("Ya hay 5 partidas de un jugador guardadas. Borra una para empezar otra.", Lore.SavesText.Full(false));
+            Assert.Equal("Ya hay 5 partidas de multijugador guardadas. Borra una para empezar otra.", Lore.SavesText.Full(true));
             Assert.Equal("Controles", Lore.SettingsText.TabControls);
             // 0.14.25: with the finger the tab lists gestures, not keys.
             Assert.Equal("Solo para consultar: no se pueden cambiar.", Lore.SettingsText.ControlsAbout);
@@ -3187,7 +3204,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Abatid a todo lo que haya. Se gana sin volver a La Lata. Irse antes en La Lata es retirarse: la parada se supera sin la recompensa.", Lore.StageLine(NodeKinds.Elimination));
             Assert.Equal("Quien acaba de unirse al Bastion, con un cuchillo.", Lore.Glossary["Recluta"]);
             Assert.Equal("Para comprar casillas del tablero. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 2; uno más si nadie os ha descubierto, y otro si la escuadra suma 8 bajas o más.", Lore.Glossary["Puntos de habilidad"]);
-            Assert.Equal("Para subir la característica que elijas, fuera del combate. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 5, y 2 más si no ha caído nadie. Cada punto en una característica sube menos que el anterior.", Lore.Glossary["Puntos de característica"]);
+            Assert.Equal("Para subir las características fuera del combate: todas menos la salud, el movimiento, las acciones y el blindaje. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 5, y 2 más si no ha caído nadie. Cuanto más alta está una característica, más puntos pide.", Lore.Glossary["Puntos de característica"]);
             Assert.False(Lore.Glossary.ContainsKey("Barras"));
             Assert.Equal("Las habilidades de cada soldado, alrededor de su Instinto, como una diana. Se compran con puntos de habilidad, al lado de una que ya tenga. Cuestan más cuanto más lejos del centro: 1 punto en los dos primeros anillos, 2 en los tres siguientes y 3 en los dos últimos.", Lore.Glossary["Tablero"]);
             Assert.Equal("Cuenta los puntos gastados en el tablero: un rango cada 10 (Novato, Fogueado, Curtido, Veterano y Superviviente). Cada rango da +10 de voluntad, y desde Veterano hay una tercera acción por turno.", Lore.Glossary["Veteranía"]);
@@ -3260,6 +3277,15 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Ana registra la estantería: cajas de tornillos y cinta americana (+12 §).", Lore.SearchLine("Ana", SearchPieces.Shelving, new Loot { Supplies = 12 }, 0));
             Assert.Equal("Ana registra la estantería. Está vacía.", Lore.SearchLine("Ana", SearchPieces.Shelving, null, 0));
             Assert.Equal("Registra una estantería que tengas al lado. Puede haber suministros, un cargador, algo para el cinturón o un accesorio de arma, o nada. Hace un poco de ruido.", Lore.SearchEffect(SearchPieces.Shelving));
+            // J03 (Arturo, 5/12): the vending machines, the street's and a police station's.
+            foreach (var machine in new[] { SearchPieces.Vending, SearchPieces.PoliceVending })
+            {
+                Assert.Equal("Abrir la máquina expendedora", Lore.BoxTitle(machine));
+                Assert.Equal("Ana abre la máquina expendedora: monedas y latas de refresco (+12 §).", Lore.SearchLine("Ana", machine, new Loot { Supplies = 12 }, 0));
+                Assert.Equal("Ana abre la máquina expendedora: barritas de cereales y latas de refresco (+9 §).", Lore.SearchLine("Ana", machine, new Loot { Supplies = 9 }, 3));
+                Assert.Equal("Ana abre la máquina expendedora. Está vacía.", Lore.SearchLine("Ana", machine, null, 0));
+                Assert.Equal("Abre una máquina expendedora que tengas al lado. Da siempre suministros. Hace un poco de ruido.", Lore.SearchEffect(machine));
+            }
             Assert.Equal("Ana le pone el silenciador a la pistola.", Lore.ModMovedLine("Ana", WeaponModIds.Silencer, FoundWeaponIds.Pistol, true));
             Assert.Equal("Ana le quita la mira al fusil de asalto.", Lore.ModMovedLine("Ana", WeaponModIds.Scope, FoundWeaponIds.AssaultRifle, false));
             // Note 12 (28/11): the walk cut short.
@@ -3281,23 +3307,23 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Difícil", Lore.GameLevelText.NameOf(null));
             Assert.Equal("Supervivencia", Lore.GameLevelText.NameOf(LevelIds.Survival));
             Assert.Equal("Menos muertos, una horda más lenta y más suministros.", Lore.GameLevelText.Lines[LevelIds.Easy]);
-            Assert.Equal("Más muertos, una horda más rápida y menos suministros. Las heridas no se curan al volver a la base: solo en un Refugio, con medicinas o con «Curas en el camino».", Lore.GameLevelText.Lines[LevelIds.Survival]);
+            Assert.Equal("Más muertos, una horda más rápida y menos suministros. Las heridas no se curan al volver a la base: solo en un Refugio, con medicinas, con botiquines o con «Curas en el camino».", Lore.GameLevelText.Lines[LevelIds.Survival]);
             Assert.Contains($"«{Lore.UpgradeNames[UpgradeIds.Mend]}»", Lore.GameLevelText.Lines[LevelIds.Survival]);
             Assert.Equal("No queda ningún soldado vivo, ni en la base. La partida está perdida.", RunTexts.GameLost);
             Assert.Equal("No te quedan soldados. Al partir, mandas en la mitad de la escuadra de Ana.", Lore.LostText.NoneOfYourOwn("Ana", true));
             Assert.Equal("No te quedan soldados. Puedes sacar a los de Ana y mandarlos mientras no esté.", Lore.LostText.NoneOfYourOwn("Ana", false));
             Assert.Equal("No te quedan soldados. Ana sale con uno solo, así que miras la expedición. Cuando rescate a alguien, mandarás en la mitad de su escuadra.", Lore.LostText.NoneOfYourOwn("Ana", true, 1));
-            Assert.Equal("Herido: sale con 5 de 8 de salud. Se cura en un Refugio o con medicinas.", Lore.WoundsText.Hurt(5, 8));
+            Assert.Equal("Herido: sale con 5 de 8 de salud. Se cura en un Refugio, con medicinas o con botiquines.", Lore.WoundsText.Hurt(5, 8));
             Assert.Equal(49, Lore.Glossary.Count);
             Assert.DoesNotContain(Lore.MoveText.Rules, (r) => r.Contains("Forma física"));
             // M7 (cuadro 140) and M6 (23/11).
             Assert.Equal("Iker no se queda: en el Bastion ya no caben más soldados.", RunTexts.SurvivorNoRoom("Iker"));
-            Assert.Equal("Te dan menos veces. −10 a la puntería de quien te ataca.", Lore.GuardText.Defense(10));
-            Assert.Equal("Te dan más veces. +5 a la puntería de quien te ataca.", Lore.GuardText.Defense(-5));
+            Assert.Equal("Te dan menos veces. {+−10 a la puntería} de quien te ataca.", Lore.GuardText.Defense(10));
+            Assert.Equal("Te dan más veces. {-+5 a la puntería} de quien te ataca.", Lore.GuardText.Defense(-5));
             Assert.Equal("Sin esquiva propia: cuentan la cobertura y «Cubrirse».", Lore.GuardText.Defense(0));
             Assert.Equal("Te duele menos. Cada golpe que te dan hace un 20 % menos de daño.", Lore.GuardText.Dodge(20));
             Assert.Equal("Sin defensa: se gana con los puntos de característica y en el tablero.", Lore.GuardText.Dodge(0));
-            Assert.Equal("Cada golpe te hace menos daño. −1 de daño a cada golpe que te llega.", Lore.GuardText.Armor(1));
+            Assert.Equal("Cada golpe te hace menos daño. {+−1 de daño} a cada golpe que te llega.", Lore.GuardText.Armor(1));
             Assert.Equal("Sin blindaje: lo dan los chalecos.", Lore.GuardText.Armor(0));
             Assert.Equal("Valen contra disparos, golpes y mordiscos; la defensa, también contra explosiones. No contra el fuego ni las caídas.", Lore.GuardText.Against);
             // 0.14.23: the sheet's helps, a line each (Lore.StatText).
@@ -3308,8 +3334,8 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Te duele menos: cada golpe que te dan hace ese % menos de daño, después del blindaje. También las explosiones; el fuego y las caídas, no. Como mucho, 75 %.", Lore.StatText.Help[StatIds.Guard]);
             Assert.Equal("Protege del grito del Chillón: con más voluntad, es menos probable que te desoriente o te asuste.", Lore.StatText.Help[StatIds.Will]);
             Assert.Equal("Cuando un registro encuentra algo, probabilidad de encontrar algo más.", Lore.StatText.Help[StatIds.Luck]);
-            Assert.Equal("La salud más alta del soldado. Si llega a 0, cae.", Lore.StatText.Help[StatIds.Hp]);
-            Assert.Equal("Puntos de movimiento de cada turno: cada casilla cuesta uno. Moverse no gasta acciones.", Lore.StatText.Help[StatIds.Move]);
+            Assert.Equal("La salud más alta del soldado. Si llega a 0, cae. No se sube con puntos: solo con habilidades.", Lore.StatText.Help[StatIds.Hp]);
+            Assert.Equal("Puntos de movimiento de cada turno: cada casilla cuesta uno. Moverse no gasta acciones. No se sube con puntos: solo con habilidades.", Lore.StatText.Help[StatIds.Move]);
             Assert.Equal("Acciones de cada turno: 2, y 3 desde Veterano. No se suben con puntos.", Lore.StatText.Help["ap"]);
             Assert.Equal("Resta su número al daño de cada golpe. Solo lo dan los chalecos: 1, y 2 el de placas.", Lore.StatText.Help["armor"]);
             Assert.Equal(StatIds.All.Count + 2, Lore.StatText.Help.Count);
@@ -3320,9 +3346,9 @@ namespace Bastion.Engine.Tests
             Assert.Equal("La escuadra suma 9 bajas: +1 punto de habilidad a cada uno.", Characteristics.Texts.Kills(9));
             Assert.Equal("Nadie os ha descubierto: +1 punto de habilidad a cada uno.", Characteristics.Texts.Unseen);
             Assert.Equal("No ha caído nadie: +2 puntos de característica a cada uno.", Characteristics.Texts.NoneFell);
-            Assert.Equal("Te dan menos veces. Con esquiva 10, −10 a la puntería de quien te ataca.", Lore.Glossary["Esquiva"]);
+            Assert.Equal("Te dan menos veces. Con esquiva 10, {+−10 a la puntería} de quien te ataca.", Lore.Glossary["Esquiva"]);
             Assert.Equal("Te duele menos. Con defensa 20 %, cada golpe que te dan hace un 20 % menos de daño.", Lore.Glossary["Defensa"]);
-            Assert.Equal("Cada golpe te hace menos daño. Con blindaje 1, −1 de daño a cada golpe que te llega.", Lore.Glossary["Blindaje"]);
+            Assert.Equal("Cada golpe te hace menos daño. Con blindaje 1, {+−1 de daño} a cada golpe que te llega.", Lore.Glossary["Blindaje"]);
             Assert.False(Lore.Glossary.ContainsKey("Rozadura"));
             Assert.Equal("Un muerto del tamaño de dos.", Lore.EnemyFiles[TemplateIds.Brute].What);
             Assert.All(TemplateIds.All, (t) => Assert.True(!Content.Templates[t].Undead || Lore.EnemyFiles.ContainsKey(t), t));
@@ -3356,9 +3382,9 @@ namespace Bastion.Engine.Tests
             // The five belt items of the expeditions (Gameplay, 18/11): their uses from ItemDef.Charges, from the belt.
             Assert.Equal("Dos lanzamientos. Daña a todos en el área y abre boquetes en las paredes. Se lanza desde el cinturón.", Lore.ItemLine(ItemIds.FragGrenade));
             Assert.Equal("Dos lanzamientos. Donde cae, arde un cuadrado de 3×3 casillas durante 2 turnos. Se lanza desde el cinturón.", Lore.ItemLine(ItemIds.Molotov));
-            Assert.Equal("Dos usos. Cura 4 de salud a uno mismo o a un compañero de al lado. Se usa desde el cinturón.", Lore.ItemLine(ItemIds.FirstAid));
+            Assert.Equal("Dos usos. Cura 4 de salud a uno mismo o a un compañero de al lado. Se usa desde el cinturón. Entre paradas, cura 8 y se gasta.", Lore.ItemLine(ItemIds.FirstAid));
             Assert.Equal("Un lanzamiento. Humo durante 2 turnos. Nadie ve a través, ni desde fuera ni desde dentro, salvo a quien tiene al lado. Disparar a quien está dentro: −20 a la puntería. Se lanza desde el cinturón.", Lore.ItemLine(ItemIds.SmokeGrenade));
-            Assert.Equal("Un lanzamiento. Desorienta a los enemigos de la zona: −20 de puntería. No hace daño. Se lanza desde el cinturón.", Lore.ItemLine(ItemIds.Flashbang));
+            Assert.Equal("Un lanzamiento. Desorienta a los enemigos de la zona: {+−20 de puntería}. No hace daño. Se lanza desde el cinturón.", Lore.ItemLine(ItemIds.Flashbang));
             Assert.Null(Lore.ItemLine(ItemIds.TracerRounds));
             // T8 (Arturo, 18/11): «Salir» looked like quitting the game.
             Assert.Equal("Partir", Lore.ExpeditionText.Start);
@@ -3520,7 +3546,6 @@ namespace Bastion.Engine.Tests
             // G22 (cuadro 72): back to the base only from a Refugio or once the chapter is beaten.
             Assert.Equal("Un sitio seguro para descansar: todos se curan del todo. Desde aquí se puede volver a la base.", Lore.StageLine(NodeKinds.Refuge));
             Assert.Equal("Solo se vuelve a la base desde un Refugio o al superar el capítulo.", RunTexts.EndFromRefuge);
-            Assert.Equal("Se vuelve a la base desde un Refugio o al superar el capítulo.", Lore.ExpeditionText.ReturnWhere);
             Assert.Equal("Aguantad hasta que llegue La Lata, en el turno 8. Llegan oleadas, cada vez mayores.", Lore.StageLine(NodeKinds.Hold, holdTurns: 8));
             Assert.Equal("Un Acorazado y su grupo guardan la mejor caja del capítulo.", Lore.StageLine(NodeKinds.Elite, guard: TemplateIds.Mec));
             // The special maps (H9, Arturo 17/11): their line under «Sitio:» on the sheet; nothing for the six places of always.
@@ -3581,18 +3606,18 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Quien se une al Bastion llega con 1 punto de habilidad y 1 de característica por gastar.", Lore.UpgradeLine(UpgradeIds.Training, level: 1));
             Assert.Equal("Quien se une al Bastion llega con 3 puntos de habilidad y 3 de característica por gastar.", Lore.UpgradeLine(UpgradeIds.Training, level: 3));
             Assert.Equal("Desde un Trueque también se puede volver a la base, no solo desde un Refugio.", Lore.UpgradeLine(UpgradeIds.Route));
-            Assert.Equal("No llegan zombis durante los dos primeros turnos: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.", Lore.UpgradeLine(UpgradeIds.Engine, level: 1));
-            Assert.Equal("No llegan zombis durante los dos primeros turnos", Lore.EngineShort(1));
+            Assert.Equal("La Lata no hace ruido al llegar. Durante los dos primeros turnos no llegan zombis: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.", Lore.UpgradeLine(UpgradeIds.Engine, level: 1));
+            Assert.Equal("La Lata no hace ruido al llegar, y no llegan zombis los dos primeros turnos", Lore.EngineShort(1));
+            Assert.Equal("La Lata ha hecho ruido al llegar. Los muertos que lo han oído vienen hacia ella.", Lore.ExpeditionText.ArrivalNoise);
             Assert.Equal("No llegan zombis durante los cuatro primeros turnos (antes, dos)", Lore.EngineShort(2));
             Assert.Equal("Se ve una parada más del camino.", Lore.UpgradeLine(UpgradeIds.Sight, level: 1));
             Assert.Equal("Se ve otra parada más del camino, y en el mapa salen los avisos de todas las paradas del capítulo (de noche, mal tiempo, horda despierta), también de las que aún son «?».", Lore.UpgradeLine(UpgradeIds.Sight, level: 2));
-            Assert.Equal("No llegan zombis durante los cuatro primeros turnos: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.", Lore.UpgradeLine(UpgradeIds.Engine, level: 2));
+            Assert.Equal("La Lata no hace ruido al llegar. Durante los cuatro primeros turnos no llegan zombis: ni los de cada turno ni los que trae el ruido. Los que ya están en el mapa siguen ahí.", Lore.UpgradeLine(UpgradeIds.Engine, level: 2));
             Assert.Equal("Al volver de cada expedición, el almacén recibe 50 §, aunque haya ido mal.", Lore.UpgradeLine(UpgradeIds.Garden, level: 2));
             Assert.Equal("En el mapa se ven los avisos de todas las paradas del capítulo (de noche, mal tiempo, horda despierta), también de las que aún son «?», y una parada más del camino.", Lore.UpgradeLine(UpgradeIds.Radio));
             Assert.Equal("Cada soldado sale de la base con un botiquín en el cinturón, si no lleva ya uno y hay sitio. No se puede cambiar.", Lore.UpgradeLine(UpgradeIds.Kit, level: 1));
             Assert.Equal("Cada soldado sale también con un cóctel molotov en el cinturón, si no lleva ya uno y hay sitio. No se puede cambiar.", Lore.UpgradeLine(UpgradeIds.Kit, level: 2));
             Assert.Equal("Solo se vuelve a la base desde un Refugio o un Trueque, o al superar el capítulo.", RunTexts.EndFromRefugeOrTrade);
-            Assert.Equal("Se vuelve a la base desde un Refugio o un Trueque, o al superar el capítulo.", Lore.ExpeditionText.ReturnWhereRoute);
             Assert.Equal("El huerto deja 25 § en el almacén.", RunTexts.Garden(25));
             Assert.Equal("El huerto no deja nada: el almacén está lleno.", RunTexts.Garden(0));
             // The next three (0.14.10): Baúl de La Lata, Taller and Chatarrero.

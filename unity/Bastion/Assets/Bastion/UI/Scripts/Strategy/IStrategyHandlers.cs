@@ -69,6 +69,8 @@ namespace Bastion.UI.Strategy
 
         // The runs (H1): a stage of the map to go to (a vote with two), and back to the base, which ends the expedition.
         void OnNode(string id);
+        /// <summary>A stage picked on the map (its card open), or none (null): for the partner's map (N10), not an order.</summary>
+        void OnNodePicked(string id);
         void OnEndRun();
         /// <summary>The Trueque: a ware, into the chosen soldier's pack; «Seguir» from a stop (with two, once both ask).</summary>
         void OnBuy(string ware);
@@ -89,6 +91,7 @@ namespace Bastion.UI.Strategy
         public static readonly NoStrategyHandlers Instance = new NoStrategyHandlers();
         public void OnTab(string view) { }
         public void OnNode(string id) { }
+        public void OnNodePicked(string id) { }
         public void OnEndRun() { }
         public void OnBuy(string ware) { }
         public void OnSell(string gear) { }
@@ -131,6 +134,7 @@ namespace Bastion.UI.Strategy
         public IStrategyHandlers Target = NoStrategyHandlers.Instance;
         public void OnTab(string view) => Target.OnTab(view);
         public void OnNode(string id) => Target.OnNode(id);
+        public void OnNodePicked(string id) => Target.OnNodePicked(id);
         public void OnEndRun() => Target.OnEndRun();
         public void OnBuy(string ware) => Target.OnBuy(ware);
         public void OnSell(string gear) => Target.OnSell(gear);

@@ -160,7 +160,12 @@ namespace Bastion.UI.Strategy
         public string Level;
         /// <summary>High on the screen, under the top bar, the veil lighter: the claro's soldiers in sight under it (the premise, R21).</summary>
         public bool High;
+        /// <summary>The proposal's clock under the text, as on the plate (J02: going back to the base, the window of each).</summary>
+        public bool Clock;
     }
+
+    /// <summary>J02's windows (StrategyPresenter.HomeVote): who proposed, the other, both said yes, it didn't go.</summary>
+    public enum HomeStep { Waiting, Asked, Going, Failed }
 
     [Serializable]
     public sealed class OptionView

@@ -545,8 +545,10 @@ namespace Bastion.UI.Hud
 
         /// <summary>The game's menu opened on its first page with `v`, or closed.</summary>
         public void ToggleMenu(GameMenuView v) => menu.Toggle(v);
-        /// <summary>The partner's menu open: the battle dimmed under a card saying so; null, gone.</summary>
-        public void SetPause(string line, string sub) => menu?.SetPause(line, sub);
+        /// <summary>The partner's menu open: the battle dimmed under a card saying so, with «Pedir que siga» (`ask`); null, gone.</summary>
+        public void SetPause(string line, string sub, System.Action ask = null) => menu?.SetPause(line, sub, ask);
+        /// <summary>N4: over this player's open menu, the partner asking to go on; null, gone.</summary>
+        public void SetAsked(string line) => menu?.SetAsked(line);
         public void CloseMenu() => menu.Close();
 
         /// <summary>The open menu on a page (main, settings, controls): for the labs.</summary>

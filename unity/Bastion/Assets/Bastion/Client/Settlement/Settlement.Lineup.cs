@@ -86,6 +86,8 @@ namespace Bastion.Client
             /// </summary>
             public int seat = -1;
             public float mounted = -1;
+            /// <summary>Its rucksack off: the rider with one getting on behind it (Ride, as UnitViews.Ride).</summary>
+            public bool packOff;
             public Vector3 mountFrom;
             public Quaternion mountTurn;
         }
@@ -230,7 +232,7 @@ namespace Bastion.Client
         {
             var look = s.Appearance;
             string named = look == null || string.IsNullOrEmpty(look.Sex) ? Content.SexOfName(s.Name) : null;
-            var dress = Dress.Of(look, s.Id, named);
+            var dress = Dress.Of(look, s.Id, named).Wearing(Worn.Of(s));
             GameObject figure;
             try
             {

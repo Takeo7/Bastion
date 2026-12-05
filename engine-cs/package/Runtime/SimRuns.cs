@@ -415,6 +415,19 @@ namespace Bastion.Engine
             return s.Run != null && m.Seats != null && m.EvacZone.Count > 0 && m.EvacDone != true && !(m.HoldUntil != null && s.Turn < m.HoldUntil);
         }
 
+        /// <summary>
+        /// N19 (Arturo, cuadro 236): the turn a run's La Lata leaves from while it may not yet, null once it may (and outside
+        /// the runs): Runs.LataLeavesFrom, an Asedio's when it comes (MissionState.HoldUntil) as ever. Till then a call to go
+        /// is refused (EvacCommand) and everyone in it waits for it (CheckOutcome: it goes by itself as that turn begins).
+        /// For UI's button and its help.
+        /// </summary>
+        public static int? LataLeavesOn(GameState s)
+        {
+            if (s.Run == null) return null;
+            var from = Math.Max(s.Mission.HoldUntil ?? 0, Runs.LataLeavesFrom);
+            return s.Turn < from ? from : (int?)null;
+        }
+
         /// <summary>La Lata's seats nobody is in yet (T24): MissionState.Seats less who is aboard (Unit.Aboard). Null without seats.</summary>
         public static int? SeatsFree(GameState s)
         {

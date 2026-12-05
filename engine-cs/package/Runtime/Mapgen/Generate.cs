@@ -214,7 +214,13 @@ namespace Bastion.Engine
                 // somewhere between the squad and the objective. An expedition's normal node (EvacNear), near the squad: on a
                 // way out if one is near, else carved near (Mapgen.NearEvac), else as any other.
                 (List<Vec2> Zone, BusPlace Bus)? evac = null;
-                if (opts.EvacNear == true)
+                // N19 (GenOptions.EvacAtEntry): where the squad comes in, on a way out or carved there; else near, as EvacNear.
+                if (opts.EvacAtEntry == true)
+                {
+                    evac = AvenueEvac(c, objRect, new Rng(opts.Seed ^ 0x6576), false, true, true) ?? AvenueEvac(c, objRect, new Rng(opts.Seed ^ 0x6577), true, true, true);
+                    if (evac == null) evacZone = EntryEvac(c);
+                }
+                if ((opts.EvacNear == true || opts.EvacAtEntry == true) && evac == null && evacZone.Count == 0)
                 {
                     evac = AvenueEvac(c, objRect, new Rng(opts.Seed ^ 0x6576), false, true) ?? AvenueEvac(c, objRect, new Rng(opts.Seed ^ 0x6577), true, true);
                     if (evac == null) evacZone = NearEvac(c);
@@ -238,12 +244,14 @@ namespace Bastion.Engine
                 if (site == Sites.Hospital || site == Sites.Offices || site == Sites.Shed || site == Sites.Police || site == Sites.Plaza || site == Sites.Camping) c.BusLength = c.BusDrawn = TownBus[1];
                 if (site == Sites.Hospital) evacZone = HospitalEvac(c);
                 else if (site == Sites.Offices || site == Sites.Shed || site == Sites.Police) evacZone = StripEvac(c, site == Sites.Shed ? ShedStrip : site == Sites.Police ? PoliceStrip : OfficesStrip);
-                else if (site == Sites.Plaza) evacZone = PlazaEvac(c);
+                // N19 (GenOptions.EvacAtEntry): anywhere else, where the squad comes in first; then the place's own.
+                else if (opts.EvacAtEntry == true) evacZone = EntryEvac(c);
+                if (evacZone.Count == 0 && site == Sites.Plaza) evacZone = PlazaEvac(c);
                 // Saqueadores at the camping (G23.5): La Lata near where the squad comes in, not by the turning place beside the
                 // military area (Red's R15, 20/11: the way out passed before the camp and woke it every time).
-                else if (site == Sites.Camping) evacZone = opts.Camp == true ? CampingNearEvac(c) : CampingEvac(c);
+                else if (evacZone.Count == 0 && site == Sites.Camping) evacZone = opts.Camp == true ? CampingNearEvac(c) : CampingEvac(c);
                 if (site == Sites.Camping && opts.Camp == true && evacZone.Count == 0) evacZone = CampingEvac(c);
-                if (opts.EvacNear == true && evacZone.Count == 0) evacZone = NearEvac(c);
+                if ((opts.EvacNear == true || opts.EvacAtEntry == true) && evacZone.Count == 0) evacZone = NearEvac(c);
                 // In a facility entered from the apron the evac is inside the fence (a yard by the far wall).
                 var top = compound != null && !compound.Value.Inside ? FacilityInside : 0;
                 var corner = V(W - 1, top);
@@ -263,7 +271,9 @@ namespace Bastion.Engine
             if (TidyObjects(c)) reach = Flood(c, startTile);
             if (c.Frame.Count > 0) SealPockets(c, reach);
             var taken = new JsSet<int>();
-            bool Standable(Vec2 p) => c.In(p.X, p.Y) && reach.Has(c.I(p.X, p.Y)) && Grid.CanStandOn(c.Get(p.X, p.Y)) && !taken.Has(c.I(p.X, p.Y));
+            // N19: nobody on La Lata's tiles where it waits at the entry (Canvas.BusClear): the squad comes in beside it.
+            bool Standable(Vec2 p) => c.In(p.X, p.Y) && reach.Has(c.I(p.X, p.Y)) && Grid.CanStandOn(c.Get(p.X, p.Y)) && !taken.Has(c.I(p.X, p.Y))
+                && !(c.BusClear && evacZone.Any((z) => z.X == p.X && z.Y == p.Y));
 
             // Squad: the tiles closest to where it comes in (the corner, or a town's way in), none side by side with another:
             // packed shoulder to shoulder, the one in the middle had nowhere to step (nobody walks through anybody since 0.8.0,

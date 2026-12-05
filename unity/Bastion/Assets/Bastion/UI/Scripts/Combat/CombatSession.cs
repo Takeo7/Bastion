@@ -161,6 +161,9 @@ namespace Bastion.UI.Combat
                 case PartnerPlanMessage plan:
                     control.PartnerPlan(plan.Slot, plan.Unit, plan.Tile);
                     break;
+                case ResumeAskedMessage asked:
+                    control.ResumeAsked(asked.Name);
+                    break;
                 case PartnerPingMessage ping:
                     control.OnPing(ping.Slot, ping.Tile, ping.Kind, ping.To);
                     break;
@@ -368,7 +371,7 @@ namespace Bastion.UI.Combat
                 while (App.AppFlow.WindowShown) await Awaitable.NextFrameAsync(destroyCancellationToken);
                 var s = control.State;
                 if (s == null || s.Outcome != null) return;
-                player.TurnStamp(s.ActiveTeam, s.Command, s.Concealed);
+                player.TurnStamp(s.ActiveTeam, s.Command, s.Concealed, s.Turn);
                 control.Intro();
             }
             catch (OperationCanceledException)

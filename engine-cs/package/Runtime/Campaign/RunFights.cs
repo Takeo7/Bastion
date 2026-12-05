@@ -242,6 +242,9 @@ namespace Bastion.Engine
             // from the next seed, MapRetries at most. Looked at once La Lata's zone is by its doors (SeatZone): a door's tile
             // may be walled in where the zone drawn first wasn't (Red, R2 of 23/11: a camping's van among the trees).
             GameState state = null!;
+            // N19 (Arturo, 5/12: «donde apareces ahí está la lata también»): La Lata where the squad comes in, but in a Travesía
+            // (its other end is the stage) and Separados (between the two groups): ENTREGA-0.14.26-lata-gameplay.md, 2A.
+            var entry = node.Kind != NodeKinds.Crossing && node.Kind != NodeKinds.Split;
             for (var attempt = 0; ; attempt++)
             {
                 state = Setup.CreateMission(new MissionOptions
@@ -279,6 +282,7 @@ namespace Bastion.Engine
                     // (R1 of 20/11, rifles, 4 seats: out 0–33 % with La Lata far, 73–87 % near; the Saqueo, 93–100 %).
                     // Evacuación's too (G23.6): the squad goes out for the civilians, and they walk back to it.
                     EvacNear = node.Kind == NodeKinds.Normal || node.Kind == NodeKinds.Split || node.Kind == NodeKinds.Raiders || node.Kind == NodeKinds.Evacuation || node.Kind == NodeKinds.Charges ? true : (bool?)null,
+                    EvacAtEntry = entry ? true : (bool?)null,
                     // Saqueadores (G23.5): the camp of the living on the map.
                     Raiders = node.Kind == NodeKinds.Raiders ? true : (bool?)null,
                     // N9: the game's level's lone dead.
@@ -288,6 +292,13 @@ namespace Bastion.Engine
                 });
                 // As many tiles to get out by as La Lata has seats, by its doors (T21, Arturo 18/11).
                 SeatZone(state);
+                // N19: an Evacuación's La Lata where the squad comes in only with Setup.Civilians buildings for them in reach
+                // of it (a roadside's lie along the road, 60–90 tiles off one end); else, on the same map, where it was.
+                if (entry && node.Kind == NodeKinds.Evacuation && Setup.CivilianHouses(state, CiviliansRng(node)) < Setup.Civilians)
+                {
+                    entry = false;
+                    continue;
+                }
                 if ((state.Mission.EvacZone.Count > 0 && Paths.Cut(state).Count == 0) || attempt >= MapRetries) break;
                 map = RunMap.MapOf(new RunNode { Kind = node.Kind, Site = node.Site, Seed = unchecked((node.Seed ?? 0) + (attempt + 1) * 7919) })!;
             }
@@ -303,7 +314,7 @@ namespace Bastion.Engine
             // and off the way to them and back.
             if (rescue && state.Mission.Survivor != null) Setup.SurvivorClear(state, new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0x5c1ea))));
             // Evacuación (G23.6): its civilians hidden in buildings, each in its circle.
-            if (node.Kind == NodeKinds.Evacuation) Setup.PlaceCivilians(state, new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0xc1b1))), node.Seed ?? 0);
+            if (node.Kind == NodeKinds.Evacuation) Setup.PlaceCivilians(state, CiviliansRng(node), node.Seed ?? 0);
             // Saqueadores (G23.5): the camp's guards at their posts and its stash, the dead kept off it.
             if (node.Kind == NodeKinds.Raiders) Setup.PlaceCamp(state, difficulty, new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0xca4e))));
             // One in RunMap.LooseOdds of the other fights, a survivor loose on the map, unmarked (N2, Arturo 17/11).
@@ -333,6 +344,18 @@ namespace Bastion.Engine
             // Motor afinado (cuadro 165): the horde later.
             var engine = Level(c, UpgradeIds.Engine);
             if (engine > 0) state.Mission.HordeFrom = EngineHordeFrom[Math.Min(engine, EngineHordeFrom.Count) - 1];
+            // N19 (Arturo, 5/12): La Lata's noise coming in with the squad; none with the Motor silencioso («si tienes motor
+            // silencioso no hace ruido al llegar»), nor in a Travesía, where it waits at the other end.
+            if (engine == 0 && node.Kind != NodeKinds.Crossing) Setup.ArrivalHeard(state, ArrivalNoise);
+            // J07 (cuadro 232): with two, who opens the first turn by turns from one fight of the expedition to the next, the
+            // first fight's the first player's; the command to them if they have soldiers on the field (else as Setup put it).
+            if (c.Players.Count > 1 && c.Run != null)
+            {
+                var fought = c.Run.Path.Count((id) => RunMap.Node(c.Run, id) is RunNode n && RunMap.IsFight(n.Kind)) - 1;
+                var opener = c.Players.OrderBy((p) => p).ElementAt(Math.Max(0, fought) % 2);
+                state.Mission.Opener = opener;
+                if (Rules.Fielded(state, opener)) state.Command = opener;
+            }
             // La Camilla (cuadros 164 and 165): ready while not spent in this expedition.
             if (Level(c, UpgradeIds.Stretcher) > 0 && c.Run?.StretcherUsed != true) state.Mission.Stretcher = true;
             return (state, name);
@@ -423,6 +446,9 @@ namespace Bastion.Engine
             DecorKinds.Wire, DecorKinds.Crates, DecorKinds.Barricade, DecorKinds.Pallets, DecorKinds.Drums, DecorKinds.Rubble, DecorKinds.Pylon,
         };
 
+        /// <summary>Evacuación's civilians' own draw, by the node's seed (Setup.PlaceCivilians).</summary>
+        private static Rng CiviliansRng(RunNode node) => new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0xc1b1)));
+
         /// <summary>
         /// La Lata's zone cut to its seats (T21, Arturo 18/11: «solo la cantidad de huecos que hay y que estén donde
         /// corresponda con el vehículo, de sus puertas»): MissionState.Seats tiles, by its doors as drawn (DoorsOf), the
@@ -464,8 +490,9 @@ namespace Bastion.Engine
             var lean = m.EvacZone.Average((t) => (t.X - cx) * o.X + (t.Y - cy) * o.Y);
             var side = lean < 0 ? -1 : 1;
             var chosen = new List<Vec2>();
+            // (Nor stood on: N19, La Lata where the squad comes in, the squad by its doors.)
             bool Free(Vec2 p) => Grid.InBounds(s, p.X, p.Y) && !bus.Tiles.Any((t) => t.X == p.X && t.Y == p.Y) && !chosen.Any((t) => t.X == p.X && t.Y == p.Y)
-                && Flights.CanPlaceAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 });
+                && Flights.CanPlaceAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 }) && Grid.UnitAt(s, new Pos { X = p.X, Y = p.Y, Z = 0 }) == null;
             // Against the vehicle or a tile of the zone already chosen (any of the eight ways).
             bool Next(Vec2 a, Vec2 b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) == 1;
             bool Touches(Vec2 p) => bus.Tiles.Any((t) => Next(t, p)) || chosen.Any((t) => Next(t, p));

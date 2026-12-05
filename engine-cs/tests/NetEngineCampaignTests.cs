@@ -253,6 +253,102 @@ namespace Bastion.Engine.Tests
             Assert.NotNull(CampaignSent(ana)["run"]);
         }
 
+        /// <summary>Ana and Pepe at a Refuge of a run (RunsHelpers.GoTo), from a save: the room opened on it, both in their seats.</summary>
+        private static (MemoryEnd ana, MemoryEnd pepe) AtARefuge(Host host)
+        {
+            var c = RunsHelpers.Two();
+            RunsHelpers.GoTo(c, NodeKinds.Refuge);
+            Assert.Null(Runs.Refusal(c, new EndRunAction(), RunsHelpers.Both));
+            Directory.CreateDirectory(host.Dir);
+            var save = new JObject
+            {
+                ["version"] = 6,
+                ["seats"] = new JArray(new JObject { ["slot"] = 0, ["name"] = "Ana", ["token"] = "ficha-0" }, new JObject { ["slot"] = 1, ["name"] = "Pepe", ["token"] = "ficha-1" }),
+                ["phase"] = "base",
+                ["mode"] = "campaign",
+                ["campaign"] = JObject.Parse(Json.Write(c)),
+                ["resultApplied"] = false,
+                ["rng"] = new JArray(1, 2, 3, 4),
+            };
+            File.WriteAllText(host.SavePath, save.ToString());
+            host.Room = host.Make();
+            var ana = host.Join("Ana", "ficha-0");
+            var pepe = host.Join("Pepe", "ficha-1");
+            Assert.NotNull(CampaignSent(pepe)["run"]);
+            return (ana, pepe);
+        }
+
+        /// <summary>
+        /// J02 (cuadro 232, 5/12): «volver a la base» nobody answers is a no, the expedition goes on: the proposal taken back
+        /// (no «Propuesta rechazada»), both told the wait ran out with a no, and red.log says so.
+        /// </summary>
+        [Fact]
+        public void AReturnHomeNobodyAnswersLeavesTheRunGoingOn()
+        {
+            using var host = new Host();
+            var (ana, pepe) = AtARefuge(host);
+            host.Say(ana, Ccmd(new { type = "endRun" }));
+            Assert.Equal("endRun", (string?)CampaignSent(pepe)["proposal"]!["action"]!["type"]);
+            Assert.Equal(30_000, (long)pepe.Take("deadline").Last()["ms"]!);
+            host.Advance(29_999);
+            Assert.NotNull(host.Saved().Proposal);
+            foreach (var p in new[] { ana, pepe }) while (p.Heard.TryDequeue(out _)) { }
+            host.Advance(1);
+            // The wait's end first, then the campaign without the proposal: a screen knows why it went as it goes (UI).
+            var heard = pepe.Heard.Select((m) => (string?)JObject.Parse(m)["t"]).Where((t) => t == "deadline" || t == "campaign").ToList();
+            Assert.Equal(new[] { "deadline", "campaign" }, heard);
+            var c = host.Saved();
+            Assert.NotNull(c.Run);
+            Assert.Null(c.Proposal);
+            Assert.DoesNotContain(c.Log, (l) => l.Text.StartsWith("Propuesta rechazada"));
+            foreach (var p in new[] { ana, pepe })
+            {
+                var told = CampaignSent(p);
+                Assert.Null(told["proposal"]);
+                Assert.NotNull(told["run"]);
+                var over = Assert.Single(p.Take("deadline"));
+                Assert.Equal(("proposal", true, false), ((string?)over["kind"], (bool?)over["expired"], (bool?)over["accepted"]));
+                Assert.Null(over["ms"]);
+            }
+            Assert.Contains($"[campaña] Propuesta sin respuesta de Pepe: {RunTexts.EndRunText}, sigue la expedición", host.Log);
+            Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo"));
+            // Asked again, it waits its 30 s again, whole.
+            host.Say(pepe, Ccmd(new { type = "endRun" }));
+            Assert.Equal(30_000, (long)ana.Take("deadline").Last()["ms"]!);
+        }
+
+        /// <summary>
+        /// J02 (cuadro 232): both press «volver» at once, both orders in before the room reads either: the second is a yes
+        /// to the first (RunCommands.Propose), the squad goes home once and both hear the same campaign; nobody turned away.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void BothGoingHomeAtOnceGoHomeOnce(int first)
+        {
+            using var host = new Host();
+            var (ana, pepe) = AtARefuge(host);
+            var players = new[] { ana, pepe };
+            var order = new JObject { ["t"] = "ccmd", ["cmd"] = new JObject { ["type"] = "endRun" } }.ToString();
+            players[first].Send(order);
+            players[1 - first].Send(order);
+            host.Room.Pump();
+            var c = host.Saved();
+            Assert.Null(c.Run);
+            Assert.Null(c.Proposal);
+            Assert.Single(c.Log, (l) => l.Text == RunTexts.RunEnded || l.Text == RunTexts.RunEndedHurt);
+            Assert.Empty(ana.Take("rejected"));
+            Assert.Empty(pepe.Take("rejected"));
+            var (hers, his) = (CampaignSent(ana), CampaignSent(pepe));
+            Assert.True(JToken.DeepEquals(hers, his));
+            Assert.Null(hers["run"]);
+            // No wait left running: nothing more said in 30 s.
+            host.Advance(30_000);
+            Assert.Empty(ana.Take("campaign"));
+            Assert.Null(host.Saved().Run);
+            Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo") || l.Contains("sin respuesta"));
+        }
+
         [Fact]
         public void OnTheBaseTheSquadIsForWhoIsIn()
         {
@@ -359,7 +455,10 @@ namespace Bastion.Engine.Tests
             var told = CampaignSent(proposer);
             Assert.Null(told["proposal"]);
             Assert.NotNull(told["run"]);
-            Assert.Null(proposer.Take("deadline").Last()["ms"]);
+            var over = proposer.Take("deadline").Last();
+            Assert.Null(over["ms"]);
+            // J02: both told it ran out, and the room's answer (a yes, but to going home).
+            Assert.Equal((true, true), ((bool?)over["expired"], (bool?)over["accepted"]));
             Assert.DoesNotContain(host.Log, (l) => l.Contains("Fallo"));
             // red.log says so, and, away, that it waited for them.
             var name = by == 0 ? "Pepe" : "Ana";

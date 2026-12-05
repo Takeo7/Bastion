@@ -365,8 +365,12 @@ namespace Bastion.Engine
             }
             // The bus still has to touch the zone along at least three tiles (its doors open onto it).
             bool Touches(Rect r, bool alongX) => (alongX ? Math.Min(r.X + r.W, x0 + 3) - Math.Max(r.X, x0) : Math.Min(r.Y + r.H, y0 + 3) - Math.Max(r.Y, y0)) >= 3;
+            // N19: at the entry, on a road kept clear too (a country track, the roadside's road: Canvas.BusClear), as a way out's
+            // bus (AvenueEvac); Mapgen.KeepsWay sees the way stays open.
+            bool Free(Vec2 p) => c.Free(p.X, p.Y) || (c.BusClear && c.Get(p.X, p.Y) == TileKinds.Floor && c.GroundAt(p.X, p.Y) == Road);
             bool Fits(Rect r) =>
-                TilesIn(r).All((p) => c.In(p.X, p.Y) && c.ElevAt(p.X, p.Y) == 0 && c.GroundAt(p.X, p.Y) != Indoor && c.Free(p.X, p.Y) && new[] { TileKinds.Floor, TileKinds.Low, TileKinds.High }.Contains(c.Get(p.X, p.Y)));
+                TilesIn(r).All((p) => c.In(p.X, p.Y) && c.ElevAt(p.X, p.Y) == 0 && c.GroundAt(p.X, p.Y) != Indoor && Free(p) && new[] { TileKinds.Floor, TileKinds.Low, TileKinds.High }.Contains(c.Get(p.X, p.Y)))
+                && (!c.BusClear || BusRing(TilesIn(r)).All((p) => RingClear(c, p)));
             // Off toward the nearer end of the map along its length.
             int HeadingOf(Rect r, bool alongX)
             {
@@ -414,7 +418,9 @@ namespace Bastion.Engine
             }
             var options = sides
                 .Where((o) => Touches(o.R, o.AlongX) && Fits(o.R) && Drawn(o.R, o.AlongX))
-                .Select((o) => (o.R, o.AlongX, o.Slide, Cost: TilesIn(o.R).Count((p) => c.Get(p.X, p.Y) != TileKinds.Floor) + o.Slide * 0.3 + rng.Next() * 0.5))
+                .Select((o) => (o.R, o.AlongX, o.Slide, Cost: TilesIn(o.R).Count((p) => c.Get(p.X, p.Y) != TileKinds.Floor) + o.Slide * 0.3 + rng.Next() * 0.5
+                    // N19: on the road or track rather than beside it.
+                    + (c.BusClear ? TilesIn(o.R).Count((p) => !OnWay(c, p)) * 0.2 : 0)))
                 .ToList();
             // With its way out open if it can be; else as before, what stands in its way cleared where it can be.
             var out_ = options.Where((o) => LaneOpen(o.R, o.AlongX)).ToList();
@@ -429,6 +435,7 @@ namespace Bastion.Engine
                 c.Dress(p, DecorKinds.Bus);
                 c.Reserve(p.X, p.Y);
             }
+            if (c.BusClear) ClearRing(c, tiles);
             var lane = LaneOf(chosen.R, chosen.AlongX).Where((p) => c.ElevAt(p.X, p.Y) == 0 && c.GroundAt(p.X, p.Y) != Indoor && Clearable(p)).ToList();
             foreach (var p in lane)
             {
@@ -442,6 +449,70 @@ namespace Bastion.Engine
                 c.Reserve(p.X, p.Y);
             }
             return new BusPlace { Tiles = tiles, Heading = HeadingOf(chosen.R, chosen.AlongX), Lane = lane };
+        }
+
+        /// <summary>
+        /// N19 (Producto and Arte, 5/12: «la lata en la entrada atraviesa árboles»): the tiles round La Lata's place `tiles`, one
+        /// all round, its nose and tail too. A tree's crown or a rock beside it goes through the bodywork though its tile is out
+        /// of the place (Arte's hole, LaLata.Hole: 2,4 across, as long as the place).
+        /// </summary>
+        private static List<Vec2> BusRing(List<Vec2> tiles)
+        {
+            var x0 = tiles.Min((p) => p.X) - 1;
+            var y0 = tiles.Min((p) => p.Y) - 1;
+            var x1 = tiles.Max((p) => p.X) + 1;
+            var y1 = tiles.Max((p) => p.Y) + 1;
+            return TilesIn(Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1)).Where((p) => !tiles.Any((t) => t.X == p.X && t.Y == p.Y)).ToList();
+        }
+
+        /// <summary>
+        /// Whether `p`, round La Lata's place (BusRing), is or can be left open: open ground on the ground (no hill), or what may
+        /// go (a tree, a rock, a bush, a car whole, a bench: ClearRing). Never a wall, a building, the outline, off the map.
+        /// </summary>
+        private static bool RingClear(Canvas c, Vec2 p)
+        {
+            if (!c.In(p.X, p.Y) || c.ElevAt(p.X, p.Y) != 0) return false;
+            var i = c.I(p.X, p.Y);
+            if (c.Ground[i] == Out || c.Ground[i] == Indoor) return false;
+            var kind = c.Tiles[i];
+            if (kind == TileKinds.Floor) return true;
+            if ((kind != TileKinds.Low && kind != TileKinds.High) || c.Keep[i]) return false;
+            var o = Decor.ObjectAt(c.Decor, c.Width, i);
+            if (o == null) return kind == TileKinds.Low;
+            return Soft.Contains(o.Kind) || o.Kind == DecorKinds.CarFront || o.Kind == DecorKinds.CarRear || o.Kind == DecorKinds.Bench;
+        }
+
+        /// <summary>N19: what stands round La Lata's place `tiles` (BusRing, RingClear) gone, whole, and the ground kept open.</summary>
+        private static void ClearRing(Canvas c, List<Vec2> tiles)
+        {
+            foreach (var p in BusRing(tiles))
+            {
+                if (!c.In(p.X, p.Y)) continue;
+                var i = c.I(p.X, p.Y);
+                if (c.Tiles[i] != TileKinds.Floor)
+                {
+                    foreach (var j in Decor.ObjectAt(c.Decor, c.Width, i)?.Tiles ?? new List<int> { i })
+                    {
+                        c.Tiles[j] = TileKinds.Floor;
+                        c.Decor[j] = 0;
+                    }
+                }
+                c.Reserve(p.X, p.Y);
+            }
+        }
+
+        /// <summary>
+        /// N19: whether `p` is on a road or a track (its ground Road, two wide at least: a field's furrows, every other row, never
+        /// are), for La Lata at the entry (Canvas.BusClear).
+        /// </summary>
+        private static bool OnWay(Canvas c, Vec2 p)
+        {
+            bool IsRoad(int x, int y) => c.In(x, y) && c.GroundAt(x, y) == Road;
+            if (!IsRoad(p.X, p.Y)) return false;
+            for (var dy = -1; dy <= 0; dy++)
+                for (var dx = -1; dx <= 0; dx++)
+                    if (IsRoad(p.X + dx, p.Y + dy) && IsRoad(p.X + dx + 1, p.Y + dy) && IsRoad(p.X + dx, p.Y + dy + 1) && IsRoad(p.X + dx + 1, p.Y + dy + 1)) return true;
+            return false;
         }
 
         /// <summary>A town's bus (docs/MAPAS.md §4.5): two tiles wide and nine long, as long as La Lata's bus is drawn.</summary>
@@ -489,8 +560,11 @@ namespace Bastion.Engine
         /// a planter, a tree, a bench) goes, whole; so does what stands in the bus's way out to the edge. Null without a way
         /// out five wide or more but the squad's, or room on it.
         /// </summary>
-        /// <remarks>`near` (GenOptions.EvacNear): only on the squad's half, NearMost on foot from it at most, NearWalk the nearer the better.</remarks>
-        private static (List<Vec2> Zone, BusPlace Bus)? AvenueEvac(Canvas c, Rect objective, Rng rng, bool relaxed = false, bool near = false)
+        /// <remarks>
+        /// `near` (GenOptions.EvacNear): only on the squad's half, NearMost on foot from it at most, NearWalk the nearer the
+        /// better; with `entry` (GenOptions.EvacAtEntry), EntryMost and EntryWalk.
+        /// </remarks>
+        private static (List<Vec2> Zone, BusPlace Bus)? AvenueEvac(Canvas c, Rect objective, Rng rng, bool relaxed = false, bool near = false, bool entry = false)
         {
             var fromSquad = StepsFrom(c, new List<Vec2> { c.Squad });
             var fromObjective = StepsFrom(c, TilesIn(objective).Where((p) => c.In(p.X, p.Y) && Grid.IsWalkable(c.Get(p.X, p.Y))).ToList());
@@ -561,6 +635,8 @@ namespace Bastion.Engine
                         var tiles = busLanes.SelectMany((a) => Enumerable.Range(0, TownBus[1]).Select((k) => At(a, t + k))).ToList();
                         var zone = stripLanes.SelectMany((a) => Enumerable.Range(0, EvacStrip[1]).Select((k) => At(a, t + 1 + k))).ToList();
                         if (!tiles.All((p) => Clearable(p) != null && c.GroundAt(p.X, p.Y) == Road)) continue;
+                        // N19: at the entry, a tile round it open (BusRing).
+                        if (entry && !BusRing(tiles).All((p) => RingClear(c, p))) continue;
                         // Clear of crossings: past the kerb's lane, pavement all along.
                         if (!zone.All((p) => Clearable(p) != null && ((vertical ? p.X : p.Y) == kerb || c.GroundAt(p.X, p.Y) != Road))) continue;
                         // Its way out, on the street all the way to the edge.
@@ -577,8 +653,8 @@ namespace Bastion.Engine
                         var a = fromSquad[c.I(mid.X, mid.Y)];
                         var b = fromObjective[c.I(mid.X, mid.Y)];
                         if (a < 0 || b < 0) continue;
-                        if (near && (a > NearMost || !SquadHalf(c, mid))) continue;
-                        options.Add(((near ? OffNear(a) * 2 : Off(a) * 2 + Off(b) * 2 + Math.Abs(a - b) * 0.1) + rng.Next(), tiles, zone, verge, heading, () =>
+                        if (near && (a > MostOf(entry) || !SquadHalf(c, mid))) continue;
+                        options.Add(((near ? OffNear(a, entry) * 2 : Off(a) * 2 + Off(b) * 2 + Math.Abs(a - b) * 0.1) + rng.Next(), tiles, zone, verge, heading, () =>
                         {
                             var lane = new List<Vec2>();
                             for (var k = nose; k != end; k += forward) lane.AddRange(Way(k));
@@ -588,14 +664,14 @@ namespace Bastion.Engine
                 }
             }
             var pick = BestOf(options, (o) => o.Cost);
-            // Near (GenOptions.EvacNear): with the bus standing, the walk no longer than NearMost (Mapgen.WalkWith).
+            // Near (GenOptions.EvacNear): with the bus standing, the walk no longer than NearMost (EntryMost: Mapgen.WalkWith).
             if (near)
             {
                 pick = null;
                 foreach (var o in options.OrderBy((o) => o.Cost).Take(NearTries))
                 {
                     var walk = WalkWith(c, o.Zone, o.Tiles);
-                    if (walk < 0 || walk > NearMost) continue;
+                    if (walk < 0 || walk > MostOf(entry) || entry && !KeepsWay(c, o.Tiles)) continue;
                     pick = o;
                     break;
                 }
@@ -622,6 +698,7 @@ namespace Bastion.Engine
                 c.Force(p.X, p.Y, TileKinds.Floor);
                 c.Reserve(p.X, p.Y);
             }
+            if (entry) ClearRing(c, chosen.Tiles);
             var lane = chosen.Ahead();
             foreach (var p in lane)
             {
