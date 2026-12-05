@@ -199,13 +199,13 @@ namespace Bastion.UI.Hud
             var guards = Ui.El("sheet-guards", side);
             foreach (var g in v.Guards) Figure(guards, g, "own");
 
-            VisualElement Thing(VisualElement parent, string kind, string type, string icon, int count, string name, string tip)
+            VisualElement Thing(VisualElement parent, string kind, string type, string unique, string icon, int count, string name, string tip)
             {
                 var (w, h) = Bastion.Engine.Content.GearSize(kind, type);
                 var cell = Ui.El("sheet-thing", parent);
                 cell.style.width = 46 * w;
                 cell.style.height = 46 * h;
-                if (Bastion.Client.GearPictures.Of(kind, type) is Texture2D picture) cell.style.backgroundImage = new StyleBackground(picture);
+                if (Bastion.Client.GearPictures.Of(kind, type, unique) is Texture2D picture) cell.style.backgroundImage = new StyleBackground(picture);
                 else if (!string.IsNullOrEmpty(icon)) Pic(cell, icon, "sheet-thing__icon");
                 if (name != null) Ui.Text(name, "sheet-thing__name", cell).pickingMode = PickingMode.Ignore;
                 if (count > 1) Ui.Text(count.ToString(), "sheet-thing__n font-title", cell).pickingMode = PickingMode.Ignore;
@@ -215,7 +215,7 @@ namespace Bastion.UI.Hud
             foreach (var w in v.Weapons)
             {
                 var block = Ui.El("sheet-weapon", side);
-                Thing(block, w.Kind, w.Type, null, 1, w.Name, w.Tip);
+                Thing(block, w.Kind, w.Type, w.Unique, null, 1, w.Name, w.Tip);
                 var figures = Ui.El("sheet-weapon__figures", block);
                 var odds = Ui.El("sheet-weapon__group", figures);
                 foreach (var f in w.Odds) Figure(odds, f, "odds");
@@ -236,7 +236,7 @@ namespace Bastion.UI.Hud
                         packed = true;
                         tips.Attach(Pic(things, "search", "sheet-things__pack"), HudText.Pack.PackHead);
                     }
-                    Thing(things, t.Kind, t.Type, t.Icon, t.Count, null, t.Tip);
+                    Thing(things, t.Kind, t.Type, t.Unique, t.Icon, t.Count, null, t.Tip);
                 }
             }
         }

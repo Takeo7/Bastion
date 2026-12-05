@@ -130,6 +130,12 @@ namespace Bastion.Engine
         public string Reach { get; set; } = ""; // RangeTableIds
         /// <summary>Aim the distance adds or takes, at a few distances (tiles).</summary>
         public List<RangeAim> Range { get; set; } = new List<RangeAim>();
+        /// <summary>N18: its tier (Tiers.White to Tiers.Yellow), in the numbers above already (Aim.Tiered).</summary>
+        public int Tier { get; set; }
+        /// <summary>N18: a yellow's trait (GearTraits), in the numbers above already; its line, Tiers.TraitLines.</summary>
+        public string? Trait { get; set; }
+        /// <summary>N18, the red: which unique (UniqueIds), its numbers above already; its name and line, Uniques.Defs.</summary>
+        public string? Unique { get; set; }
     }
 
     /// <summary>One of a soldier's bonuses on a weapon's card (O7): where it comes from, and what it adds with that weapon.</summary>
@@ -296,6 +302,11 @@ namespace Bastion.Engine
             }
             // The pistol's scope (nota 5).
             else if (Content.PistolHasMod(shooter, ability, WeaponModIds.Scope)) mods.Add(new Modifier { Label = "Mira", Value = Content.ModAim });
+            // N18: the tier of what it fires or strikes with, by its name.
+            var tier = Tiers.Of(Tiers.Firing(shooter, ability));
+            if (Tiers.AimBy[tier] != 0) mods.Add(new Modifier { Label = Tiers.Names[tier], Value = Tiers.AimBy[tier] });
+            // A unique's own (El Carnicero), by its name.
+            if (Uniques.AimOf(shooter, ability) is var ownAim && ownAim != 0) mods.Add(new Modifier { Label = Uniques.Defs[Uniques.Firing(shooter, ability)!].Name, Value = ownAim });
             if (shooter.Disoriented != 0) mods.Add(new Modifier { Label = "Desorientación", Value = -Content.DisorientedAim });
             if (!string.IsNullOrEmpty(shooter.SuppressedBy))
             {
@@ -317,7 +328,9 @@ namespace Bastion.Engine
             }
             if (sm.PairAim != 0 && PartnerNear(s, shooter, from)) mods.Add(new Modifier { Label = "Codo con codo", Value = sm.PairAim });
             if (sm.SpotterAim != 0 && PartnerNear(s, shooter, target.Pos)) mods.Add(new Modifier { Label = "Fuego cruzado", Value = sm.SpotterAim });
-            if (def.Weapon == AbilityWeapons.Secondary && sm.PistolAim != 0) mods.Add(new Modifier { Label = "Pistolero", Value = sm.PistolAim });
+            // The pistol's own (N11: not a second long gun's).
+            var pistol = def.Weapon == AbilityWeapons.Secondary && weapon.Id == WeaponIds.Pistol;
+            if (pistol && sm.PistolAim != 0) mods.Add(new Modifier { Label = "Pistolero", Value = sm.PistolAim });
             var close = !weapon.Melee && dist <= 4;
             if (close && sm.CloseRangeAim != 0) mods.Add(new Modifier { Label = "Quemarropa", Value = sm.CloseRangeAim });
             // «Contener el aliento» (it was «Sin rozaduras»; no grazes left since the 0.14.23, contract § 6): aim with the long weapon.
@@ -361,11 +374,13 @@ namespace Bastion.Engine
                 if (sm.Crit != 0) critMods.Add(new Modifier { Label = "Habilidad", Value = sm.Crit });
                 if (weapon.Melee && sm.MeleeCrit != 0) critMods.Add(new Modifier { Label = "Golpe certero", Value = sm.MeleeCrit });
                 if (!weapon.Melee && sm.GunCrit != 0) critMods.Add(new Modifier { Label = "Tiro", Value = sm.GunCrit });
-                if (def.Weapon == AbilityWeapons.Secondary && sm.PistolCrit != 0) critMods.Add(new Modifier { Label = "Gatillo fino", Value = sm.PistolCrit });
+                if (pistol && sm.PistolCrit != 0) critMods.Add(new Modifier { Label = "Gatillo fino", Value = sm.PistolCrit });
                 if (weapon.Crit != 0) critMods.Add(new Modifier { Label = "Arma", Value = weapon.Crit });
                 if (close && sm.CloseRangeCrit != 0) critMods.Add(new Modifier { Label = "Quemarropa", Value = sm.CloseRangeCrit });
                 if (flanked && st.FlankCrit != 0) critMods.Add(new Modifier { Label = "Flanqueo", Value = st.FlankCrit });
                 if (squadsight) critMods.Add(new Modifier { Label = "Visión de escuadra", Value = Content.SquadsightCritMod });
+                if (Tiers.Has(shooter, ability, GearTraits.Crit)) critMods.Add(new Modifier { Label = Tiers.Names[Tiers.Yellow], Value = Tiers.TraitCrit });
+                if (Uniques.CritOf(shooter, ability) is var ownCrit && ownCrit != 0) critMods.Add(new Modifier { Label = Uniques.Defs[Uniques.Firing(shooter, ability)!].Name, Value = ownCrit });
             }
             var crit = Clamp(critMods.Sum((m) => m.Value), 0, 100);
 
@@ -485,11 +500,13 @@ namespace Bastion.Engine
             var weapon = Content.AttackWeapon(shooter, ability);
             var primary = (def.Weapon ?? AbilityWeapons.Primary) == AbilityWeapons.Primary;
             var m = shooter.Mods;
-            var weaponBonus = weapon.Melee ? m.MeleeDamage : primary ? m.Damage : def.Weapon == AbilityWeapons.Secondary ? m.PistolDamage : 0;
+            var weaponBonus = weapon.Melee ? m.MeleeDamage : primary ? m.Damage : def.Weapon == AbilityWeapons.Secondary && weapon.Id == WeaponIds.Pistol ? m.PistolDamage : 0;
             var close = !weapon.Melee && dist <= 4 ? m.CloseDamage : 0;
-            var bonus = weaponBonus + (def.DamageBonus ?? 0) + (flanked ? m.FlankDamage : 0) + close;
+            // N18: the tier's damage, and a yellow's pierce.
+            var bonus = weaponBonus + (def.DamageBonus ?? 0) + (flanked ? m.FlankDamage : 0) + close + Tiers.DamageOf(shooter, ability) + Uniques.DamageOf(shooter, ability);
             var gun = primary && !weapon.Melee;
-            return new ShotDamageMods { Bonus = bonus, Mult = def.DamageMult ?? 1, Shred = weapon.Shred + (gun ? m.Shred : 0), Pierce = gun ? m.Pierce : 0, CritBonus = m.CritDamage };
+            var pierce = (gun ? m.Pierce : 0) + (Tiers.Has(shooter, ability, GearTraits.Pierce) ? Tiers.TraitPierce : 0);
+            return new ShotDamageMods { Bonus = bonus, Mult = def.DamageMult ?? 1, Shred = weapon.Shred + (gun ? m.Shred : 0), Pierce = pierce, CritBonus = m.CritDamage };
         }
 
         public static WeaponDef WeaponOf(Unit u)
@@ -513,28 +530,29 @@ namespace Bastion.Engine
         /// place. `sources` (Runs.SourcesOf), the bonuses by name; what of `u`'s mods none of them gives, a bonus with no name.
         /// Null if `g` isn't a weapon.
         /// </summary>
-        public static SoldierWeaponCard? CardFor(Unit u, Gear g, IReadOnlyList<ModSource>? sources = null)
+        /// <remarks>N11/N12: `place` KitSlots.Pistol, a long gun or a blade as the second (Arms.Second); missing, its own place.</remarks>
+        public static SoldierWeaponCard? CardFor(Unit u, Gear g, IReadOnlyList<ModSource>? sources = null, string? place = null)
         {
             var def = Content.GearWeapon(g);
             if (def == null) return null;
-            var slot = SlotOf(def);
+            var slot = place ?? SlotOf(def);
             var a = u.Arms;
             var kit = Gears.ClonePlaces(u.Kit ?? new KitPlaces());
             var probe = new Unit
             {
                 Template = u.Template,
                 Mods = u.Mods,
-                Arms = a != null ? new Arms { Primary = a.Primary, PrimaryId = a.PrimaryId, Condition = a.Condition, Mods = a.Mods != null ? new List<string>(a.Mods) : null, PistolMods = a.PistolMods != null ? new List<string>(a.PistolMods) : null, Melee = a.Melee, MeleeId = a.MeleeId, Pistol = a.Pistol, PistolId = a.PistolId } : new Arms(),
+                Arms = a != null ? new Arms { Primary = a.Primary, PrimaryId = a.PrimaryId, Condition = a.Condition, Mods = a.Mods != null ? new List<string>(a.Mods) : null, PistolMods = a.PistolMods != null ? new List<string>(a.PistolMods) : null, Melee = a.Melee, MeleeId = a.MeleeId, Pistol = a.Pistol, PistolId = a.PistolId, Second = a.Second } : new Arms(),
                 Kit = kit,
             };
             var before = Gears.InSlot(kit, slot);
             var put = Gears.CloneGear(g);
             Gears.SetSlot(kit, slot, put);
             RunPack.Refit(probe, slot, before, put);
-            var ability = slot == KitSlots.Melee ? AbilityIds.Slash : slot == KitSlots.Pistol && !string.IsNullOrEmpty(probe.Arms!.Primary) ? AbilityIds.Pistol : AbilityIds.Shoot;
+            var ability = slot == KitSlots.Melee ? AbilityIds.Slash : slot == KitSlots.Pistol && Content.Offhand(probe) ? AbilityIds.Offhand : slot == KitSlots.Pistol && !string.IsNullOrEmpty(probe.Arms!.Primary) ? (Content.SecondGun(probe) ? AbilityIds.SecondGun : AbilityIds.Pistol) : AbilityIds.Shoot;
             var weapon = Content.AttackWeapon(probe, ability);
             var adef = Content.Abilities[ability];
-            var secondary = adef.Weapon == AbilityWeapons.Secondary;
+            var secondary = adef.Weapon == AbilityWeapons.Secondary && weapon.Id == WeaponIds.Pistol;
             var st = Content.Templates[probe.Template];
             // The shooter's own terms, as PreviewShot adds them for this weapon.
             int AimOf(UnitMods m) => m.Aim + (weapon.Melee ? m.MeleeAim : m.GunAim) + (secondary ? m.PistolAim : 0);
@@ -547,11 +565,14 @@ namespace Bastion.Engine
                 if (Content.HasMod(probe, WeaponModIds.Scope)) aim += Content.ModAim;
             }
             else if (Content.PistolHasMod(probe, ability, WeaponModIds.Scope)) aim += Content.ModAim;
+            // N18: the tier's, the weapon's own (its profile has it); a unique's too.
+            aim += Tiers.AimOf(probe, ability) + Uniques.AimOf(probe, ability);
             var damage = ShotDamage(probe, ability);
-            var crit = st.Crit + CritOf(probe.Mods) + weapon.Crit;
+            var crit = st.Crit + CritOf(probe.Mods) + weapon.Crit + (Tiers.Has(probe, ability, GearTraits.Crit) ? Tiers.TraitCrit : 0) + Uniques.CritOf(probe, ability);
             // The knife is no weapon of the Armería's (Content.Knife): its card as every soldier's (UI, 25/11).
             var profile = Content.FoundWeapons.ContainsKey(def.Id) ? WeaponProfileOf(def.Id, 100, g.Mods ?? new List<string>()) : BaseWeaponProfile(def.Weapon, def.Name);
             profile.Kind = def.Id;
+            Tiered(profile, g);
             var card = new SoldierWeaponCard
             {
                 Weapon = profile,
@@ -607,6 +628,36 @@ namespace Bastion.Engine
             mods ??= def.Mod != null ? new[] { def.Mod } : new string[0];
             var profile = ProfileOf(Content.Weapons[def.Weapon], def.Name, condition, mods);
             profile.Kind = kind;
+            return profile;
+        }
+
+        /// <summary>
+        /// N18: a weapon's profile with its gear's tier: the aim and the damage it adds, and a yellow's trait (+10 crit, a
+        /// round more, half the noise; the pierce has no number of the profile's: its line says it).
+        /// </summary>
+        public static WeaponProfile Tiered(WeaponProfile profile, Gear? g)
+        {
+            var tier = Tiers.Of(g);
+            profile.Tier = tier;
+            profile.Trait = Tiers.TraitOf(g);
+            profile.Aim += Tiers.AimBy[tier];
+            var more = Tiers.DamageBy[tier];
+            profile.Damage = new DamageRange { Min = profile.Damage.Min + more, Max = profile.Damage.Max + more };
+            profile.CritDamage = new DamageRange { Min = profile.CritDamage.Min + more, Max = profile.CritDamage.Max + more };
+            if (profile.Trait == GearTraits.Crit) profile.Crit += Tiers.TraitCrit;
+            if (profile.Trait == GearTraits.ExtraRound && profile.Clip > 0) profile.Clip += Tiers.TraitRounds;
+            if (profile.Trait == GearTraits.Quiet) profile.Noise /= 2;
+            // A unique's own (cuadro 240): La Abuela's damage as with both barrels.
+            if (Uniques.Of(g) is string id)
+            {
+                var own = Uniques.Defs[id];
+                profile.Unique = id;
+                profile.Name = own.Name;
+                profile.Aim += own.Aim;
+                profile.Crit += own.Crit;
+                profile.Damage = new DamageRange { Min = profile.Damage.Min + own.Damage, Max = profile.Damage.Max + own.Damage };
+                profile.CritDamage = new DamageRange { Min = profile.CritDamage.Min + own.Damage, Max = profile.CritDamage.Max + own.Damage };
+            }
             return profile;
         }
 

@@ -33,7 +33,7 @@ namespace Bastion.UI.Gear
         /// <summary>A cell's side, in panel points (1440×900): 52 in the base, 40 in combat. Arte's pictures, 128 px a cell.</summary>
         public float Cell = 52;
         /// <summary>Arte's picture of a kind and type (GearPictures.Of); null or none, the HUD's icon.</summary>
-        public Func<string, string, Texture> PictureOf;
+        public Func<string, string, string, Texture> PictureOf;
         /// <summary>Things can be thrown away (the base's bin, Tirar); not in combat, where Soltar leaves them on the floor.</summary>
         public bool CanThrow = true;
         /// <summary>A kit place's click opens its list (U4: the base and the expedition's map, not the battle's pack).</summary>
@@ -237,7 +237,7 @@ namespace Bastion.UI.Gear
                 var gw = Mathf.Min(v.Gear.W, v.W) * Cell;
                 var gh = Mathf.Min(v.Gear.H, v.H) * Cell;
                 // A weapon worn (Arturo, 29/11, cuadro 223): its white outline, the one on the key that fires it, not Arte's
-                // picture; main, side and hand weapon alike.
+                // picture; main, side and hand weapon alike, a unique too (cuadro 248).
                 plain = v.Gear.Kind == "weapon" && (v.Slot == "primary" || v.Slot == "pistol" || v.Slot == "melee");
                 var el = Item(v.Gear, v.W * Cell, v.H * Cell, gw, gh, false, t);
                 plain = false;
@@ -334,6 +334,8 @@ namespace Bastion.UI.Gear
         VisualElement Item(GearItemView g, float w, float h, float pw, float ph, bool turned, Target from)
         {
             var el = Ui.El("gear-item gear-item--" + (g.Kind ?? "thing"));
+            // Its level by its edge (N18).
+            Ui.TierEdge(el, g.Tier);
             // (By its id, for the labs' «ayuda:g26».)
             el.name = g.Id;
             el.style.width = w;
@@ -392,7 +394,7 @@ namespace Bastion.UI.Gear
             if (turned) pic.style.rotate = new StyleRotate(new Rotate(new Angle(90)));
             // (The blades have outlines of their own for this, «weapon:knife», «weapon:machete»: the key's is a small blade on end.)
             var outline = !plain ? null : (!string.IsNullOrEmpty(g.Type) ? icon?.Invoke("weapon:" + g.Type) : null) ?? (!string.IsNullOrEmpty(g.Icon) ? icon?.Invoke(g.Icon) : null);
-            var art = outline != null ? null : PictureOf?.Invoke(g.Kind, g.Type) as Texture2D;
+            var art = outline != null ? null : PictureOf?.Invoke(g.Kind, g.Type, g.Unique) as Texture2D;
             if (outline != null)
             {
                 pic.AddToClassList("gear-item__pic--plain");
@@ -445,7 +447,7 @@ namespace Bastion.UI.Gear
                 mark.pickingMode = PickingMode.Ignore;
                 mark.style.width = side;
                 mark.style.height = side;
-                if (PictureOf?.Invoke("mod", mod) is Texture2D art) mark.style.backgroundImage = new StyleBackground(art);
+                if (PictureOf?.Invoke("mod", mod, null) is Texture2D art) mark.style.backgroundImage = new StyleBackground(art);
                 else if (icon?.Invoke("stat:weapon") is Sprite sprite) mark.style.backgroundImage = new StyleBackground(sprite);
             }
         }

@@ -32,6 +32,9 @@ namespace Bastion.Client
             return texture != null || name == kind ? texture : Load(kind);
         }
 
+        /// <summary>A gear's picture: a unique's own ("unique_" and its id), else its kind and type's.</summary>
+        public static Texture Of(string kind, string type, string unique) => (!string.IsNullOrEmpty(unique) ? Load("unique_" + unique) : null) ?? Of(kind, type);
+
         static Texture2D Load(string name)
         {
             if (!loaded.TryGetValue(name, out var texture)) loaded[name] = texture = Resources.Load<Texture2D>(Folder + "/" + name);

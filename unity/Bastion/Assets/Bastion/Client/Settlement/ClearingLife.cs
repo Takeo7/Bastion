@@ -106,6 +106,9 @@ namespace Bastion.Client
                     m.String("meleeId", arms.MeleeId);
                     m.End();
                 }
+                // (Not 0.10.1's: written only when there is one, the rest of the keys as they were.)
+                g.String("unique", Gear.Unique);
+                g.String("uniquePistol", Gear.UniquePistol);
                 g.End();
             }
             o.String("seed", Seed);
@@ -169,6 +172,8 @@ namespace Bastion.Client
         public int? Weapon;
         public int? Armor;
         public Arms Arms;
+        /// <summary>A run's unique in its hands, and its unique pistol (0.14.27, cuadro 244): their arts (Anims' "unique-…"); null, none.</summary>
+        public string Unique, UniquePistol;
     }
 
     /// <summary>

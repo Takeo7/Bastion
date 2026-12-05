@@ -260,6 +260,8 @@ namespace Bastion.UI.Hud
     public sealed class SheetWeaponView
     {
         public string Kind, Type;
+        /// <summary>Its unique's id, for its own picture (cuadro 244); null, none.</summary>
+        public string Unique;
         public string Name;
         public string Tip;
         public List<SheetFigureView> Odds = new List<SheetFigureView>();
@@ -271,6 +273,8 @@ namespace Bastion.UI.Hud
     public sealed class SheetThingView
     {
         public string Kind, Type;
+        /// <summary>Its unique's id (El chaleco del cabo), for its own picture (cuadro 244); null, none.</summary>
+        public string Unique;
         public string Icon;
         public int Count = 1;
         public string Tip;

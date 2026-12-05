@@ -198,6 +198,8 @@ namespace Bastion.Engine
         public static string? SlotFor(Unit u, Gear g, string? want)
         {
             var weapon = Content.GearWeapon(g);
+            // N11/N12: a long gun or a blade into the pistol's place, when asked there and the board lets it (Takes).
+            if (weapon != null && want == KitSlots.Pistol && Takes(u, KitSlots.Pistol, g)) return KitSlots.Pistol;
             if (weapon != null) return weapon.Slot == FoundWeaponSlots.Primary ? KitSlots.Primary : weapon.Slot == FoundWeaponSlots.Melee ? KitSlots.Melee : KitSlots.Pistol;
             if (g.Kind == GearKinds.Vest) return KitSlots.Vest;
             if (g.Kind != GearKinds.Item || u.Kit == null) return null;
@@ -290,7 +292,7 @@ namespace Bastion.Engine
                     if (placed == null) return Texts.PackOnly;
                     var g = placed.Gear;
                     var at = SlotFor(u, g, cmd.Slot);
-                    if (at == null || !Content.SlotTakes(at, g)) return Texts.NotWorn;
+                    if (at == null || !Takes(u, at, g)) return Texts.NotWorn;
                     var now = Gears.InSlot(u.Kit, at);
                     if (now == null) return null;
                     var belt = at == KitSlots.Belt0 || at == KitSlots.Belt1;
@@ -513,15 +515,17 @@ namespace Bastion.Engine
                     arms.PrimaryId = after?.Id;
                     arms.Mods = after?.Mods != null && after.Mods.Count > 0 ? new List<string>(after.Mods) : null;
                     arms.Condition = null;
+                    // N11: a second long gun as the pistol.
+                    var side = arms.Pistol == true || Content.SecondGun(u);
                     if (after != null)
                     {
                         // The pistol's rounds were the main gun's: they stay with it at the side.
-                        if (!had && arms.Pistol == true) u.PistolAmmo = u.Ammo;
+                        if (!had && side) u.PistolAmmo = u.Ammo;
                         u.Ammo = Content.ClipOf(u, AbilityIds.Shoot);
                     }
-                    else if (arms.Pistol == true)
+                    else if (side)
                     {
-                        u.Ammo = u.PistolAmmo ?? Content.PistolClip;
+                        u.Ammo = u.PistolAmmo ?? Content.ClipOf(u, AbilityIds.Shoot);
                         u.PistolAmmo = null;
                     }
                     else u.Ammo = 0;
@@ -534,13 +538,20 @@ namespace Bastion.Engine
                     u.WeaponName = WeaponName(u.Kit);
                     break;
                 case KitSlots.Pistol:
-                    arms.Pistol = after != null;
+                {
+                    // N11/N12: a long gun or a blade in the pistol's place is the second (Arms.Second), not a pistol.
+                    var second = SecondOf(after);
+                    var gun = after != null && (second == null || Content.FoundWeapons[second].Slot == FoundWeaponSlots.Primary);
+                    arms.Pistol = after != null && second == null;
+                    arms.Second = second;
                     arms.PistolId = after?.Id;
                     arms.PistolMods = after?.Mods != null && after.Mods.Count > 0 ? new List<string>(after.Mods) : null;
-                    if (string.IsNullOrEmpty(arms.Primary)) u.Ammo = after != null ? Content.PistolClip : 0;
-                    else u.PistolAmmo = after != null ? Content.PistolClip : (int?)null;
+                    // N18: its clip with a yellow's round more (Content.ClipOf).
+                    if (string.IsNullOrEmpty(arms.Primary)) u.Ammo = gun ? Content.ClipOf(u, AbilityIds.Shoot) : 0;
+                    else u.PistolAmmo = gun ? Content.ClipOf(u, AbilityIds.Pistol) : (int?)null;
                     u.WeaponName = WeaponName(u.Kit);
                     break;
+                }
                 case KitSlots.Vest:
                 {
                     var was = VestOf(before);
@@ -554,9 +565,26 @@ namespace Bastion.Engine
             }
         }
 
-        private static (int Hp, int Armor) VestOf(Gear? g)
+        /// <summary>Whether `u`'s kit place `slot` takes `g` in a fight: as Gears.Takes, by its perks (N11/N12).</summary>
+        public static bool Takes(Unit u, string slot, Gear g)
         {
-            return g?.Type != null && Content.Vests.TryGetValue(g.Type, out var def) ? (def.Hp, def.Armor) : (0, 0);
+            if (Content.SlotTakes(slot, g)) return true;
+            return slot == KitSlots.Pistol && Content.SecondTakes(g, Content.HasPerk(u, PerkIds.SecondGun), Content.HasPerk(u, PerkIds.TwoHands));
+        }
+
+        /// <summary>N11/N12: the long gun or the blade a gear in the pistol's place is as the second (Arms.Second); null, a pistol or nothing.</summary>
+        public static string? SecondOf(Gear? g)
+        {
+            var def = g != null ? Content.GearWeapon(g) : null;
+            return def != null && def.Slot != FoundWeaponSlots.Sidearm ? def.Id : null;
+        }
+
+        /// <summary>The health and armour a vest adds: its own and its tier's (N18, Tiers.VestOf).</summary>
+        public static (int Hp, int Armor) VestOf(Gear? g)
+        {
+            if (g?.Type == null || !Content.Vests.TryGetValue(g.Type, out var def)) return (0, 0);
+            var tier = Tiers.VestOf(g);
+            return (def.Hp + tier.Hp, def.Armor + tier.Armor);
         }
 
         /// <summary>The card's weapon of a kit: the one in the hand, else the pistol, else the blade.</summary>

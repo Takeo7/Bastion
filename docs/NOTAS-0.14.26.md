@@ -14,7 +14,7 @@ Texto de Lore para la 0.14.26 (5/12). Sin commit.
 
 **Para Producto, antes de publicar:**
 - **La dificultad (cuadro 238):** se queda, también el Asedio, y va escrita con lo que midió Bots. Saqueadores sale más difícil también con el Motor silencioso (48 → 34 victorias), así que lo digo aparte de los otros tres.
-- **«Sin ver» está escrito antes de la pasada de Pruebas:** nada de esto se ha visto en una app, ni a uno ni a dos. Cuando pase Pruebas, hay que cambiar «Pendiente».
+- **«Pendiente» lo cambió Producto tras la pasada de Pruebas** (5/12, 21:40; `producto/PASADA-0.14.26-pruebas.md`).
 - **En «Lo que sigue sin arreglar»** dejo «la tarjeta tapa la parada de al lado» y «el mapa del Duo acaba en recto». Nadie dice si el mapa nuevo los arregla. Quito «Partidas guardadas tapa la portada», porque el menú nuevo ya no tiene ese panel.
 - **Los bots:** las pruebas de los bots que fallan por el ruido de La Lata (2, según Gameplay) no salen en las notas. No las ve el jugador.
 
@@ -130,7 +130,8 @@ Versión 0.14.26 (commit [commit]). Son las notas y los dos informes de Arturo d
 
 ## Pendiente
 
-- **Sin ver aún en la app:** todo lo de arriba, a uno y a dos.
+- **Visto con la app, a uno y a dos:** volver a la base a dos (aceptar, rechazar, retirar, dejar pasar los 30 s y proponer los dos a la vez), la pausa con «Pedir que siga», la parada que pincha el otro, una partida de la 0.14.25 con un punto en Salud, el menú, el mapa, el Trueque y una parada entera con La Lata saliendo sola en el turno 3.
+- **Sin ver aún en la app:** ordenar la mochila en el turno del otro, la planta de la casa con el compañero dentro, el botiquín desde el mapa, las máquinas expendedoras, el equipo sobre el soldado, «Evacuar» apagado con varios soldados y dos paradas seguidas para ver que el primer turno se alterna.
 - **La dificultad con La Lata en la entrada** se ajusta con lo que notéis al jugar. Arriba, lo que midió el bot.
 
 ## Lo que sigue sin arreglar

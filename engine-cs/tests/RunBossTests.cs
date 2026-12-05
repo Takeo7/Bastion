@@ -205,11 +205,15 @@ namespace Bastion.Engine.Tests
             Assert.Equal(Outcomes.Victory, t.Outcome);
             var report = EndFight(d, t, t.Outcome!, t.OutcomeReason!);
             Assert.Equal(Runs.BossReward, report.Run!.Reward);
-            Assert.Contains(RunLoot.GoodWeapons, (k) => report.Run.Prize!.Single().Type == k);
+            // A good weapon, and (N18, cuadro 240) a unique, out in the game now.
+            var good = report.Run.Prize!.Single((g) => g.Unique == null);
+            Assert.Contains(RunLoot.GoodWeapons, (k) => good.Type == k);
+            var unique = report.Run.Prize!.Single((g) => g.Unique != null);
+            Assert.Equal(new[] { unique.Unique }, d.Uniques);
             Assert.Equal(RunEnds.Boss, report.Run.Ended);
             Assert.Null(d.Run);
             Assert.Equal((2, 1), (d.Chapter, d.ChaptersDone));
-            Assert.Contains(d.Soldiers.Where((x) => x.Alive).SelectMany((x) => x.Kit!.Pack.Items), (p) => p.Gear.Id == report.Run.Prize!.Single().Id);
+            Assert.Contains(d.Soldiers.Where((x) => x.Alive).SelectMany((x) => x.Kit!.Pack.Items), (p) => p.Gear.Id == good.Id);
         }
 
         [Fact]

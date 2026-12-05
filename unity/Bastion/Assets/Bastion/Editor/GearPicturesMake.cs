@@ -175,6 +175,25 @@ namespace Bastion.EditorTools
                 });
                 if (id == "machineGun") list.AddRange(Vests());
             }
+            // The uniques (0.14.27, cuadro 244), each its own model with its paint: GearPictures' "unique_" and its id.
+            foreach (var (id, w, h) in UniqueWeapons)
+            {
+                var art = Anims.Weapon("unique-" + id);
+                list.Add(new Thing
+                {
+                    file = "unique_" + id, w = w, h = h, source = art?.fbx,
+                    make = () =>
+                    {
+                        var model = Weapon(art != null ? Catalog()?.Weapon(art.fbx) : null);
+                        if (model != null) WeaponPaint.Apply(model.transform, art.fbx, art.paint);
+                        return model;
+                    },
+                    gun = art != null && !art.melee,
+                    grip = art?.grip != null && art.grip.Length >= 3 ? new Vector3(art.grip[0], art.grip[1], art.grip[2]) : Vector3.zero,
+                });
+            }
+            var corporal = Wardrobe.Find("worn", Worn.CorporalVest);
+            if (corporal != null) list.Add(Torso("unique_corporal", corporal.parts[0], corporal.palettes[0], corporal.paint));
             // The belt's, standing: the grenades and the bottle thrown in the game, and a red case with a white cross.
             list.Add(Fx("item_fragGrenade", a => a.grenade, "grenade"));
             list.Add(Fx("item_molotov", a => a.molotov, "molotov"));
@@ -252,9 +271,12 @@ namespace Bastion.EditorTools
             yield return Torso("vest_heavyVest", "SK_MDRN_POLC_09_10TORS_HU01", "ModernPolice_03");
         }
 
-        static Thing Torso(string file, string part, string preset) => new Thing
+        /// <summary>The unique weapons and their cells (their kind's: Content.FoundWeapons).</summary>
+        static readonly (string id, int w, int h)[] UniqueWeapons = { ("widow", 4, 1), ("granny", 2, 1), ("quiet", 3, 1), ("snitch", 2, 1), ("butcher", 3, 1) };
+
+        static Thing Torso(string file, string part, string preset, Dictionary<string, string> paint = null) => new Thing
         {
-            file = file, w = 2, h = 2, source = part, make = () => Torso(part, preset),
+            file = file, w = 2, h = 2, source = part, make = () => Torso(part, preset, paint),
             right = Vector3.left, facing = Vector3.forward, upright = true, yaw = -18, tilt = 8,
         };
 
@@ -297,6 +319,30 @@ namespace Bastion.EditorTools
             Sheets(made, folder, "muestras");
         }
 
+        /// <summary>A Sidekick colour map with a piece's own paint over it ("x,y" → rrggbb: a cell is 1/16 of its side, y from the top).</summary>
+        static Texture Painted(Texture2D map, Dictionary<string, string> paint)
+        {
+            if (map == null || paint == null || paint.Count == 0) return map;
+            var target = RenderTexture.GetTemporary(map.width, map.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var before = RenderTexture.active;
+            Graphics.Blit(map, target);
+            RenderTexture.active = target;
+            var copy = new Texture2D(map.width, map.height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            copy.ReadPixels(new Rect(0, 0, map.width, map.height), 0, 0);
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(target);
+            int cell = map.width / 16;
+            foreach (var p in paint)
+            {
+                var xy = p.Key.Split(',').Select(int.Parse).ToArray();
+                var colour = (Color)new Color32(Convert.ToByte(p.Value.Substring(0, 2), 16), Convert.ToByte(p.Value.Substring(2, 2), 16), Convert.ToByte(p.Value.Substring(4, 2), 16), 255);
+                for (int y = 0; y < cell; y++)
+                    for (int x = 0; x < cell; x++) copy.SetPixel(xy[0] * cell + x, map.height - 1 - (xy[1] * cell + y), colour);
+            }
+            copy.Apply();
+            return copy;
+        }
+
         static GameObject Copy(GameObject prefab) => prefab != null ? UnityEngine.Object.Instantiate(prefab) : null;
 
         /// <summary>A weapon's model as UnitViews.WeaponModel makes it: without Apocalypse's silencers and a sword's sheath.</summary>
@@ -313,7 +359,7 @@ namespace Bastion.EditorTools
         /// A Sidekick part alone (BibliotecaExport's way: Sidekick's material with the colour map of `preset`, the one that
         /// wears it), without the triangles on its skin's cells (T_SkinMask_Map, black on skin): a torso's neck and arms.
         /// </summary>
-        static GameObject Torso(string part, string preset)
+        static GameObject Torso(string part, string preset, Dictionary<string, string> paint = null)
         {
             // (Sidekick's own, or those of its packs kept aside: UndeadFigure.Spare.)
             var folders = new[] { "Assets/Synty/SidekickCharacters", UndeadFigure.Spare.TrimEnd('/') }.Where(AssetDatabase.IsValidFolder).ToArray();
@@ -331,7 +377,7 @@ namespace Bastion.EditorTools
             string mapName = $"T_{preset}ColorMap";
             string map = preset == null ? null : AssetDatabase.FindAssets(mapName + " t:Texture2D", new[] { "Assets/Synty/SidekickCharacters/Characters" }).Select(AssetDatabase.GUIDToAssetPath)
                 .FirstOrDefault(p => Path.GetFileNameWithoutExtension(p) == mapName);
-            if (map != null) material.SetTexture("_ColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(map));
+            if (map != null) material.SetTexture("_ColorMap", Painted(AssetDatabase.LoadAssetAtPath<Texture2D>(map), paint));
             else Debug.LogWarning($"[objetos] {part}: no {mapName}");
             var skin = SkinMask();
             foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))

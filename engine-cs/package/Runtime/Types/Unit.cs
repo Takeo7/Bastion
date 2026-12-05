@@ -111,6 +111,12 @@ namespace Bastion.Engine
         public string? PistolId { get; set; }
         /// <summary>What is mounted on the pistol (nota 5 del 29/11, cuadro 215: a scope and a silencer; Content.TakesMod).</summary>
         public List<string>? PistolMods { get; set; } // WeaponModIds
+        /// <summary>
+        /// N11/N12 (Arturo, 5/12; cuadro 237): what the pistol's place holds instead of a pistol, with «Segunda arma» a long
+        /// gun (Content.SecondGun), with «Dos manos» a blade (Content.Offhand). Pistol is false then; PistolId and PistolMods
+        /// are this one's. Null: the place's pistol, or nothing, as Pistol says.
+        /// </summary>
+        public string? Second { get; set; } // FoundWeaponIds
     }
 
     /// <summary>
@@ -360,8 +366,10 @@ namespace Bastion.Engine
         public int ControlTurns { get; set; }
         /// <summary>A corpse raised by a sectoid can't be raised again.</summary>
         public bool Reanimated { get; set; }
-        /// <summary>Implacable / Death From Above refund an action once per turn.</summary>
+        /// <summary>Implacable / Death From Above / La Chivata refund an action once per turn.</summary>
         public bool Refunded { get; set; }
+        /// <summary>N18: El chaleco del cabo has taken 1 off this fight's first wound (Uniques.Braces).</summary>
+        public bool? Braced { get; set; }
         /// <summary>Equipment carried (grants abilities such as smoke grenades).</summary>
         public List<string> Gear { get; set; } = new List<string>(); // ItemIds
         /// <summary>Enemies: where the last noise it heard came from (docs/FASE2.md); it goes to look while it sees nobody.</summary>

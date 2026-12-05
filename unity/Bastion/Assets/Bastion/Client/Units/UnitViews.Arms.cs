@@ -55,10 +55,12 @@ namespace Bastion.Client.Units
             if (u.Arms != null && SquadTemplates.Contains(u.Template))
             {
                 string primary = u.Arms.Primary;
-                string blade = u.Arms.Melee != null ? Anims.FoundModel(u.Arms.Melee, tier) : "knife";
+                // (A unique in its kit, 0.14.27: its own model and paint, cuadro 244.)
+                string blade = UniqueArt(u.Kit?.Melee) ?? (u.Arms.Melee != null ? Anims.FoundModel(u.Arms.Melee, tier) : "knife");
                 bool pistol = Content.HasPistol(u);
-                if (primary != null) return (Anims.FoundModel(primary, tier), pistol ? "pistol" : null, blade);
-                return pistol ? ("pistol", null, blade) : (blade, null, null);
+                string sidearm = UniqueArt(u.Kit?.Pistol) ?? "pistol";
+                if (primary != null) return (UniqueArt(u.Kit?.Primary) ?? Anims.FoundModel(primary, tier), pistol ? sidearm : null, blade);
+                return pistol ? (sidearm, null, blade) : (blade, null, null);
             }
             Content.Templates.TryGetValue(u.Template ?? "", out var t);
             return (Anims.UnitWeapon(u.Template, tier),
@@ -69,8 +71,11 @@ namespace Bastion.Client.Units
                 : t != null && t.MeleeWeapon == WeaponIds.StunLance ? "baton" : null);
         }
 
+        /// <summary>The art of a unique weapon (Anims' "unique-" and its id), or null: not one, or none drawn of its own.</summary>
+        public static string UniqueArt(Gear gear) => Uniques.Of(gear) is string id && Anims.Weapon("unique-" + id) != null ? "unique-" + id : null;
+
         /// <summary>The pistol's model under `parent`, at the figures' scale (the Settlement's soldiers whose only gun it is).</summary>
-        public static Transform Pistol(Transform parent, FigureCatalog catalog) => WeaponModel(Anims.Weapon("pistol"), parent, catalog, out _);
+        public static Transform Pistol(Transform parent, FigureCatalog catalog, string art = null) => WeaponModel(Anims.Weapon(art ?? "pistol"), parent, catalog, out _);
 
         /// <summary>Whether a soldier of these arms carries a pistol (Content.HasPistol: arms from before carry one; Arturo, 1/11: nobody starts with one).</summary>
         public static bool CarriesPistol(Arms arms) => arms == null || arms.Pistol != false;
@@ -128,6 +133,9 @@ namespace Bastion.Client.Units
         /// <summary>For the labs: the mods a unit's gun shows, instead of its Arms' (AccesoriosLab).</summary>
         public static readonly Dictionary<string, string[]> ModsForLab = new Dictionary<string, string[]>();
 
+        /// <summary>For the labs: each weapon's colours by part as it is made, [pintura] (to write a unique's paint).</summary>
+        public static bool PaintLog;
+
         /// <summary>A weapon's model (any: a gun, the pistol, a blade) under `parent`, at the figures' scale, its muzzle in its own frame.</summary>
         static Transform WeaponModel(WeaponArt art, Transform parent, FigureCatalog catalog, out Vector3 muzzle)
         {
@@ -145,6 +153,8 @@ namespace Bastion.Client.Units
             model.transform.localScale = Vector3.one * Figures.CharacterScale * (art.size > 0 ? art.size : 1);
             foreach (var c in model.GetComponentsInChildren<Collider>()) DestroyNow(c);
             if (art.bow) foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = BowMaterial(r.sharedMaterial);
+            if (PaintLog) Debug.Log($"[pintura] {art.fbx}: {WeaponPaint.Describe(model.transform)}");
+            WeaponPaint.Apply(model.transform, art.fbx, art.paint);
             return model.transform;
         }
 
@@ -218,7 +228,7 @@ namespace Bastion.Client.Units
                 // with them on, the butt rose with the scope and the middle went a hand along with the silencer. The flash from
                 // the silencer's end.)
                 // (The pistol's own, wherever it rides, in the hand or at the side: Arms.PistolMods, Arturo's note 5 of 29/11.)
-                var own = id == "pistol" ? u.Arms?.PistolMods : carry == MainCarry && !string.IsNullOrEmpty(u.Arms?.Primary) ? u.Arms.Mods : null;
+                var own = Anims.Weapon(id)?.pistol == true ? u.Arms?.PistolMods : carry == MainCarry && !string.IsNullOrEmpty(u.Arms?.Primary) ? u.Arms.Mods : null;
                 if ((carry == MainCarry && u.Id != null && ModsForLab.TryGetValue(u.Id, out var shown) ? (IEnumerable<string>)shown : own) is IEnumerable<string> mods
                     && Mods(model, art, mods, catalog))
                     muzzle = new Vector3(art.silencer[0], art.silencer[1], art.silencer[2] + SilencerLength);

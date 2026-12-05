@@ -640,6 +640,8 @@ namespace Bastion.Engine
     public sealed class CampaignState
     {
         public int Version { get; set; } // typeof CAMPAIGN_VERSION
+        /// <summary>N18, the red (cuadro 240): the uniques out in this game (UniqueIds), none twice; missing, none yet.</summary>
+        public List<string>? Uniques { get; set; }
         public int Day { get; set; }
         /// <summary>Seats that started the campaign.</summary>
         public List<int> Players { get; set; } = new List<int>(); // Slot

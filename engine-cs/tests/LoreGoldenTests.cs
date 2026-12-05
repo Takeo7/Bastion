@@ -1848,6 +1848,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Donde da uno, apuntan todos.", Lore.BoardAbout["marker"]);
             Assert.Equal("El arma de siempre, y la costumbre de usarla.", Lore.BoardAbout["heavyHand"]);
             Assert.Equal("Lo que otros ven como una mancha, aquí tiene cara.", Lore.BoardAbout["eagleEye"]);
+            Assert.Equal("Cuando una se vacía, sigue con la otra.", Lore.BoardAbout["secondGun"]);
             Assert.Equal("Cada uno que cae le da fuerzas para el siguiente.", Lore.BoardAbout["secondWind"]);
             Assert.Equal("Lo que corta leña corta hueso.", Lore.BoardAbout["cleaver"]);
             Assert.Equal("Nunca está donde le esperan.", Lore.BoardAbout["slippery"]);
@@ -1855,6 +1856,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Cuero, cinta y lo que haga falta bajo la ropa.", Lore.BoardAbout["rampart"]);
             Assert.Equal("La hoja, siempre en medio de lo que viene.", Lore.BoardAbout["bladeDance"]);
             Assert.Equal("Lo que antes era alguien ya no lo es. No lo piensa.", Lore.BoardAbout["killerInstinct"]);
+            Assert.Equal("Golpea con una mano y remata con la otra.", Lore.BoardAbout["twoHands"]);
             Assert.Equal("Las cargas las prepara a mano, y nunca le han fallado.", Lore.BoardAbout["blaster"]);
             Assert.Equal("Lo que no alcanza la metralla, lo alcanza el golpe.", Lore.BoardAbout["shockwave"]);
             Assert.Equal("Cada hueco del cinturón, aprovechado.", Lore.BoardAbout["cartridge"]);
@@ -3425,15 +3427,15 @@ namespace Bastion.Engine.Tests
             Assert.Equal("el antiviral", Lore.GearA(GearKinds.Antiviral, null));
             // G23.3, El herido (cuadros 71, 73 and 92): by their name or «quien tiene la pierna rota», never «el herido».
             Assert.Equal("El herido", Lore.StageName(NodeKinds.Wounded));
-            Assert.Equal("Alguien con la pierna rota pide ayuda en una zona marcada. No anda: se le lleva a hombros a La Lata, y la escuadra se puede turnar. Quien carga anda como mucho 6 casillas por turno y no dispara el arma larga. La Lata no sale mientras siga fuera con vida; si muere, se sale sin recluta ni recompensa.", Lore.StageLine(NodeKinds.Wounded));
+            Assert.Equal("Alguien con la pierna rota pide ayuda en una zona marcada. No anda: se le lleva a hombros a La Lata, y la escuadra se puede turnar. Quien carga anda como mucho 6 casillas por turno y no dispara el arma principal. La Lata no sale mientras siga fuera con vida; si muere, se sale sin recluta ni recompensa.", Lore.StageLine(NodeKinds.Wounded));
             Assert.Equal("Buscad a quien pide ayuda en la zona marcada", Lore.WoundedText.Search);
             Assert.Equal(Lore.WoundedText.Search, Lore.VipObjective("Marta Gil", "search"));
             Assert.Equal("Cargad a Marta Gil a hombros", Lore.WoundedText.Carry("Marta Gil"));
             Assert.Equal("Llevad a Marta Gil a La Lata", Lore.WoundedText.Bring("Marta Gil"));
             Assert.Equal("Salid en La Lata", Lore.WoundedText.Leave);
             Assert.Equal("Sin recluta ni recompensa: salid en La Lata", Lore.WoundedText.DeadObjective);
-            Assert.Equal("No anda: se le lleva a hombros. La primera vez que se le carga, se une a la escuadra. Cargar, dejar y pasar cuestan una acción, siempre desde una casilla de al lado; recibir no cuesta nada. Cargando, se anda como mucho 6 casillas por turno y no se dispara el arma larga. Si cae quien carga, queda en el suelo, y ahí le pueden morder. La Lata no sale mientras siga fuera con vida.", Lore.WoundedText.ObjectiveTip);
-            Assert.Equal("Carga a hombros a quien no puede andar, desde una casilla de al lado. Cargando, andas como mucho 6 casillas por turno y no disparas el arma larga; la pistola, sí.", Content.Abilities[AbilityIds.Carry].Description);
+            Assert.Equal("No anda: se le lleva a hombros. La primera vez que se le carga, se une a la escuadra. Cargar, dejar y pasar cuestan una acción, siempre desde una casilla de al lado; recibir no cuesta nada. Cargando, se anda como mucho 6 casillas por turno y no se dispara el arma principal. Si cae quien carga, queda en el suelo, y ahí le pueden morder. La Lata no sale mientras siga fuera con vida.", Lore.WoundedText.ObjectiveTip);
+            Assert.Equal("Carga a hombros a quien no puede andar, desde una casilla de al lado. Cargando, andas como mucho 6 casillas por turno y no disparas el arma principal; la del hueco de la pistola, sí.", Content.Abilities[AbilityIds.Carry].Description);
             Assert.Equal("Dejar", Content.Abilities[AbilityIds.SetDown].Name);
             Assert.Equal("Deja a quien llevas a hombros en una casilla libre de al lado. En una casilla de La Lata, sube a bordo en el acto.", Lore.WoundedText.SetDownHelp);
             Assert.Equal("Subir a Marta Gil a La Lata", Lore.WoundedText.SetDownAboardAction("Marta Gil"));
@@ -6969,6 +6971,28 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Cargador ampliado", Lore.FindLabel(new Loot { Mod = "extMag" }));
             Assert.Equal("Ana abre la caja de armas: una culata.", Lore.SearchLine("Ana", "lootWeapons", new Loot { Mod = "stock" }, 0));
             Assert.Equal("El botín: +34 §, 2 botiquines, una granada de humo y 2 miras.", Lore.LootSummary(34, new[] { "firstAid", "smokeGrenade", "firstAid" }, 0, mods: new[] { "scope", "scope" }));
+        }
+
+        /// <summary>0.14.27 (cuadros 237 and 240): the ring 7's two cells and the six uniques, texts in Gameplay's files.</summary>
+        [Fact]
+        public void RingSevenAndUniques()
+        {
+            Assert.Equal("Un arma larga en el hueco de la pistola, en vez de ella. Se dispara con «Segunda arma» y tiene su propio cargador. Ni arco ni ballesta.", Board.BoardCells["secondGun"].Effect);
+            Assert.Equal("Un arma cuerpo a cuerpo en el hueco de la pistola, en vez de ella. Cada Tajo da dos golpes: el segundo, con esa arma y −10 de puntería. La motosierra no cabe: pide las dos manos.", Board.BoardCells["twoHands"].Effect);
+            Assert.Equal("+10 de crítico. Sus críticos no hacen ruido.", Uniques.Defs[UniqueIds.Widow].Line);
+            Assert.Equal("Con dos cartuchos o más, dispara los dos cañones: +2 de daño, y gasta dos.", Uniques.Defs[UniqueIds.Granny].Line);
+            Assert.Equal("+2 de daño. Recargarla no gasta acción.", Uniques.Defs[UniqueIds.Quiet].Line);
+            Assert.Equal("Abatir con ella devuelve una acción, una vez por turno.", Uniques.Defs[UniqueIds.Snitch].Line);
+            Assert.Equal("+15 de puntería y +1 de daño.", Uniques.Defs[UniqueIds.Butcher].Line);
+            Assert.Equal("+1 de salud, y {+−1 de daño} al primer golpe que te llega en cada combate.", Uniques.Defs[UniqueIds.Corporal].Line);
+            var names = new[] { "La Viuda", "La Abuela", "La Callada", "La Chivata", "El Carnicero", "El chaleco del cabo" };
+            for (var i = 0; i < names.Length; i++) Assert.Equal(names[i], Uniques.Defs[UniqueIds.All[i]].Name);
+            Assert.Equal(new[] { "Corriente", "Buena", "Fina", "Rara", "Única" }, Tiers.Names);
+            Assert.Equal("Una bala más en cada cargador.", Tiers.TraitLines[GearTraits.ExtraRound]);
+            Assert.Equal("+10 de crítico.", Tiers.TraitLines[GearTraits.Crit]);
+            Assert.Equal("Hace la mitad de ruido.", Tiers.TraitLines[GearTraits.Quiet]);
+            Assert.Equal("Ignora 1 de blindaje.", Tiers.TraitLines[GearTraits.Pierce]);
+            foreach (var cell in Board.Cells) Assert.True(Lore.BoardAbout.ContainsKey(cell.Id), cell.Id);
         }
     }
 }

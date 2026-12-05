@@ -140,7 +140,8 @@ namespace Bastion.Engine
                 Active("suppression", "Supresión", "Inmoviliza al objetivo: {+−50 de puntería} hasta tu turno, y si se mueve, le disparas. Gasta dos disparos del cargador.", PerkIds.Suppression, AbilityIds.Suppression),
                 Passive("marker", "Marcar", "Lo que alcanza con el arma principal queda marcado: +15 de puntería para todos contra él.", perk: PerkIds.HoloTargeting),
                 Stat("heavyHand", "Mano dura", "+1 de daño con el arma principal.", mods: new UnitMods { Damage = 1 }),
-                Stat("eagleEye", "Ojo de águila", "+8 de puntería y +5 de crítico al disparar.", mods: new UnitMods { GunAim = 8, GunCrit = 5 }),
+                // N11 (cuadro 237, A; cuadro 240): in Ojo de águila's place, which is kept apart (Shelved).
+                Passive("secondGun", "Segunda arma", "Un arma larga en el hueco de la pistola, en vez de ella. Se dispara con «Segunda arma» y tiene su propio cargador. Ni arco ni ballesta.", perk: PerkIds.SecondGun),
             },
             [SkillIds.Melee] = new[]
             {
@@ -175,7 +176,8 @@ namespace Bastion.Engine
                 Stat("duelist", "Uno contra uno", "+10 de crítico y +5 de puntería cuerpo a cuerpo.", mods: new UnitMods { MeleeCrit = 10, MeleeAim = 5 }),
                 Stat("rampart", "Muralla", "+10 % de defensa.", mods: new UnitMods { Dodge = 10 }),
                 Stat("bladeDance", "Guardia alta", "+10 de esquiva.", mods: new UnitMods { Defense = 10 }),
-                Stat("killerInstinct", "Sin dudar", "+15 de puntería cuerpo a cuerpo.", mods: new UnitMods { MeleeAim = 15 }),
+                // N12 (cuadro 237, A; cuadro 240): in Sin dudar's place, which is kept apart (Shelved).
+                Passive("twoHands", "Dos manos", "Un arma cuerpo a cuerpo en el hueco de la pistola, en vez de ella. Cada Tajo da dos golpes: el segundo, con esa arma y −10 de puntería. La motosierra no cabe: pide las dos manos.", perk: PerkIds.TwoHands),
             },
             [SkillIds.Throwing] = new[]
             {
@@ -351,6 +353,17 @@ namespace Bastion.Engine
             return cells;
         }
 
+        /// <summary>
+        /// Cuadro 240 (Arturo: «las guardamos en el archivo, adelante ya cambiaremos el arbol de habilidades tambien»): the
+        /// cells taken off the board for Segunda arma and Dos manos (N11, N12), kept as they were for when the board is made
+        /// again. On no board: a soldier who had one has its 3 points back (Campaign.MigrateRuns, version 33).
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, BoardCell> Shelved = new Dictionary<string, BoardCell>
+        {
+            ["eagleEye"] = Stat("eagleEye", "Ojo de águila", "+8 de puntería y +5 de crítico al disparar.", mods: new UnitMods { GunAim = 8, GunCrit = 5 }),
+            ["killerInstinct"] = Stat("killerInstinct", "Sin dudar", "+15 de puntería cuerpo a cuerpo.", mods: new UnitMods { MeleeAim = 15 }),
+        };
+
         public static readonly IReadOnlyList<BoardCell> Cells = Build();
         public static readonly IReadOnlyDictionary<string, BoardCell> BoardCells = Cells.ToDictionary((c) => c.Id);
         private static readonly Dictionary<string, string> At = Cells.ToDictionary((c) => $"{c.Q},{c.R}", (c) => c.Id);
@@ -365,6 +378,12 @@ namespace Bastion.Engine
                 if (At.TryGetValue($"{c.Q + dq},{c.R + dr}", out var n) && n != "") out_.Add(n);
             }
             return out_;
+        }
+
+        /// <summary>Whether a cell of `board` gives `perk` (PerkIds).</summary>
+        public static bool HasPerk(IReadOnlyList<string>? board, string perk)
+        {
+            return board != null && board.Any((id) => BoardCells.TryGetValue(id, out var cell) && cell.Perk == perk);
         }
 
         /// <summary>Whether `id` lies beside the core or a cell of `board` (the skills unlocked).</summary>

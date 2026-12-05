@@ -304,10 +304,17 @@ namespace Bastion.Client.Units
                 var own = pieces[0].art;
                 var names = own.parts.ToList();
                 var presets = own.parts.Select((_, i) => i < own.palettes.Length ? own.palettes[i] : own.@base).ToList();
+                // (A unique's own paint, 0.14.27: its cells over the outfit's.)
+                var painted = own.paint;
                 foreach (string id in wearing)
                 {
                     var piece = Wardrobe.Find("worn", id);
                     if (piece == null) continue;
+                    if (piece.paint != null && piece.paint.Count > 0)
+                    {
+                        painted = painted != null ? new Dictionary<string, string>(painted) : new Dictionary<string, string>();
+                        foreach (var cell in piece.paint) painted[cell.Key] = cell.Value;
+                    }
                     for (int k = 0; k < piece.parts.Length; k++)
                     {
                         string part = piece.parts[k], slot = "_" + part.Split('_')[4] + "_";
@@ -321,7 +328,7 @@ namespace Bastion.Client.Units
                         if (Worn.Crossed(id)) crossed.Add(part);
                     }
                 }
-                pieces[0] = (pieces[0].piece, new WardrobePiece { piece = own.piece, id = own.id, parts = names.ToArray(), palettes = presets.ToArray(), @base = own.@base, fallback = own.fallback, paint = own.paint });
+                pieces[0] = (pieces[0].piece, new WardrobePiece { piece = own.piece, id = own.id, parts = names.ToArray(), palettes = presets.ToArray(), @base = own.@base, fallback = own.fallback, paint = painted });
             }
             var parts = new Dictionary<string, SkinnedMeshRenderer>();
             // (Under the gas mask, the face's nose MaskNose.)

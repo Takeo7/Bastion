@@ -29,6 +29,8 @@ namespace Bastion.Engine
                 var second = !string.IsNullOrEmpty(u.Arms.Primary) && u.Arms.Pistol != false;
                 if (second && pistol < 0) list.Insert(list.IndexOf(AbilityIds.Slash) + 1, AbilityIds.Pistol);
                 if (!second && pistol >= 0) list.RemoveAt(pistol);
+                // N11 (cuadro 237, A): a second long gun beside a primary, its button where the pistol's was.
+                if (!string.IsNullOrEmpty(u.Arms.Primary) && Content.SecondGun(u)) list.Insert(list.IndexOf(AbilityIds.Slash) + 1, AbilityIds.SecondGun);
                 // Golpe silencioso beside the Tajo (Arturo, 16/11): the squad's blade, whichever (TakedownRefusal).
                 if (u.Team == Teams.Xcom && !list.Contains(AbilityIds.Takedown)) list.Insert(list.IndexOf(AbilityIds.Slash) + 1, AbilityIds.Takedown);
             }
@@ -40,6 +42,8 @@ namespace Bastion.Engine
             {
                 if (!string.IsNullOrEmpty(g) && !list.Contains(g!)) list.Add(g!);
             }
+            // N11/N12: Manos rápidas and Cara a cara are the pistol's; with a second weapon in its place, no pistol.
+            if (!string.IsNullOrEmpty(u.Arms?.Second)) list.RemoveAll((a) => a == AbilityIds.LightningHands || a == AbilityIds.Faceoff);
             if (u.Team == Teams.Xcom && !u.Captive && Content.Templates[u.Template].Team == Teams.Xcom)
             {
                 // Evacuating is the squad's, by the bus (the `evac` command, docs/PRUEBA-2026-10-14.md P1), not one soldier's ability.
@@ -188,6 +192,8 @@ namespace Bastion.Engine
             if (def.Ap == 0) return 0;
             // De un vistazo (T2): a room searched without an action, once a fight.
             if (QuickLook(u, ability)) return 0;
+            // N18: reloading La Callada (Uniques.FreeReload).
+            if (ability == AbilityIds.Reload && Uniques.FreeReload(u)) return 0;
             return Content.IsAttack(ability) ? Math.Max(def.Ap, Content.AttackWeapon(u, ability).ApCost) : def.Ap;
         }
 
@@ -325,7 +331,8 @@ namespace Bastion.Engine
             }
             if (u.Disoriented != 0 && def.Target == Engine.AbilityTargets.Tile && !ByHand.Contains(ability) && ability != AbilityIds.Stone) return "Con desorientación no se pueden usar explosivos.";
             if (Content.FiresPrimary(u, ability) && Content.ConditionOf(u) <= 0) return "Rota: no dispara. Se arregla en la Armería.";
-            // G23.3 El herido (Arturo, cuadro 71: «ni usa el arma larga»): the pistol and the blade, yes.
+            // G23.3 El herido (Arturo, cuadro 71: «ni usa el arma larga»): the pistol and the blade, yes;
+            // N11, cuadro 242 («La segunda sí se dispara»): the second long gun in the pistol's place too.
             if (u.Carrying != null && Content.FiresPrimary(u, ability)) return Lore.WoundedText.NoLongArm;
             switch (ability)
             {
@@ -688,6 +695,8 @@ namespace Bastion.Engine
             if (u.Mods.Quiet != 0 && (ability == AbilityIds.Search || ability == AbilityIds.SearchRoom || ability == AbilityIds.PatchUp)) return 0;
             if (ability == AbilityIds.Stone) noise += u.Mods.StoneNoise;
             if (Content.FiresPrimary(u, ability) && Content.HasMod(u, WeaponModIds.Silencer) || Content.PistolHasMod(u, ability, WeaponModIds.Silencer)) noise = 0;
+            // N18: a yellow's half the noise.
+            else if (Tiers.Has(u, ability, GearTraits.Quiet)) noise /= 2;
             return noise;
         }
     }

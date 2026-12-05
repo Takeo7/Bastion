@@ -70,7 +70,8 @@ namespace Bastion.UI.Combat
         {
             var cs = !string.IsNullOrEmpty(u.CampaignId) ? Campaign?.Invoke()?.Soldiers.FirstOrDefault(x => x.Id == u.CampaignId) : null;
             var sources = cs != null ? Bastion.Engine.Runs.SourcesOf(cs) : null;
-            return g => StrategyPresenter.Held(Bastion.Engine.Aim.CardFor(u, g, sources));
+            // (A long gun or a blade in the pistol's place, N11/N12: as the second it is there.)
+            return g => StrategyPresenter.Held(Bastion.Engine.Aim.CardFor(u, g, sources, RunPack.SlotOf(u, g?.Id) == KitSlots.Pistol ? KitSlots.Pistol : null));
         }
 
         /// <summary>A kit place's box in combat, in cells of 40 points (smaller than the base's: the panel is narrow).</summary>

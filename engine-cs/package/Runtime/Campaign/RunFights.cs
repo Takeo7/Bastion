@@ -113,8 +113,9 @@ namespace Bastion.Engine
             var belt = BeltOf(kit);
             var stats = Characteristics.FighterOf(s.Stats, s.Board, belt, arms);
             var traits = s.Traits.Select((t) => Quests.Traits[t]).ToList();
-            var vest = kit.Vest?.Type != null && Content.Vests.TryGetValue(kit.Vest.Type, out var def) ? def : null;
-            var max = stats.MaxHp + (vest?.Hp ?? 0);
+            // N18: with its tier (RunPack.VestOf).
+            var vest = RunPack.VestOf(kit.Vest);
+            var max = stats.MaxHp + vest.Hp;
             // N9, Supervivencia: the wounds it came home with (CampaignSoldier.Hurt).
             var hp = c.Run != null && c.Run.Hp.TryGetValue(s.Id, out var left) ? Math.Max(1, Math.Min(max, left)) : Math.Max(1, max - (Levels.Of(c).Wounds ? s.Hurt ?? 0 : 0));
             return new SquadMember
@@ -135,7 +136,7 @@ namespace Bastion.Engine
                 Hp = hp,
                 Charges = stats.Charges,
                 Will = stats.Will + traits.Sum((t) => t.Will),
-                Armor = stats.Armor + (vest?.Armor ?? 0),
+                Armor = stats.Armor + vest.Armor,
                 Gear = belt.Distinct().ToList(),
                 Arms = arms,
                 Mags = kit.Pack.Items.Where((p) => p.Gear.Kind == GearKinds.Mags).Sum((p) => p.Gear.Count),
@@ -157,9 +158,11 @@ namespace Bastion.Engine
                 // The knife is the blade everyone fights with when there is no other.
                 Melee = kit.Melee == null || kit.Melee.Type == FoundWeaponIds.Knife ? null : kit.Melee.Type,
                 MeleeId = kit.Melee?.Id,
-                Pistol = kit.Pistol != null,
+                // N11/N12: a long gun or a blade in the pistol's place, the second (Arms.Second).
+                Pistol = kit.Pistol != null && RunPack.SecondOf(kit.Pistol) == null,
                 PistolId = kit.Pistol?.Id,
                 PistolMods = kit.Pistol?.Mods != null && kit.Pistol.Mods.Count > 0 ? new List<string>(kit.Pistol.Mods) : null,
+                Second = RunPack.SecondOf(kit.Pistol),
             };
         }
 
@@ -187,12 +190,17 @@ namespace Bastion.Engine
         /// place and the rest of its kit as it is (Mano de machete with a machete), the numbers SquadMemberOf's and the
         /// rules' (Aim.CardFor), the bonuses by name. Null if `g` isn't a weapon.
         /// </summary>
-        public static SoldierWeaponCard? CardFor(CampaignState c, CampaignSoldier s, Gear g)
+        /// <remarks>
+        /// N11/N12: `place` KitSlots.Pistol, a long gun or a blade as the second (Arms.Second); missing, the pistol's place if
+        /// `g` is the one there in its kit, else its own place.
+        /// </remarks>
+        public static SoldierWeaponCard? CardFor(CampaignState c, CampaignSoldier s, Gear g, string? place = null)
         {
             var def = Content.GearWeapon(g);
             if (def == null) return null;
             var kit = Gears.ClonePlaces(s.Kit ?? new Kit());
-            Gears.SetSlot(kit, Aim.SlotOf(def), Gears.CloneGear(g));
+            var slot = place ?? (g.Id != null && s.Kit?.Pistol?.Id == g.Id ? KitSlots.Pistol : Aim.SlotOf(def));
+            Gears.SetSlot(kit, slot, Gears.CloneGear(g));
             var sources = SourcesOf(s, kit);
             var unit = new Unit
             {
@@ -201,7 +209,7 @@ namespace Bastion.Engine
                 Arms = ArmsOf(kit),
                 Kit = kit,
             };
-            return Aim.CardFor(unit, g, sources);
+            return Aim.CardFor(unit, g, sources, slot == KitSlots.Pistol ? KitSlots.Pistol : null);
         }
 
         // ---------------------------------------------------------------- launch
@@ -322,7 +330,7 @@ namespace Bastion.Engine
             // The survivor's knife numbered from the campaign's, as a recruit's, before the fight's own numbering starts: not
             // one of its finds (Red, 23/11: one with no id fell on the floor and couldn't be taken up through the room).
             if (!string.IsNullOrEmpty(state.Mission.Survivor) && Grid.GetUnit(state, state.Mission.Survivor!)?.Kit?.Melee is Gear knife && string.IsNullOrEmpty(knife.Id)) knife.Id = $"g{++c.NextId}";
-            state.Run = new RunFight { Node = node.Id, NodeKind = node.Kind, Row = node.Row, Modifier = node.Modifier, Added = node.Added, FirstGear = c.NextId, NextGear = c.NextId, Loot = level.Loot != 1 ? level.Loot : (double?)null };
+            state.Run = new RunFight { Node = node.Id, NodeKind = node.Kind, Row = node.Row, Modifier = node.Modifier, Added = node.Added, FirstGear = c.NextId, NextGear = c.NextId, Loot = level.Loot != 1 ? level.Loot : (double?)null, Chapter = c.Run?.Chapter, Seed = c.Run?.Seed };
             // N9: the game's level's horde.
             if (level.Horde != 1) state.Mission.HordeScale = level.Horde;
             // Its day sky (cuadro 83): look only.
@@ -330,6 +338,8 @@ namespace Bastion.Engine
             // La llave (G23.1): its armoury locked and full, its key (a gear of the fight's) on one of the dead in uniform the
             // squad can get to.
             if (node.Kind == NodeKinds.Key) Setup.KeyArmory(state, new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0x6e7))));
+            // N18, the red (cuadro 240): 1 time in 4 its armoury holds a unique, one not out in the game yet (its first piece searched).
+            if (state.Mission.KeyArmory == true && Uniques.OneIn(c, "armory:" + node.Id, Uniques.ArmoryIn) && Uniques.Next(c, "armory:" + node.Id) is string held) state.Run.Unique = Uniques.Make(held);
             // Mordido (G23.2): the survivor bitten, the antiviral in one medicine cabinet or shelf.
             if (node.Kind == NodeKinds.Bitten) Setup.Bitten(state, new Rng(unchecked((uint)((node.Seed ?? 0) ^ 0xb17e))));
             // El herido (G23.3): the survivor can't walk.
@@ -951,6 +961,8 @@ namespace Bastion.Engine
             if (run == null || node == null || fight == null || run.Phase != RunPhases.Fight) return report;
             // The gear counter goes on from where the fight left it.
             c.NextId = Math.Max(c.NextId, fight.NextGear);
+            // N18, the red: La llave's armoury's unique, found: out in the game.
+            if (fight.UniqueTaken == true) Uniques.Out(c, Uniques.Of(fight.Unique));
             // La Camilla spent in this fight: not again in this expedition, however it went for its downed.
             if (mission.Mission.Stretcher == false && run.StretcherUsed != true)
             {
@@ -1058,9 +1070,16 @@ namespace Bastion.Engine
             }
             if (won != null && node.Kind == NodeKinds.Boss)
             {
-                var maker = new RunLoot.Maker(c.NextId);
+                // N18: with its tier, by the chapter.
+                var maker = new RunLoot.Maker(c.NextId) { Grades = true, Chapter = c.Run?.Chapter ?? 1, Seed = c.Run?.Seed ?? 0 };
                 var prize = RunLoot.GoodWeapon(rng, maker);
                 c.NextId = maker.Next;
+                // N18, the red (cuadro 240): and a unique, one not out in the game yet.
+                if (Uniques.Next(c, "boss:" + node.Id) is string unique)
+                {
+                    prize.Add(Uniques.Make(unique));
+                    Uniques.Out(c, unique);
+                }
                 foreach (var g in prize)
                 {
                     var into = home.FirstOrDefault((s) => Gears.CanStow(s.Kit!.Pack, g));

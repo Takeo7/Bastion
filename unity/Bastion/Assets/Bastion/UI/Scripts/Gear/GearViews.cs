@@ -39,6 +39,10 @@ namespace Bastion.UI.Gear
         public string TradeTip;
         /// <summary>Given by the base (Botiquín de salida, Gear.Issued; cuadro 165): never offered, a lock on its tile.</summary>
         public bool Issued;
+        /// <summary>Its level (N18: Tiers.White to Tiers.Red), its tile's edge in Ui.TierColors; 0, white.</summary>
+        public int Tier;
+        /// <summary>Its unique's id (Uniques.Of), for its own picture (Arte, cuadro 244); null, none.</summary>
+        public string Unique;
         /// <summary>
         /// In a line, what it changes against what is worn in its place (U4, a kit place's list): a weapon's damage and aim as
         /// that soldier would have them, a vest's health and armour; green better, red worse (rich text); null, nothing to say.

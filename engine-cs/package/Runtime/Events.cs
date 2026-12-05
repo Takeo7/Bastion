@@ -313,8 +313,10 @@ namespace Bastion.Engine
                     var u = UnitOf(s, ev.Unit);
                     var aim = Grid.GetUnit(s, ev.Target);
                     if (aim != null) u.Facing = Los.FacingTo(u.Pos, aim.Pos) ?? u.Facing;
-                    if (Content.FiresSidearm(u, ev.Ability)) u.PistolAmmo = Math.Max(0, (u.PistolAmmo ?? 0) - 1);
-                    else if (Content.ClipOf(u, ev.Ability) > 0) u.Ammo = Math.Max(0, u.Ammo - 1);
+                    // N18: La Abuela's both barrels, two shells (Uniques.BothBarrels: what it had before this shot).
+                    var spent = Uniques.BothBarrels(u, ev.Ability) ? Uniques.BothBarrelsRounds : 1;
+                    if (Content.FiresSidearm(u, ev.Ability)) u.PistolAmmo = Math.Max(0, (u.PistolAmmo ?? 0) - spent);
+                    else if (Content.ClipOf(u, ev.Ability) > 0) u.Ammo = Math.Max(0, u.Ammo - spent);
                     // Arco y ballesta (cuadro 102): a bow's shot takes an arrow from the pack; one that lands stays in the body of
                     // whoever of the enemy it struck, to be had back searching it (Looting.BodyArrows). The one that misses is lost.
                     if (Content.FiresArrows(u, ev.Ability))
@@ -352,6 +354,8 @@ namespace Bastion.Engine
                     var u = UnitOf(s, ev.Unit);
                     u.Hp = Math.Max(0, u.Hp - ev.Amount);
                     u.Armor = Math.Max(0, u.Armor - ev.Shred);
+                    // N18: El chaleco del cabo's first wound of the fight, past.
+                    if (ev.Braced > 0) u.Braced = true;
                     ThrowLanded(s, u);
                     // Being hurt teaches Forma física (Arturo, 6/11).
                     if (ev.Amount > 0) Deed(s, u.Id, DeedIds.Hurt);
@@ -1007,6 +1011,9 @@ namespace Bastion.Engine
                     // G23.2: the antiviral out of its piece, taken.
                     var antiviral = s.Mission.Antiviral;
                     if (antiviral != null && ((ev.Packed?.Any((p) => p.Gear.Id == antiviral.Id) ?? false) || (ev.Floor?.Any((g) => g.Id == antiviral.Id) ?? false))) s.Mission.Antiviral = null;
+                    // N18: La llave's armoury's unique, taken (out in the game at the fight's end).
+                    var unique = s.Run?.Unique;
+                    if (unique != null && ((ev.Packed?.Any((p) => p.Gear.Id == unique.Id) ?? false) || (ev.Floor?.Any((g) => g.Id == unique.Id) ?? false))) s.Run!.UniqueTaken = true;
                     // A run's Guarida (H5): its box open.
                     if (s.Mission.Lair != null && Grid.SameTile(s.Mission.Lair, ev.Tile)) CompleteObjective(s);
                     Deed(s, ev.Unit, DeedIds.Search);
@@ -1412,7 +1419,7 @@ namespace Bastion.Engine
                 Mags = u.Mags,
                 Arrows = u.Arrows,
                 ArrowsIn = u.ArrowsIn,
-                Arms = u.Arms != null ? new Arms { Primary = u.Arms.Primary, PrimaryId = u.Arms.PrimaryId, Condition = u.Arms.Condition, Mods = CopyStrings(u.Arms.Mods), PistolMods = CopyStrings(u.Arms.PistolMods), Melee = u.Arms.Melee, MeleeId = u.Arms.MeleeId, Pistol = u.Arms.Pistol, PistolId = u.Arms.PistolId } : null,
+                Arms = u.Arms != null ? new Arms { Primary = u.Arms.Primary, PrimaryId = u.Arms.PrimaryId, Condition = u.Arms.Condition, Mods = CopyStrings(u.Arms.Mods), PistolMods = CopyStrings(u.Arms.PistolMods), Melee = u.Arms.Melee, MeleeId = u.Arms.MeleeId, Pistol = u.Arms.Pistol, PistolId = u.Arms.PistolId, Second = u.Arms.Second } : null,
                 PistolAmmo = u.PistolAmmo,
                 Charges = new Dictionary<string, int>(u.Charges),
                 Overwatch = u.Overwatch,
@@ -1464,6 +1471,7 @@ namespace Bastion.Engine
                 ControlTurns = u.ControlTurns,
                 Reanimated = u.Reanimated,
                 Refunded = u.Refunded,
+                Braced = u.Braced,
                 Gear = new List<string>(u.Gear),
                 Heard = CopyPosOrNull(u.Heard),
                 Hunting = u.Hunting != null ? new Hunting { Id = u.Hunting.Id, Missed = u.Hunting.Missed } : null,
@@ -1628,7 +1636,7 @@ namespace Bastion.Engine
                 Fires = CopyList(s.Fires, (f) => new Fire { Id = f.Id, Source = f.Source, Tiles = new List<int>(f.Tiles), Turns = f.Turns }),
                 Dropped = CopyList(s.Dropped, (d) => new DroppedLoot { Id = d.Id, Pos = CopyPos(d.Pos), Loot = CloneLoot(d.Loot), From = d.From }),
                 DroppedCount = s.DroppedCount,
-                Run = s.Run != null ? new RunFight { Node = s.Run.Node, NodeKind = s.Run.NodeKind, Row = s.Run.Row, Modifier = s.Run.Modifier, FirstGear = s.Run.FirstGear, NextGear = s.Run.NextGear, Added = s.Run.Added, Loot = s.Run.Loot } : null,
+                Run = s.Run != null ? new RunFight { Node = s.Run.Node, NodeKind = s.Run.NodeKind, Row = s.Run.Row, Modifier = s.Run.Modifier, FirstGear = s.Run.FirstGear, NextGear = s.Run.NextGear, Added = s.Run.Added, Loot = s.Run.Loot, Chapter = s.Run.Chapter, Seed = s.Run.Seed, Unique = s.Run.Unique != null ? Gears.CloneGear(s.Run.Unique) : null, UniqueTaken = s.Run.UniqueTaken } : null,
                 FloorGear = CopyList(s.FloorGear, (d) => new DroppedGear { Gear = Gears.CloneGear(d.Gear), Pos = CopyPos(d.Pos), From = d.From }),
                 Breakables = s.Breakables != null ? new Dictionary<int, int>(s.Breakables) : null,
                 Base = s.Base != null ? new SiegeBase { Pieces = s.Base.Pieces.Select((p) => new BasePiece { Id = p.Id, Piece = p.Piece, X = p.X, Y = p.Y, Rot = p.Rot, Size = p.Size != null ? (int[])p.Size.Clone() : null, Hp = p.Hp, Level = p.Level, Charges = p.Charges }).ToList(), Felled = CopyInts(s.Base.Felled), Level = s.Base.Level } : null,

@@ -36,16 +36,18 @@ namespace Bastion.Engine.Tests
         {
             var c = Solo();
             GoTo(c, NodeKinds.Trade);
-            var wares = c.Run!.Stop!.Wares!;
+            // (N18, the red: besides, now and then, a unique; RunUniquesTests.)
+            var wares = c.Run!.Stop!.Wares!.Where((w) => w.Gear.Unique == null).ToList();
             Assert.Equal(Content.TradeCount, wares.Count);
             Assert.Equal(wares.Count, wares.Select((w) => (w.Gear.Kind, w.Gear.Type)).Distinct().Count());
-            Assert.All(wares, (w) => Assert.Equal(Content.TradeWares.First((x) => x.Kind == w.Gear.Kind && x.Type == w.Gear.Type).Price, w.Price));
+            // N18: the list's price by its tier.
+            Assert.All(wares, (w) => Assert.Equal(Tiers.Priced(Content.TradeWares.First((x) => x.Kind == w.Gear.Kind && x.Type == w.Gear.Type).Price, w.Gear), w.Price));
             Assert.All(wares, (w) => Assert.Equal(1, w.Gear.Count));
             // With the haggle, a fifth off.
             var d = Solo();
             d.Upgrades![UpgradeIds.Haggle] = 1;
             GoTo(d, NodeKinds.Trade);
-            Assert.All(d.Run!.Stop!.Wares!, (w) => Assert.Equal(Content.Haggled(Content.TradeWares.First((x) => x.Kind == w.Gear.Kind && x.Type == w.Gear.Type).Price, true), w.Price));
+            Assert.All(d.Run!.Stop!.Wares!.Where((w) => w.Gear.Unique == null), (w) => Assert.Equal(Content.Haggled(Tiers.Priced(Content.TradeWares.First((x) => x.Kind == w.Gear.Kind && x.Type == w.Gear.Type).Price, w.Gear), true), w.Price));
         }
 
         [Fact]

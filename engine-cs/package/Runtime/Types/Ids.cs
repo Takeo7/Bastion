@@ -272,6 +272,10 @@ namespace Bastion.Engine
         public const string Pass = "pass";
         /// <summary>G23 Las cargas (cuadro 109): a charge from the pack set at a point of the nest beside (Abilities.ChargeAbilities).</summary>
         public const string PlaceCharge = "placeCharge";
+        /// <summary>N11 (cuadro 237, A): «Segunda arma», the long gun in the pistol's place fired, as the pistol's button.</summary>
+        public const string SecondGun = "secondGun";
+        /// <summary>N12 (cuadro 237, A): the Tajo's second blow, with the blade in the other hand (Arms.Second); never a button.</summary>
+        public const string Offhand = "offhand";
 
         public static readonly IReadOnlyList<string> All = new[]
         {
@@ -279,7 +283,7 @@ namespace Bastion.Engine
             SearchRoom, OpenDoor, CloseDoor, RunAndGun, RapidFire, Suppression, ChainShot, Rupture, AimedShot,
             LightningHands, Faceoff, KillZone, Revival, Restoration, ElbowRoom, PatchUp, Stone, OverwatchMelee, Claw,
             Mindspin, Reanimate, Burst, Smash, Smoke, Flashbang, FirstAid, Molotov, Hide, Pry, Takedown, Pound, Charge, Roar,
-            Talk, Alight, Carry, SetDown, Pass, PlaceCharge,
+            Talk, Alight, Carry, SetDown, Pass, PlaceCharge, SecondGun, Offhand,
         };
     }
 
@@ -297,10 +301,12 @@ namespace Bastion.Engine
         public const string Rupture = "rupture";
         public const string LightningHands = "lightningHands";
         public const string Faceoff = "faceoff";
+        public const string SecondGun = "secondGun";
+        public const string Offhand = "offhand";
 
         public static readonly IReadOnlyList<string> All = new[]
         {
-            Shoot, Pistol, Slash, StunLance, Claw, RapidFire, ChainShot, AimedShot, Rupture, LightningHands, Faceoff,
+            Shoot, Pistol, Slash, StunLance, Claw, RapidFire, ChainShot, AimedShot, Rupture, LightningHands, Faceoff, SecondGun, Offhand,
         };
     }
 
@@ -567,13 +573,17 @@ namespace Bastion.Engine
         // Fitness.
         public const string RunAndGun = "runAndGun";
         public const string Shadowstep = "shadowstep";
+        /// <summary>N11 (cuadro 237): a long gun in the pistol's place, fired with «Segunda arma» (Arms.Second).</summary>
+        public const string SecondGun = "secondGun";
+        /// <summary>N12 (cuadro 237): a blade in the pistol's place, the Tajo's second blow (Arms.Second).</summary>
+        public const string TwoHands = "twoHands";
 
         public static readonly IReadOnlyList<string> All = new[]
         {
             AimedShot, RapidFire, ChainShot, GuardCrit, DeathFromAbove, LightningHands, Serenity, CoveringFire,
             KillZone, Faceoff, Rupture, Suppression, HoloTargeting, ElbowRoom, Implacable, BladeMaster, BladeWall,
             SecondWind, Salvo, GoodArm, SafeBlast, Stones, RevivalProtocol, Bridge, LightHands, Restoration, PatchUp,
-            RunAndGun, Shadowstep,
+            RunAndGun, Shadowstep, SecondGun, TwoHands,
         };
     }
 }

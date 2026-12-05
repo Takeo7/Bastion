@@ -163,7 +163,8 @@ namespace Bastion.UI.Combat
                 case "Desorientación": return "aim:dizzy";
                 case "Supresión": return "aim:suppress";
                 case "Fuego de reacción": return "aim:reaction";
-                default: return "aim:other";
+                // N18 (0.14.27): the weapon's level («Buena», «Rara») and a unique's own («El Carnicero»), the weapon's.
+                default: return Tiers.Names.Contains(label) || Uniques.Defs.Values.Any(d => d.Name == label) ? "aim:weapon" : "aim:other";
             }
         }
 

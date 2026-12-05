@@ -121,14 +121,13 @@ namespace Bastion.Engine
         /// <summary>A soldier's most health in a run: its points and board (Characteristics.FighterOf) and its vest.</summary>
         public static int MaxHp(CampaignSoldier s)
         {
-            var vest = s.Kit?.Vest?.Type != null && Content.Vests.TryGetValue(s.Kit.Vest.Type, out var def) ? def.Hp : 0;
-            return Characteristics.FighterOf(s.Stats, s.Board).MaxHp + vest;
+            return Characteristics.FighterOf(s.Stats, s.Board).MaxHp + RunPack.VestOf(s.Kit?.Vest).Hp;
         }
 
-        /// <summary>A soldier's armour from its kit: the heavy vest's.</summary>
+        /// <summary>A soldier's armour from its kit: the vest's (N18: with its tier).</summary>
         public static int ArmorOf(CampaignSoldier s)
         {
-            return s.Kit?.Vest?.Type != null && Content.Vests.TryGetValue(s.Kit.Vest.Type, out var def) ? def.Armor : 0;
+            return RunPack.VestOf(s.Kit?.Vest).Armor;
         }
 
         /// <summary>The health a soldier has: what is left in the run, or all of it in the base.</summary>
@@ -648,7 +647,17 @@ namespace Bastion.Engine
                     roll -= w.Weight;
                 }
                 left.Remove(pick);
-                wares.Add(new Ware { Gear = Gears.NewGear(c, pick.Kind, pick.Type, pick.Count), Price = Content.Haggled(pick.Price, haggle) });
+                // N18: its tier, by the chapter, and its price with it.
+                var gear = Gears.NewGear(c, pick.Kind, pick.Type, pick.Count);
+                Tiers.Grade(gear, c.Run?.Chapter ?? c.Chapter ?? 1, c.Run?.Seed ?? 0);
+                wares.Add(new Ware { Gear = gear, Price = Content.Haggled(Tiers.Priced(pick.Price, gear), haggle) });
+            }
+            // N18, the red (cuadro 240): 1 time in 6 a unique besides, at five times its list price; out in the game once bought.
+            var key = "trade:" + (c.Run?.At ?? "");
+            if (Uniques.OneIn(c, key, Uniques.TradeIn) && Uniques.Next(c, key) is string unique)
+            {
+                var gear = Uniques.Make(unique);
+                wares.Add(new Ware { Gear = gear, Price = Content.Haggled(Tiers.Priced((int)Content.ListPrice(gear.Kind, gear.Type), gear), haggle) });
             }
             return wares;
         }

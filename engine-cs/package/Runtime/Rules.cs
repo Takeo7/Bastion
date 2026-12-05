@@ -137,12 +137,14 @@ namespace Bastion.Engine
         /// </summary>
         public void Perform(Unit u, string ability, Unit? target = null, Pos? tile = null, MeleeOption? melee = null)
         {
+            hushed = loud = false;
             Pay(u, ability);
             bool Loaded() => Content.LoadedFor(u, AbilityIds.Shoot);
             switch (ability)
             {
                 case AbilityIds.Shoot:
                 case AbilityIds.Pistol:
+                case AbilityIds.SecondGun:
                 case AbilityIds.AimedShot:
                 case AbilityIds.Rupture:
                 case AbilityIds.LightningHands:
@@ -327,8 +329,13 @@ namespace Bastion.Engine
             }
             // Then it is heard (docs/FASE2.md): where a tile ability lands, or where the user stands.
             // Whoever fell doing it made no more noise than what already sounded (the Hinchado sounds as it bursts).
-            if (u.Alive) MakeNoise(tile ?? u.Pos, Abilities.NoiseOf(S, u, ability), u);
+            // N18: but La Viuda's crit, none (Attack); with another shot of it that wasn't, as ever.
+            if (u.Alive && !(hushed && !loud)) MakeNoise(tile ?? u.Pos, Abilities.NoiseOf(S, u, ability), u);
+            hushed = loud = false;
         }
+
+        /// <summary>N18: the ability being performed fired a crit of La Viuda's (hushed), and a shot that wasn't (loud).</summary>
+        private bool hushed, loud;
 
         /// <summary>
         /// One of the dead beats on a door or a barricade (docs/FASE12.md §4): its
@@ -357,6 +364,10 @@ namespace Bastion.Engine
             if (preview == null) return null;
             var shot = Aim.ResolveShot(preview, Rng);
             var result = shot.Result;
+            // Its damage terms before the shot spends its rounds (N18: La Abuela's both barrels are the shells it had).
+            var dm = Aim.ShotDamageModsOf(attacker, ability, preview.Flanked, preview.Distance);
+            // N18: La Viuda's crit makes no noise (Uniques.SilentCrit).
+            var hush = result == ShotResults.Crit && Uniques.SilentCrit(attacker, ability);
             Emit(new ShotEvent
             {
                 Unit = attacker.Id,
@@ -373,7 +384,6 @@ namespace Bastion.Engine
             if (primary && Content.HasPerk(attacker, PerkIds.HoloTargeting) && target.Alive) Emit(new MarkedEvent { Unit = target.Id, Amount = Content.HoloAim + attacker.Mods.HoloAim });
             if (result != ShotResults.Miss)
             {
-                var dm = Aim.ShotDamageModsOf(attacker, ability, preview.Flanked, preview.Distance);
                 var before = target.Hp;
                 Damage(target, Aim.RollDamage(weapon, result, Rng, dm.Bonus, dm.Mult, dm.CritBonus), dm.Shred, attacker, dm.Pierce);
                 // (A bite is only its damage now: it doesn't infect. Arturo, 7/11: «quitamos el efecto de mordisco en general,
@@ -388,13 +398,19 @@ namespace Bastion.Engine
             }
             // Arco y ballesta (cuadro 102): a kill with arrows doesn't give the squad away nor wake the dead one's group, as the
             // Golpe silencioso; whoever else sees the shooter does what the rules have them do after any order (AfterXcomAction).
-            var silent = Content.FiresArrows(attacker, ability) && !target.Alive;
+            // N18: La Viuda's crit that kills, as an arrow's kill.
+            var silent = (Content.FiresArrows(attacker, ability) || hush) && !target.Alive;
+            if (!reaction)
+            {
+                if (hush) hushed = true;
+                else loud = true;
+            }
             if (!silent && attacker.Team == Teams.Xcom && string.IsNullOrEmpty(attacker.ControlledBy)) BreakConcealment(ConcealReasons.Attack, attacker.Id, target.Id);
             if (!silent && target.Team == Teams.Alien) ActivatePodOf(target, attacker);
             CheckOutcome();
             // Shots on someone else's move (overwatch, suppression, covering fire) are heard on their own; the rest with their ability.
             // A silencer's, none (0.14.22: it was heard whole till then).
-            if (reaction && attacker.Alive) MakeNoise(preview.Origin, Abilities.NoiseOf(S, attacker, ability), attacker);
+            if (reaction && attacker.Alive && !hush) MakeNoise(preview.Origin, Abilities.NoiseOf(S, attacker, ability), attacker);
             return result;
         }
 
@@ -425,7 +441,7 @@ namespace Bastion.Engine
             CheckOutcome();
         }
 
-        /// <summary>Implacable and Death From Above give an action back after a kill, once per turn.</summary>
+        /// <summary>Implacable, Death From Above and La Chivata (N18) give an action back after a kill, once per turn.</summary>
         private void AfterKill(Unit killer, Unit victim, string ability, Pos from)
         {
             if (killer.Refunded || Felled(killer)) return;
@@ -435,6 +451,8 @@ namespace Bastion.Engine
             {
                 Emit(new RefundEvent { Unit = killer.Id, Reason = RefundReasons.DeathFromAbove });
             }
+            // N18: La Chivata's kill.
+            else if (Uniques.Refunds(killer, ability)) Emit(new RefundEvent { Unit = killer.Id, Reason = RefundReasons.Snitch });
         }
 
         /// <summary>Covering Fire: overwatchers with the perk shoot at anyone who attacks.</summary>
@@ -479,7 +497,9 @@ namespace Bastion.Engine
                 cut = (int)Math.Floor(exact);
                 if (exact - cut > 1e-9 && Rng.Next() < exact - cut) cut++;
             }
-            Emit(new DamagedEvent { Unit = u.Id, Amount = left - cut, Mitigated = taken.Mitigated, Shred = Math.Min(shred, u.Armor), Guarded = cut > 0 ? cut : (int?)null });
+            // N18: El chaleco del cabo takes 1 off the fight's first wound.
+            var braced = left - cut > 0 && Uniques.Braces(u) ? 1 : 0;
+            Emit(new DamagedEvent { Unit = u.Id, Amount = left - cut - braced, Mitigated = taken.Mitigated, Shred = Math.Min(shred, u.Armor), Guarded = cut > 0 ? cut : (int?)null, Braced = braced > 0 ? braced : (int?)null });
             if (u.Hp > 0) return;
             // Off a flight of stairs, at its nearer end (flights.ts): somewhere one can stop to pick it up.
             if (S.Mission.Item?.Carrier == u.Id) Emit(new ItemDroppedEvent { Pos = Flights.RestingPlace(S, u.Pos) });
@@ -580,6 +600,9 @@ namespace Bastion.Engine
             if (ability == AbilityIds.StunLance && result != null && result != ShotResults.Miss && target.Alive) Emit(new StunnedEvent { Unit = target.Id });
             // Golpe al oído (board.ts): a blade that strikes leaves the enemy reeling.
             if (ability == AbilityIds.Slash && u.Mods.SlashDisorient != 0 && result != null && result != ShotResults.Miss && target.Alive && !Content.Templates[target.Template].Robotic) Emit(new DisorientedEvent { Unit = target.Id });
+            // N12 (cuadro 237, A): the Tajo's second blow, with the other hand's blade, −10 (AbilityIds.Offhand), at the same one
+            // if it still stands; it doesn't sweep (`sweep` false on the others) nor reach two tiles.
+            if (sweep && ability == AbilityIds.Slash && Content.Offhand(u) && target.Alive && !Felled(u) && !Over && Grid.Distance(u.Pos, target.Pos) < 2) Attack(u, target, AbilityIds.Offhand);
             // A long blade's Tajo goes on through everyone else alongside (Ana's #5 of 2/11), as Hacerse sitio does.
             if (!sweep || ability != AbilityIds.Slash || !Content.Sweeps(u)) return;
             foreach (var t in Abilities.BesideEnemies(S, u).Where((t) => t.Id != target.Id))
@@ -824,7 +847,7 @@ namespace Bastion.Engine
             // A run's Guarida (H5): its box, the reward.
             if (S.Run != null && S.Mission.Lair != null && Grid.SameTile(S.Mission.Lair, tile))
             {
-                var maker = new RunLoot.Maker(S.Run.NextGear);
+                var maker = RunLoot.Finds(S);
                 var (inPack, onFloor) = RunLoot.Stow(u.Pack ?? new GearGrid(), RunLoot.LairOf(Rng, maker));
                 Emit(new SearchedEvent { Unit = u.Id, Tile = Engine.Events.CopyPos(tile), Packed = inPack.Count > 0 ? inPack : null, Floor = onFloor.Count > 0 ? onFloor : null, NextGear = maker.Next });
                 return;
@@ -868,7 +891,9 @@ namespace Bastion.Engine
                 // La llave (G23.1): its holder's body gives it too; Mordido (G23.2): its piece, the antiviral.
                 var key = body != null && body.Id == S.Mission.KeyHolder && S.Mission.Key != null ? new List<Gear> { Gears.CloneGear(S.Mission.Key) } : null;
                 if (piece && S.Mission.Antiviral != null && S.Mission.AntiviralAt == Grid.NodeOf(S, tile)) key = new List<Gear> { Gears.CloneGear(S.Mission.Antiviral) };
-                var (packed, floor, next) = FoundGear(u, loot, vest, more, extra: !piece, with: key);
+                // N18, the red: La llave's armoury's unique, if it holds one, in its first piece searched.
+                if (RunLoot.ArmoryUnique(S, box) is Gear unique) (key ??= new List<Gear>()).Add(unique);
+                var (packed, floor, next) = FoundGear(u, loot, vest, more, extra: !piece, with: key, up: RunLoot.GradedUp(S, box));
                 Emit(new SearchedEvent { Unit = u.Id, Tile = Engine.Events.CopyPos(tile), Packed = packed, Floor = floor, NextGear = next });
                 return;
             }
@@ -909,9 +934,10 @@ namespace Bastion.Engine
         /// a vest `vest` times in 100; the site's own more on a find, but on a piece's (`extra` false, G19); `with`, gear made
         /// already (the key, G23.1), first.
         /// </summary>
-        private (List<Placed>? Packed, List<Gear>? Floor, int Next) FoundGear(Unit u, Loot? loot, int vest, Loot? more = null, bool extra = true, List<Gear>? with = null)
+        private (List<Placed>? Packed, List<Gear>? Floor, int Next) FoundGear(Unit u, Loot? loot, int vest, Loot? more = null, bool extra = true, List<Gear>? with = null, int up = 0)
         {
-            var maker = new RunLoot.Maker(S.Run!.NextGear);
+            // N18: weapons and vests with their tiers, `up` higher (RunLoot.GradedUp).
+            var maker = RunLoot.Finds(S, up);
             var found = RunLoot.GearOf(loot, S.Run, Rng, maker);
             // What it was carrying already made (G23.1: the key), first.
             if (with != null) found.InsertRange(0, with);

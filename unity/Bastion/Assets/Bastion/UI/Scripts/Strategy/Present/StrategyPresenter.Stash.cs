@@ -162,15 +162,15 @@ namespace Bastion.UI.Strategy
             var (w, h) = Content.GearSize(g.Kind, g.Type);
             return new GearItemView
             {
-                Id = g.Id, Kind = g.Kind, Type = g.Type, Name = GearName(g), The = Lore.GearThe(g.Kind, g.Type, g.Count), Icon = GearIcon(g),
+                Id = g.Id, Kind = g.Kind, Type = g.Type, Name = GearName(g), The = Uniques.Of(g) is string unique ? Uniques.Defs[unique].Name : Lore.GearThe(g.Kind, g.Type, g.Count), Icon = GearIcon(g),
                 W = w, H = h, Count = g.Count, Pile = Content.PileOf(g.Kind, g.Type), Tip = GearTip(g, against), Brief = BriefOf(g, against),
                 Mods = g.Mods != null && g.Mods.Count > 0 ? g.Mods.ToList() : null,
-                Issued = g.Issued == true,
+                Issued = g.Issued == true, Tier = Tiers.Of(g), Unique = Uniques.Of(g),
             };
         }
 
-        /// <summary>Its name, one of it (Lore.GearName: «Granada», «Medicina», «Fusil de cerrojo»).</summary>
-        public static string GearName(Engine.Gear g) => Lore.GearName(g.Kind, g.Type);
+        /// <summary>Its name, one of it (Lore.GearName: «Granada», «Medicina», «Fusil de cerrojo»); a unique's own («La Viuda», N18).</summary>
+        public static string GearName(Engine.Gear g) => Uniques.Of(g) is string unique ? Uniques.Defs[unique].Name : Lore.GearName(g.Kind, g.Type);
 
         static string ModName(string mod) => mod != null && Content.WeaponMods.TryGetValue(mod, out var m) ? m.Name : "Accesorio";
 
@@ -223,16 +223,18 @@ namespace Bastion.UI.Strategy
                 var hand = against?.Hand?.Invoke(g);
                 var vsHand = vs != null ? against.Hand?.Invoke(theirs) : null;
                 if (vs != null && (hand == null) != (vsHand == null)) hand = vsHand = null;
-                var a = FiguresOf(d, g.Mods, hand);
-                var b = vs != null ? FiguresOf(vs, theirs.Mods, vsHand) : (WeaponFigures?)null;
+                var a = FiguresOf(d, g.Mods, hand, g);
+                var b = vs != null ? FiguresOf(vs, theirs.Mods, vsHand, theirs) : (WeaponFigures?)null;
                 var damage = Fig(Lore.WeaponLabels.Damage, SpanOf(a.Min, a.Max), a.Min + a.Max, (b?.Min ?? 0) + (b?.Max ?? 0), b == null ? 0 : (a.Min + a.Max - b.Value.Min - b.Value.Max) / 2.0, b != null);
                 var aim = Fig(Lore.WeaponLabels.Aim, hand != null ? a.Aim.ToString() : SignedFigure(a.Aim), a.Aim, b?.Aim ?? 0, a.Aim - (b?.Aim ?? 0), b != null);
                 return $"{damage} · {aim}";
             }
-            if (g.Kind == GearKinds.Vest && g.Type != null && Content.Vests.TryGetValue(g.Type, out var v))
+            if (g.Kind == GearKinds.Vest && g.Type != null && Content.Vests.ContainsKey(g.Type))
             {
+                // (With its level's, N18: RunPack.VestOf.)
+                var v = RunPack.VestOf(g);
                 var worn = against?.At?.Invoke(KitSlots.Vest);
-                var w = worn != null && worn.Id != g.Id && worn.Type != null && Content.Vests.TryGetValue(worn.Type, out var wv) ? wv : null;
+                var w = worn != null && worn.Id != g.Id && worn.Type != null && Content.Vests.ContainsKey(worn.Type) ? RunPack.VestOf(worn) : ((int Hp, int Armor)?)null;
                 return $"{Fig(StrategyText.Stash.HealthWord, v.Hp.ToString(), v.Hp, w?.Hp ?? 0, v.Hp - (w?.Hp ?? 0), w != null)} · {Fig(StrategyText.Stash.ArmorWord, v.Armor.ToString(), v.Armor, w?.Armor ?? 0, v.Armor - (w?.Armor ?? 0), w != null)}";
             }
             return null;
@@ -247,9 +249,13 @@ namespace Bastion.UI.Strategy
         static string GearTip(Engine.Gear g, Wielder against, bool trade = false)
         {
             var pile = Content.PileOf(g.Kind, g.Type);
-            var lines = new List<string> { pile > 1 ? $"{GearName(g)} · {g.Count} de {pile}" : GearName(g) };
+            // (Its name in its level's colour, N18; not the level's word by it till the cuadro, Lore 0.14.27.)
+            var lines = new List<string> { Ui.Tiered(pile > 1 ? $"{GearName(g)} · {g.Count} de {pile}" : GearName(g), Tiers.Of(g)) };
             // Given by the base (Botiquín de salida, cuadro 165): it can't be offered.
             if (g.Issued == true) lines.Add(StrategyText.Stash.Issued);
+            // A unique's line (cuadro 240), or a yellow's trait's (N18), under its name.
+            if (Uniques.Of(g) is string unique) lines.Add(Ui.Signs(Uniques.Defs[unique].Line));
+            else if (Tiers.TraitOf(g) is string trait && Tiers.TraitLines.TryGetValue(trait, out var traitLine)) lines.Add(Ui.Signs(traitLine));
             switch (g.Kind)
             {
                 case GearKinds.Weapon:
@@ -271,7 +277,7 @@ namespace Bastion.UI.Strategy
                         var hand = against?.Hand?.Invoke(g);
                         var vsHand = vs != null ? against.Hand?.Invoke(theirs) : null;
                         var weighed = vs != null && !trade ? StrategyText.Stash.Against(Lore.GearThe(theirs.Kind, theirs.Type, 1), against.Who) : null;
-                        lines.AddRange(WeaponLines(d, g.Mods, vs, theirs?.Mods, weighed, hand, vsHand, trade));
+                        lines.AddRange(WeaponLines(d, g.Mods, vs, theirs?.Mods, weighed, hand, vsHand, trade, g, theirs));
                     }
                     break;
                 case GearKinds.Item:
@@ -283,7 +289,7 @@ namespace Bastion.UI.Strategy
                     if (g.Type != null && Content.WeaponMods.TryGetValue(g.Type, out var m)) lines.Add(Ui.Signs(m.Line));
                     break;
                 case GearKinds.Vest:
-                    if (g.Type != null && Content.Vests.TryGetValue(g.Type, out var v)) lines.Add(Ui.Signs(StrategyText.Stash.Vest(v.Hp, v.Armor)));
+                    if (g.Type != null && Content.Vests.ContainsKey(g.Type) && RunPack.VestOf(g) is var v) lines.Add(Ui.Signs(StrategyText.Stash.Vest(v.Hp, v.Armor)));
                     break;
                 case GearKinds.Mags: lines.Add(StrategyText.Stash.MagsLine); break;
                 case GearKinds.Arrows: lines.Add(Lore.ArrowsText.Help); break;
@@ -305,7 +311,8 @@ namespace Bastion.UI.Strategy
         /// with `hand` (O7), damage, aim and crit as that soldier has them, each under it in small where it comes from, and
         /// the other weighed as the same soldier would have it (`vsHand`).
         /// </summary>
-        public static List<string> WeaponLines(FoundWeaponDef d, IReadOnlyList<string> mods, FoundWeaponDef vs = null, IReadOnlyList<string> vsMods = null, string against = null, HeldFigures? hand = null, HeldFigures? vsHand = null, bool figuresOnly = false)
+        /// <remarks>`gear` and `vsGear`, the things themselves: their levels' figures (N18, Aim.Tiered).</remarks>
+        public static List<string> WeaponLines(FoundWeaponDef d, IReadOnlyList<string> mods, FoundWeaponDef vs = null, IReadOnlyList<string> vsMods = null, string against = null, HeldFigures? hand = null, HeldFigures? vsHand = null, bool figuresOnly = false, Engine.Gear gear = null, Engine.Gear vsGear = null)
         {
             var lines = new List<string>();
             // (`figuresOnly`, the Trueque's card: no Lore's lines, nor where a figure comes from, under it in small.)
@@ -315,9 +322,9 @@ namespace Bastion.UI.Strategy
             if (!string.IsNullOrEmpty(against)) lines.Add(against);
             // (Both as the soldier has them, or both as they are: never one of each.)
             if (vs != null && (hand == null) != (vsHand == null)) hand = vsHand = null;
-            var bare = FiguresOf(d, mods, null);
-            var a = FiguresOf(d, mods, hand);
-            var b = vs != null ? FiguresOf(vs, vsMods, vsHand) : (WeaponFigures?)null;
+            var bare = FiguresOf(d, mods, null, gear);
+            var a = FiguresOf(d, mods, hand, gear);
+            var b = vs != null ? FiguresOf(vs, vsMods, vsHand, vsGear) : (WeaponFigures?)null;
             // Each figure green if it is better than the other's, red if worse (Mixta's good and danger), as it is otherwise;
             // and by it how much it goes up or down (Arturo, 18/11, cuadro: «junto a cada cifra, cuánto sube o baja»).
             void Figure(string label, string value, int better = 0, double by = 0)
@@ -404,12 +411,14 @@ namespace Bastion.UI.Strategy
             public bool Melee;
         }
 
-        public static WeaponFigures FiguresOf(FoundWeaponDef d, IReadOnlyList<string> mods, HeldFigures? hand)
+        public static WeaponFigures FiguresOf(FoundWeaponDef d, IReadOnlyList<string> mods, HeldFigures? hand, Engine.Gear gear = null)
         {
             var w = Content.Weapons[d.Weapon];
             // (The knife isn't one found: the engine's card of its weapon, nothing to mount on it; as Aim.CardFor's. Till O7
             // its own figures here said 3–4 where it does 2–4.)
             var p = Content.FoundWeapons.ContainsKey(d.Id) ? Aim.WeaponProfileOf(d.Id, 100, mods ?? new List<string>()) : Aim.BaseWeaponProfile(d.Weapon, d.Name);
+            // Its level's, as the engine's card has them (N18).
+            if (p != null && gear != null) Aim.Tiered(p, gear);
             var f = new WeaponFigures
             {
                 Min = p?.Damage.Min ?? w.Damage, Max = p?.Damage.Max ?? w.Damage + w.Spread, Aim = p?.Aim ?? w.Aim, Crit = p?.Crit ?? w.Crit,

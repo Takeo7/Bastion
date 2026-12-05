@@ -301,6 +301,13 @@
     color: #ff6b5a;
 }
 
+/* What one gains (a heal, an action back, El chaleco del cabo's blow, RECUPERADO, LIBERADO, what's found, CON VIDA, SE UNE,
+   RESCATADO, supplies given): the 0.10.1's green (styles.css .float-text.heal), white since the port until cuadro 245.
+   Not N13's «adds» green of the texts (Ui.Good, #8fd05a): this one, brighter, over the scene. */
+.float--heal {
+    color: #7be08a;
+}
+
 .float--crit {
     font-size: 20px;
     color: var(--t-accent);

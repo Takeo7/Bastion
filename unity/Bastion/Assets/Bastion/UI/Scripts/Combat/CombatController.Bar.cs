@@ -186,7 +186,8 @@ namespace Bastion.UI.Combat
                     Id = id,
                     // Disparar by the gun in hand (Arturo, 23/10 #7): its picture on the key, not always the rifle's; the Tajo by a
                     // found blunt weapon or the chainsaw (Ana's notes, Arturo 29/10).
-                    Weapon = id == AbilityIds.Shoot ? ShotPicture(u) : id == AbilityIds.Slash && Found(Content.AttackWeapon(u, id).Id) ? Content.AttackWeapon(u, id).Id : null,
+                    // «Segunda arma» (N11) by its own gun's picture.
+                    Weapon = id == AbilityIds.Shoot ? ShotPicture(u) : id == AbilityIds.SecondGun ? Content.AttackWeapon(u, id).Id : id == AbilityIds.Slash && Found(Content.AttackWeapon(u, id).Id) ? Content.AttackWeapon(u, id).Id : null,
                     Enabled = reason == null && !arriving,
                     Reason = reason,
                     // Out of rounds in the magazine (Ana, 20/10 #24): said on the key.
@@ -207,8 +208,10 @@ namespace Bastion.UI.Combat
                     Active = mode != Mode.Move && modeAbility == id,
                     Count = charge ?? -1,
                     Cooldown = cooldown,
-                    Free = def.Ap == 0,
-                    Depleted = charge == 0 || (attack && Content.AttackWeapon(u, id).Clip > 0 && u.Ammo <= 0),
+                    // (What it costs this one: La Callada reloads for nothing, N18.)
+                    Free = Abilities.ApNeeded(u, id) == 0,
+                    // (Each gun its own rounds: the pistol's and the second gun's, Content.RoundsOf.)
+                    Depleted = charge == 0 || (attack && Content.AttackWeapon(u, id).Clip > 0 && Content.RoundsOf(u, id) <= 0),
                 });
             }
             return views;
@@ -281,6 +284,8 @@ namespace Bastion.UI.Combat
                 {
                     o.Menu = menu.Id;
                     if (menu.Id == "menu:shoot" && several) o.Name = AbilityTexts.WeaponLabel(u, o.Id);
+                    // Two of the same gun (N11): the second one says it is.
+                    if (menu.Id == "menu:shoot" && several && o.Id == AbilityIds.SecondGun && options.Any(x => x != o && x.Name == o.Name)) o.Name = HudText.SecondGunLabel(o.Name);
                     if (AbilityTexts.MenuLabels.TryGetValue(o.Id, out var label) && several) o.Name = o.Id == AbilityIds.Search && SearchBeside(u) is string spot ? AbilityTexts.SearchWords(spot).label : o.Id == AbilityIds.OpenDoor && UnlocksBeside(u) ? Lore.KeyText.OpenWithKey : label;
                 }
                 keys.Add((key, options));

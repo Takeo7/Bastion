@@ -1997,6 +1997,12 @@ namespace Bastion.UI.Combat
 
         Vector3 Head(string id) => Units != null ? Units.Head(id) : Feet(id) + Vector3.up * 1.75f;
 
+        /// <summary>
+        /// A heal's number, over its cross and its motes (Fx.Heal: the cross 0.7 of a tile over the chest, rising), so it
+        /// reads from the first frame (Arturo, cuadro 246: it was born on the chest, among them).
+        /// </summary>
+        Vector3 OverHeal(string id) => Chest(id) + Vector3.up * 1.8f;
+
         void Float(Vector3 at, string text, string kind, string iconId = null, string over = null) => Hud?.Float(at, text, kind, iconId, over);
 
         static string Capitalize(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
@@ -2316,6 +2322,10 @@ namespace Bastion.UI.Combat
                     }
                     // What the defence took off the blow (0.14.23: a percent of the damage, after the armour; no grazes).
                     if ((d.Guarded ?? 0) > 0) Float(chest - Vector3.up * (d.Mitigated > 0 ? 0.9f : 0.45f), $"DEFENSA −{d.Guarded}", "info");
+                    // El chaleco del cabo (a unique, cuadro 243): what it took off the fight's first blow, below the others, as
+                    // La Chivata's (Lore's words).
+                    if ((d.Braced ?? 0) > 0)
+                        Float(chest - Vector3.up * (0.45f * (1 + (d.Mitigated > 0 ? 1 : 0) + ((d.Guarded ?? 0) > 0 ? 1 : 0))), $"EL CHALECO DEL CABO · −{d.Braced} DE DAÑO", "heal");
                     if (d.Shred > 0) Float(chest + Vector3.up * 0.45f, "BLINDAJE DAÑADO", "warn");
                     if (crit && Cam()) rig.Shake(0.18f * Board.Tile, 0.3f);
                     // (La Camilla's downed as one who dies: the stagger is GoDown's, the blow's reaction let go; 0.14.11.)
@@ -2565,7 +2575,9 @@ namespace Bastion.UI.Combat
                 case RefundEvent r:
                 {
                     var u = Unit(r.Unit);
-                    Float(Chest(u.Id), r.Reason == "implacable" ? "IMPLACABLE · +1 ACCIÓN" : "MUERTE DESDE ARRIBA · +1 ACCIÓN", "heal");
+                    // (Lore, 0.14.27: the cell's name now, «Uno tras otro»; La Chivata's, a unique's, cuadro 240.)
+                    Float(Chest(u.Id), r.Reason == RefundReasons.Implacable ? "UNO TRAS OTRO · +1 ACCIÓN"
+                        : r.Reason == RefundReasons.Snitch ? "LA CHIVATA · +1 ACCIÓN" : "MUERTE DESDE ARRIBA · +1 ACCIÓN", "heal");
                     Log($"{u.Name} recupera una acción", "#6dff9a");
                     await Wait(0.4f);
                     return;
@@ -2706,7 +2718,7 @@ namespace Bastion.UI.Combat
                     {
                         fx?.Heal(Chest(target.Id));
                         control.Sfx.Heal(Chest(target.Id));
-                        Float(Chest(target.Id), $"+{amount}", "heal");
+                        Float(OverHeal(target.Id), $"+{amount}", "heal");
                         if (!medicine) Log($"{target.Name} recupera {amount}", "#6dff9a");
                         await Wait(0.2f);
                         return;
@@ -2717,7 +2729,7 @@ namespace Bastion.UI.Combat
                     {
                         fx?.Heal(Chest(target.Id));
                         control.Sfx.Heal(Chest(target.Id));
-                        Float(Chest(target.Id), $"+{amount}", "heal");
+                        Float(OverHeal(target.Id), $"+{amount}", "heal");
                         // One who treats themself «se cura» (Lore, 26/10).
                         Log(target.Id == u.Id ? $"{u.Name} se cura {amount}" : $"{u.Name} cura {amount} a {target.Name}", "#6dff9a");
                     }

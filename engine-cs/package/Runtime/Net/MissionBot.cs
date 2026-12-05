@@ -2084,12 +2084,13 @@ namespace Bastion.Net
             return null;
         }
 
-        /// <summary>The likeliest attack `u` has now (rifle, pistol or the blade) at an enemy `within` tiles (only `at`, or `which`, if given), and how likely.</summary>
+        /// <summary>The likeliest attack `u` has now (rifle, pistol or second gun, or the blade) at an enemy `within` tiles (only `at`, or `which`, if given), and how likely.</summary>
         private static (Command cmd, int hit)? BestShot(GameState s, Unit u, double within, string? at = null, System.Func<Unit, bool>? which = null)
         {
             (Command cmd, int hit)? best = null;
             var abilities = Abilities.AbilitiesOf(u);
-            foreach (var a in new[] { AbilityIds.Shoot, AbilityIds.Pistol, AbilityIds.Slash })
+            // N11 (0.14.27): a long gun in the pistol's place («Segunda arma») has its own button.
+            foreach (var a in new[] { AbilityIds.Shoot, AbilityIds.Pistol, AbilityIds.SecondGun, AbilityIds.Slash })
             {
                 if (!abilities.Contains(a) || !Usable(s, u, a)) continue;
                 // Saqueadores with the camp asleep (Quiet): nothing its guards would hear (Gameplay, 21/11: of 149 camps woken

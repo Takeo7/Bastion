@@ -223,6 +223,7 @@ namespace Bastion.Engine
                 MeleeId = a.MeleeId,
                 Pistol = a.Pistol,
                 PistolId = a.PistolId,
+                Second = a.Second,
             };
         }
 
@@ -243,11 +244,14 @@ namespace Bastion.Engine
             // Without a gun at all (Arturo, 1/11: no pistol, nothing in the hand), nothing to load.
             var ammo = Content.HasGun(withArms) ? Content.ClipOf(withArms, AbilityIds.Shoot) : 0;
             var primary = !string.IsNullOrEmpty(arms.Primary);
+            // N11: a second long gun's rounds are the pistol's.
+            var side = arms.Pistol != false || Content.SecondGun(withArms);
+            var sideAmmo = Content.ClipOf(withArms, AbilityIds.Pistol);
             return (unit) =>
             {
                 unit.Arms = arms;
                 unit.Ammo = ammo;
-                if (primary && arms.Pistol != false) unit.PistolAmmo = Content.PistolClip;
+                if (primary && side) unit.PistolAmmo = sideAmmo;
                 unit.Mags = mags ?? 0;
             };
         }
@@ -457,7 +461,13 @@ namespace Bastion.Engine
             if (m.Pack != null) u.Pack = Gears.CloneGrid(m.Pack);
             // Arco y ballesta (cuadro 102): a run's soldier counts the arrows in its pack.
             RunPack.SyncArrows(u);
-            if (m.Kit != null) u.Kit = Gears.ClonePlaces(m.Kit);
+            if (m.Kit != null)
+            {
+                u.Kit = Gears.ClonePlaces(m.Kit);
+                // N18: a yellow's round more, once its kit is there (Tiers.Firing).
+                if (Content.HasGun(u)) u.Ammo = Content.ClipOf(u, AbilityIds.Shoot);
+                if (u.PistolAmmo != null) u.PistolAmmo = Content.ClipOf(u, AbilityIds.Pistol);
+            }
             return u;
         }
 

@@ -90,9 +90,10 @@ namespace Bastion.UI.Strategy
         {
             var row = Ui.El("runstop__ware workshop__row", into);
             var tile = Ui.El("runstop__tile gear-item--" + (w.Gear.Kind ?? "thing"), row);
+            Ui.TierEdge(tile, w.Gear.Tier);
             var id = w.Gear.Icon;
             // Arte's picture, as in the grids; else the HUD's icon.
-            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type) is Texture2D art)
+            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type, w.Gear.Unique) is Texture2D art)
             {
                 var pic = Ui.El("runstop__art", tile);
                 pic.pickingMode = PickingMode.Ignore;

@@ -1422,6 +1422,27 @@ namespace Bastion.EditorTools
                 var xy = places[k].Split(',').Select(int.Parse).ToArray();
                 squadUnits[k].Pos = new Pos { X = xy[0], Y = xy[1], Z = xy.Length > 2 ? xy[2] : 0 };
             }
+            // BASTION_UNICOS=widow;granny;quiet;snitch+butcher;corporal: the squad's soldiers with those uniques in their kits, one
+            // a place in order (0.14.27, cuadro 244: each with its own model and paint, UnitViews.UniqueArt and Worn.Of). One with
+            // the pistol and no long gun of these carries it in its hand.
+            var uniques = (Environment.GetEnvironmentVariable("BASTION_UNICOS") ?? "").Split(';').Where(v => v.Length > 0).ToList();
+            for (int k = 0; k < Mathf.Min(uniques.Count, squadUnits.Count); k++)
+            {
+                var u = squadUnits[k];
+                u.Kit ??= new KitPlaces();
+                u.Arms ??= new Arms();
+                var ids = uniques[k].Split('+');
+                foreach (string id in ids)
+                {
+                    var gear = Uniques.Make(id);
+                    if (id == UniqueIds.Corporal) u.Kit.Vest = gear;
+                    else if (id == UniqueIds.Snitch) { u.Kit.Pistol = gear; u.Arms.Pistol = true; }
+                    else if (id == UniqueIds.Butcher) { u.Kit.Melee = gear; u.Arms.Melee = gear.Type; }
+                    else { u.Kit.Primary = gear; u.Arms.Primary = gear.Type; u.Arms.Mods = gear.Mods; }
+                }
+                if (ids.Contains(UniqueIds.Snitch) && u.Kit.Primary == null) u.Arms.Primary = null;
+                Debug.Log($"[unicos] {u.Id} {u.Template} at {u.Pos.X},{u.Pos.Y}: {uniques[k]}");
+            }
             // BASTION_BENGALAS=x,y,radius;…: Bengalas (radius 3 or more) and fires (less) burning there, lighting what they reach
             // as the engine's (Los.LightTiles from the lamps' height), for the night's glow and pools.
             foreach (string spec in (Environment.GetEnvironmentVariable("BASTION_BENGALAS") ?? "").Split(';').Where(v => v.Length > 0))

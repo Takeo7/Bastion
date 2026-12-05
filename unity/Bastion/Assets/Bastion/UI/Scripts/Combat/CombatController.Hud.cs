@@ -936,12 +936,13 @@ namespace Bastion.UI.Combat
             var t = Content.Templates[u.Template];
             // A soldier's own arms (docs/FASE8.md §A): what is in the hand (the pistol if nothing), the pistol beside it, the knife or machete.
             var arms = u.Arms;
-            var pistol = Content.Weapons[WeaponIds.Pistol].Name;
             var (weapon, extras) = ArmsOf(u);
             // Without a gun (Arturo, 01/11 #10: the knife alone), no rounds nor aim with one.
             var gun = Content.HasGun(u);
             var clip = gun ? Content.ClipOf(u, AbilityIds.Shoot) : 0;
-            var sidearm = !string.IsNullOrEmpty(arms?.Primary) && Content.HasPistol(u);
+            var sidearm = !string.IsNullOrEmpty(arms?.Primary) && (Content.HasPistol(u) || Content.SecondGun(u));
+            // N11: a long gun in the pistol's place, its own rounds and clip as the pistol's (Arms.Second, PistolAmmo).
+            var side = Content.SecondGun(u) ? AbilityIds.SecondGun : AbilityIds.Pistol;
             // A soldier's veterancy, in the feminine for a woman.
             var soldier = u.Team == Teams.Xcom && u.Template == TemplateIds.Rookie;
             var step = soldier && u.Rank < Bars.Veterancy.Count ? Bars.Veterancy[u.Rank] : null;
@@ -999,7 +1000,7 @@ namespace Bastion.UI.Combat
                 view.Stats.Add(new StatView { Kind = "ammo", Tip = $"{weapon}: {u.Ammo}/{clip}{spares}", Filled = u.Ammo, Total = clip, Value = u.Mags != null ? $"+{u.Mags}" : null, ValueBad = u.Mags == 0 });
             }
             // The pistol carried beside a main gun counts its own rounds; the spares serve both.
-            if (sidearm) view.Stats.Add(new StatView { Kind = "sidearm", Tip = $"{pistol}: {u.PistolAmmo ?? 0}/{Content.PistolClip}", Filled = u.PistolAmmo ?? 0, Total = Content.PistolClip });
+            if (sidearm) view.Stats.Add(new StatView { Kind = "sidearm", Tip = $"{AbilityTexts.WeaponLabel(u, side)}: {u.PistolAmmo ?? 0}/{Content.ClipOf(u, side)}", Filled = u.PistolAmmo ?? 0, Total = Content.ClipOf(u, side) });
             // Their words always in sight (B24, Producto 23/11): «PUNT. 55», «CaC 58»; the blade's the spare one with a gun in hand.
             if (gun) view.Stats.Add(new StatView { Kind = "aim", Tip = $"Puntería al disparar {aim + u.Mods.GunAim}", Value = (aim + u.Mods.GunAim).ToString(), Word = HudText.Stats.Aim });
             if (soldier) view.Stats.Add(new StatView { Kind = "melee", Tip = $"Puntería cuerpo a cuerpo {aim + u.Mods.MeleeAim}", Value = (aim + u.Mods.MeleeAim).ToString(), Word = HudText.Stats.Melee, Spare = gun });
@@ -1584,6 +1585,14 @@ namespace Bastion.UI.Combat
                 var seer = Rules.SilentKill(State, u, target) ? null : Los.Watchers(State, u, u.Pos).FirstOrDefault(w => w.Id != target.Id && Visible(w));
                 var silent = seer == null && Rules.SilentKill(State, u, target) ? HudText.Silent.Kept : HudText.Silent.Seen(seer != null ? OneOf(seer) : null);
                 view.Note = string.IsNullOrEmpty(view.Note) ? silent : $"{view.Note} {silent}";
+            }
+            // N12 (0.14.27): with a blade in each hand the Tajo strikes twice; the second's odds and damage, as the engine's
+            // preview of it (Aim.PreviewShot with Offhand), in its note.
+            if (ability == AbilityIds.Slash && Content.Offhand(u) && Aim.PreviewShot(State, u, target, new ShotOptions { Ability = AbilityIds.Offhand, From = option.Tile }) is ShotPreview second
+                && Rules.AbilityDamage(State, u, AbilityIds.Offhand, target, second) is var blow && blow != null)
+            {
+                var line = HudText.Shot.SecondBlow(Lore.GearThe(GearKinds.Weapon, u.Arms.Second, 1), second.Hit, AbilityTexts.Span(blow.Hit));
+                view.Note = string.IsNullOrEmpty(view.Note) ? line : $"{view.Note} {line}";
             }
             if (d != null)
             {

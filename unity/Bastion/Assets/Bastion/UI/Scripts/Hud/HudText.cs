@@ -120,6 +120,11 @@ namespace Bastion.UI.Hud
 
         public static class Shot
         {
+            /// <summary>
+            /// The Tajo with a blade in each hand (N12, «Dos manos»): the second blow, if the first leaves it standing, with
+            /// what (`the`: «el machete»), its odds and damage (Lore, cuadro 243).
+            /// </summary>
+            public static string SecondBlow(string the, int hit, string damage) => $"Si sigue en pie, otro golpe con {the}: {hit} % de impacto y {damage} de daño.";
             public const string Impact = "IMPACTO";
             public const string Crit = "CRÍTICO";
             public const string Cancel = "Cancelar";
@@ -598,6 +603,9 @@ namespace Bastion.UI.Hud
             public const string Name = "Sin cuchillo";
             public const string Tip = "No lleva arma cuerpo a cuerpo puesta. Golpea igual que con el cuchillo.";
         }
+
+        /// <summary>«Disparar»'s choice for the long gun in the pistol's place (N11), when the one in the hand is the same gun (Lore, cuadro 243).</summary>
+        public static string SecondGunLabel(string gun) => $"{gun} (segunda arma)";
 
         public static class Arrows
         {

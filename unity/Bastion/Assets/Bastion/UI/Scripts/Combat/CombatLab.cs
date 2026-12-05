@@ -791,6 +791,30 @@ namespace Bastion.UI.Combat
                                 control.LabArmHand(what.Substring(5));
                                 break;
                             }
+                            // «elegir=s4»: that soldier picked, as a click on its bust; «habilidad=secondGun»: that action as its key,
+                            // aimed at its first target (0.14.27: «Segunda arma», the Tajo with a blade in each hand).
+                            // «suceso=cura»: s1 heals s4 by 2; «suceso=convida»: s4 «found», as a survivor (cuadro 245, the «heal»
+                            // floats in green): the host's event pushed to the player, its float and its log line.
+                            if (what.StartsWith("suceso=") && player != null)
+                            {
+                                var pushed = what.Substring(7) == "cura" ? (GameEvent)new HealedEvent { Unit = "s1", Target = "s4", Amount = 2 }
+                                    : new SurvivorFoundEvent { Unit = "s4", By = "s1" };
+                                player.Push(new List<GameEvent> { pushed }, null);
+                                Debug.Log($"[lab] suceso {pushed.T}");
+                                break;
+                            }
+                            if (what.StartsWith("elegir="))
+                            {
+                                control.OnSelectUnit(what.Substring(7));
+                                break;
+                            }
+                            if (what.StartsWith("habilidad="))
+                            {
+                                control.OnAbility(what.Substring(10));
+                                await Awaitable.NextFrameAsync(destroyCancellationToken);
+                                Debug.Log($"[lab] habilidad {what.Substring(10)}: {control.LabState()}");
+                                break;
+                            }
                             if (what.StartsWith("tecla="))
                             {
                                 var keyName = "key-" + what.Substring(6).Replace(':', '-');

@@ -36,8 +36,9 @@ namespace Bastion.UI.Strategy
             // The supplies found in one tile, however many piles they came in (the pass of 16/11: «9» and «10» side by side).
             var supplies = run.Found.Where(g => g.Kind == GearKinds.Supplies).Sum(g => g.Count);
             if (supplies > 0) v.Haul.Add(new HaulView { Kind = GearKinds.Supplies, Icon = GearIconOf(run.Found.First(g => g.Kind == GearKinds.Supplies)), Figure = supplies.ToString(), Stock = true, Tip = Lore.GearName(GearKinds.Supplies, null, supplies) });
+            // (A unique, its own name and picture: «La Viuda», cuadro 248.)
             foreach (var g in run.Found.Where(g => g.Kind != GearKinds.Supplies))
-                v.Haul.Add(new HaulView { Kind = g.Kind, Type = g.Type, Icon = GearIconOf(g), Figure = g.Count.ToString(), Stock = StockKinds.Contains(g.Kind), Better = g.Kind == GearKinds.Weapon, Tip = Lore.GearName(g.Kind, g.Type, g.Count) });
+                v.Haul.Add(new HaulView { Kind = g.Kind, Type = g.Type, Unique = Uniques.Of(g), Icon = GearIconOf(g), Figure = g.Count.ToString(), Stock = StockKinds.Contains(g.Kind), Better = g.Kind == GearKinds.Weapon, Tip = Uniques.Of(g) is string unique ? Uniques.Defs[unique].Name : Lore.GearName(g.Kind, g.Type, g.Count) });
             if (v.Haul.Count == 0 && run.Ended != RunEnds.Wiped) v.Lines.Add(new DebriefLineView { Text = StrategyText.Runs.NothingFound });
             // What the stop gave each one for its objective, and its bonuses (0.14.23, cuadro 222; the engine's words).
             if (report.Squad.Any(e => (e.SkillPoints ?? 0) > 0 || (e.StatPoints ?? 0) > 0))

@@ -27,6 +27,11 @@ namespace Bastion.Engine
         public sealed class Maker
         {
             public int Next { get; set; }
+            /// <summary>N18: whether a weapon or a vest made gets its tier (Tiers.Grade), by Chapter and Seed, Up tiers higher.</summary>
+            public bool Grades { get; set; }
+            public int Chapter { get; set; } = 1;
+            public int Seed { get; set; }
+            public int Up { get; set; }
 
             public Maker(int next)
             {
@@ -40,10 +45,50 @@ namespace Bastion.Engine
                 var out_ = new List<Gear>();
                 for (var left = count; left > 0; left -= pile)
                 {
-                    out_.Add(new Gear { Id = $"g{++Next}", Kind = kind, Type = type, Count = Math.Min(pile, left), Mods = mods != null && mods.Count > 0 ? new List<string>(mods) : null });
+                    var g = new Gear { Id = $"g{++Next}", Kind = kind, Type = type, Count = Math.Min(pile, left), Mods = mods != null && mods.Count > 0 ? new List<string>(mods) : null };
+                    if (Grades) Tiers.Grade(g, Chapter, Seed, Up);
+                    out_.Add(g);
                 }
                 return out_;
             }
+        }
+
+        /// <summary>
+        /// N18: a maker for what a run's fight turns up, with its tiers: the run's chapter and seed, `up` tiers higher
+        /// (La llave's armoury, the Saqueadores' stash, a military tent: GradedUp).
+        /// </summary>
+        public static Maker Finds(GameState s, int up = 0)
+        {
+            return new Maker(s.Run!.NextGear) { Grades = true, Chapter = s.Run.Chapter ?? 1, Seed = s.Run.Seed ?? 0, Up = up };
+        }
+
+        /// <summary>
+        /// N18 (cuadro 237): the places whose weapons and vests come a tier higher: La llave's armoury (its racks, lockers and
+        /// cases in a fight with the armoury), the Saqueadores' stash, a military tent.
+        /// </summary>
+        public static int GradedUp(GameState s, string? box)
+        {
+            if (box == null || s.Run == null) return 0;
+            if (box == SearchPieces.TentMilitary) return 1;
+            if (box == SearchPieces.StashCrate && s.Run.NodeKind == NodeKinds.Raiders) return 1;
+            if (ArmoryPiece(s, box)) return 1;
+            return 0;
+        }
+
+        /// <summary>Whether `box` is one of La llave's armoury's pieces: a rack, a locker or a case, in a fight with the armoury.</summary>
+        public static bool ArmoryPiece(GameState s, string? box)
+        {
+            return s.Mission.KeyArmory == true && (box == SearchPieces.WeaponRack || box == SearchPieces.WeaponLocker || box == SearchPieces.GunCase);
+        }
+
+        /// <summary>
+        /// N18, the red: the unique La llave's armoury holds (RunFight.Unique), in the first of its pieces searched; null for
+        /// another box, or with none or taken.
+        /// </summary>
+        public static Gear? ArmoryUnique(GameState s, string? box)
+        {
+            var unique = s.Run?.Unique;
+            return unique != null && s.Run!.UniqueTaken != true && ArmoryPiece(s, box) ? Gears.CloneGear(unique) : null;
         }
 
         /// <summary>

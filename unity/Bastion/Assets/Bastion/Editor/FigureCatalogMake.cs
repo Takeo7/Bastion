@@ -326,6 +326,20 @@ namespace Bastion.EditorTools
                 .Select(n => (n, prefab: prefabOf(n))).Where(w => w.prefab != null).ToList();
             catalog.weaponNames = weapons.Select(w => w.n).ToArray();
             catalog.weapons = weapons.Select(w => w.prefab).ToArray();
+            // (A painted weapon's meshes readable, 0.14.27: WeaponPaint moves their vertices' colours, and a build only
+            // reads a mesh imported so.)
+            var painted = ((JObject)anims["weapons"]).Properties().Where(p => p.Value["paint"] is JArray paint && paint.Count > 0).Select(p => (string)p.Value["fbx"]).Distinct().ToList();
+            var unread = new HashSet<string>();
+            foreach (var w in weapons.Where(w => painted.Contains(w.n)))
+                foreach (var f in w.prefab.GetComponentsInChildren<MeshFilter>(true))
+                    if (f.sharedMesh != null && !f.sharedMesh.isReadable) unread.Add(AssetDatabase.GetAssetPath(f.sharedMesh));
+            foreach (string path in unread)
+            {
+                if (!(AssetImporter.GetAtPath(path) is ModelImporter importer) || importer.isReadable) continue;
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+            }
+            Debug.Log($"[figures] painted weapons ({string.Join(", ", painted)}) readable: {(unread.Count > 0 ? string.Join(", ", unread.Select(System.IO.Path.GetFileName)) : "all were already")}");
             // POLYGON's characters for the special dead (UnitViews.DeadPrefabs; the radio's voices went with the radio, Ana's #1
             // of 2/11).
             var names = Bastion.Client.Units.UnitViews.DeadPrefabs.Distinct().ToList();

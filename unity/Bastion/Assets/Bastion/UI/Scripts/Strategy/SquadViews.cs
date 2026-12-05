@@ -200,6 +200,8 @@ namespace Bastion.UI.Strategy
         /// <summary>The runs: the gear's kind and type, for Arte's picture (GearPictures) in place of the icon.</summary>
         public string Kind;
         public string Type;
+        /// <summary>A unique's id (Uniques.Of), for its own picture (cuadro 248); null, none.</summary>
+        public string Unique;
         public string Tip;
     }
 

@@ -1898,6 +1898,8 @@ namespace Bastion.Client.Units
             gun.name = "arma";
             // Apocalypse's modular parts left off (its silencers: WEAPON_PARTS puts on what a gun has).
             foreach (var part in gun.GetComponentsInChildren<Transform>(true).Where(t => t.name.Contains("Silencer")).ToList()) part.gameObject.SetActive(false);
+            // (A unique's paint, as the battle's: WeaponModel; cuadro 244.)
+            WeaponPaint.Apply(gun.transform, art.fbx, art.paint);
             var renderers = gun.GetComponentsInChildren<Renderer>();
             var box = new Bounds(Vector3.zero, Vector3.zero);
             foreach (var r in renderers)

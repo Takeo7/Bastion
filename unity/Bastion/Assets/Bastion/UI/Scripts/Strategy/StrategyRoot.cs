@@ -57,7 +57,7 @@ namespace Bastion.UI.Strategy
         public Func<string, Texture> PortraitOf = Portraits.Soldier;
 
         /// <summary>A gear's picture by kind and type, for the grids (Arte's GearPictures, 128 px a cell); null or none, the HUD's icon.</summary>
-        public Func<string, string, Texture> GearPictureOf = GearPictures.Of;
+        public Func<string, string, string, Texture> GearPictureOf = GearPictures.Of;
 
         /// <summary>
         /// Goes up when a bust is drawn (Portraits.Changed, once a frame at most): the screens that show busts take it into
@@ -129,7 +129,7 @@ namespace Bastion.UI.Strategy
             }
             squad.Show(false);
             debrief.Show(false);
-            gear = new GearBoard(root, tips, Icon, gearRelay) { PictureOf = (k, t) => GearPictureOf?.Invoke(k, t), PlaceLists = true };
+            gear = new GearBoard(root, tips, Icon, gearRelay) { PictureOf = (k, t, unique) => GearPictureOf?.Invoke(k, t, unique), PlaceLists = true };
             stash = new StashScreen(root.Q("view"), tips, Icon, relay, gear);
             runMap = new RunMapScreen(root.Q("view"), tips, Icon, relay, gear);
             // Almacén's and the map's soldiers by their busts (Arturo, 18/11 T5).

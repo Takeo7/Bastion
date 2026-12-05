@@ -26,6 +26,8 @@ namespace Bastion.EditorTools
             var squad = first.Units.Where(u => u.Alive && u.Team == "xcom").ToList();
             var model = squad[int.TryParse(Environment.GetEnvironmentVariable("BASTION_SOLDADO"), out int pick) ? Math.Clamp(pick, 0, squad.Count - 1) : 0];
             var arts = (Environment.GetEnvironmentVariable("BASTION_ARMAS") ?? string.Join(",", Firearms)).Split(',', StringSplitOptions.RemoveEmptyEntries);
+            // (BASTION_PINTURA=1: each weapon's colours by part, [pintura]: to write a unique's paint.)
+            Bastion.Client.Units.UnitViews.PaintLog = Environment.GetEnvironmentVariable("BASTION_PINTURA") == "1";
             Plain(u => false, 1, 2 * arts.Length - 1);
             // (The same body for all, so that only the weapon changes; BASTION_COMPLEXION=heavy, slim…: another build.)
             string json = Bastion.Net.Json.Write(model);
@@ -356,6 +358,13 @@ namespace Bastion.EditorTools
                     near.transform.position = hand + turn * new Vector3(0.55f, 0.15f, 0.4f);
                     near.transform.LookAt(hand);
                 }
+                // (BASTION_LADO=hoja: 1.6 m off the right hand, from its right and in front, on what it holds below the fist.)
+                if (side == "hoja")
+                {
+                    var hand = units.Hand(u.Id);
+                    near.transform.position = hand + turn * new Vector3(1.3f, 0.3f, 0.95f);
+                    near.transform.LookAt(hand + turn * new Vector3(0, -0.12f, 0.2f));
+                }
                 string a = System.IO.Path.Combine(folder, art + "-cerca"), b = System.IO.Path.Combine(folder, art + "-juego");
                 System.IO.Directory.CreateDirectory(a);
                 System.IO.Directory.CreateDirectory(b);
@@ -380,7 +389,8 @@ namespace Bastion.EditorTools
                 }
                 // (The game's frame cropped to its middle: the same camera with the field of view of that crop.)
                 far.fieldOfView = 40;
-                MapSpace.Aim(far, feet + Vector3.up * 0.9f, off);
+                // (BASTION_GIRO_JUEGO=degrees: the game's camera turned so, 45 its first turn.)
+                MapSpace.Aim(far, feet + Vector3.up * 0.9f, off, float.TryParse(Environment.GetEnvironmentVariable("BASTION_GIRO_JUEGO"), NumberStyles.Float, CultureInfo.InvariantCulture, out float gameTurn) ? gameTurn : 45);
                 far.fieldOfView = 2 * Mathf.Atan(Mathf.Tan(20 * Mathf.Deg2Rad) * 400 / 1000f) * Mathf.Rad2Deg;
                 Shots.Render(far, 400, 400, System.IO.Path.Combine(b, $"f{frame:000}.png"));
                 if (aimOf?.Invoke(u.Id) is Vector3 to && OverShoulder(units.Chest(u.Id), to) is var (pos, look))

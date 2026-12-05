@@ -290,9 +290,14 @@ namespace Bastion.UI.Strategy
                 // For a moment after a question opens or closes, or a trade, no tile trades: the second click of a double
                 // click lands on the plate drawn again, on whatever tile is there (the 0.14.4's independent review, 1).
                 if (Time.realtimeSinceStartup - askedAt < AskGrace) return;
+                // What is worn goes only by its question's «Cambiar» (cuadro 241): its tile pressed again, by a double click
+                // or the finger, leaves the question open as it is and sells nothing.
+                if (worn && confirming == ware) return;
+                // Not for sale (given by the base, a unique: no price, its why on hover): nothing asked, nothing sent.
+                if (offered && w.Price == null) return;
                 askedAt = Time.realtimeSinceStartup;
                 if (!offered) handlers.OnBuy(ware);
-                else if (worn && confirming != ware) Ask(ware);
+                else if (worn) Ask(ware);
                 else
                 {
                     confirming = null;
@@ -300,9 +305,10 @@ namespace Bastion.UI.Strategy
                 }
             });
             Ui.AddClasses(tile, "trade-tile gear-item--" + (w.Gear.Kind ?? "thing"));
+            Ui.TierEdge(tile, w.Gear.Tier);
             tile.EnableInClassList("trade-tile--asking", confirming == ware);
             grid.Add(tile);
-            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type) is Texture2D art)
+            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type, w.Gear.Unique) is Texture2D art)
             {
                 var pic = Ui.El("trade-tile__art", tile);
                 pic.pickingMode = PickingMode.Ignore;
@@ -354,7 +360,7 @@ namespace Bastion.UI.Strategy
             var tile = Ui.El("runstop__tile gear-item--" + (w.Gear.Kind ?? "thing"), row);
             var id = w.Gear.Icon;
             // Arte's picture, as in the grids; else the HUD's icon.
-            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type) is Texture2D art)
+            if (Bastion.Client.GearPictures.Of(w.Gear.Kind, w.Gear.Type, w.Gear.Unique) is Texture2D art)
             {
                 var pic = Ui.El("runstop__art", tile);
                 pic.pickingMode = PickingMode.Ignore;

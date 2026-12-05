@@ -74,7 +74,7 @@ namespace Bastion.UI.Strategy
                 tile.EnableInClassList("haul--big", h.Big);
                 tile.EnableInClassList("haul--better", h.Better);
                 // Arte's picture of a run's find; else the HUD's icon.
-                if (h.Kind != null && Bastion.Client.GearPictures.Of(h.Kind, h.Type) is UnityEngine.Texture2D art)
+                if (h.Kind != null && Bastion.Client.GearPictures.Of(h.Kind, h.Type, h.Unique) is UnityEngine.Texture2D art)
                 {
                     var pic = Ui.El("haul__icon haul__art", tile);
                     pic.style.backgroundImage = new StyleBackground(art);

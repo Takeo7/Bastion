@@ -1481,6 +1481,11 @@
    "scopeShort": true
   },
   "crossbow": {"fbx": "apocalypse:SM_Wep_CrossBow_01", "reach": 0.8, "palm": [0, -0.045, -0.03], "fore": [-0.014, 0.2], "sight": 0.17, "back": [0, -0.22], "cocked": true},
+  "unique-widow": {"fbx": "SM_Wep_HuntingRifle_01", "tuck": [0, -0.045, -0.36, 0.044, -0.018, -0.07, 0, -0.028, 0.5], "reach": 0.91, "palm": [-0.03, 0.08, 0], "fore": [-0.04, 0.22], "sight": 0.043, "silencer": [-0.001, 0.041, 0.952], "paint": ["8d5535>1b1b1e", "5b4d39>e6dfcf", "382e22>e6dfcf", "836e4c>1b1b1e", "96826c>1b1b1e", "816f5d>1b1b1e", "40382d>1b1b1e"]},
+  "unique-granny": {"fbx": "police:SM_Wep_DoubleBarrel_01", "reach": 0.86, "palm": [0, -0.045, -0.03], "fore": [-0.014, 0.2], "sight": 0.057, "reflex": true, "paint": ["35383c>6a5223@0.14,9", "3f4448>6a5223", "574d40>4a1712"]},
+  "unique-quiet": {"fbx": "apocalypse:SM_Wep_CrossBow_Clean_01", "reach": 0.8, "palm": [0, -0.045, -0.03], "fore": [-0.014, 0.2], "sight": 0.17, "back": [0, -0.22], "cocked": true, "paint": ["363b3f>3b6048", "2a2c30>284232", "b97442>e2ddd0", "696767>e2ddd0"]},
+  "unique-snitch": {"fbx": "gang:SM_Wep_Pistol_Gold_01", "pistol": true, "paint": []},
+  "unique-butcher": {"fbx": "apocalypse:SM_Wep_Butcher_01", "melee": true, "fist": 0.04, "size": 1.5, "grip": [0.0, 0.0, -0.075], "paint": ["696767>5e1414", "5a5a58>b9bcc0"]},
   "bow": {"fbx": "Wep_RecurveBow_01", "bow": true},
   "sniper": {
    "fbx": "SM_Wep_SniperRifle_01",

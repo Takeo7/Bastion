@@ -13,7 +13,7 @@ namespace Bastion.Client.Units
     /// </summary>
     public static class Worn
     {
-        public const string Vest = "vest", HeavyVest = "heavyVest", Frag = "frag", Molotov = "molotov", Cans = "cans";
+        public const string Vest = "vest", HeavyVest = "heavyVest", CorporalVest = "corporalVest", Frag = "frag", Molotov = "molotov", Cans = "cans";
         public const string FirstAid = "firstAid", FirstAidSide = "firstAidSide", Medicine = "medicine", Pack = "pack";
 
         static readonly string[] None = new string[0];
@@ -28,7 +28,8 @@ namespace Bastion.Client.Units
         {
             if (kit == null) return None;
             var worn = new List<string>();
-            if (kit.Vest != null) worn.Add(kit.Vest.Type == VestIds.HeavyVest ? HeavyVest : Vest);
+            // (The corporal's, a unique: its own plates, olive with a red collar. Cuadro 244.)
+            if (kit.Vest != null) worn.Add(Uniques.Of(kit.Vest) == UniqueIds.Corporal ? CorporalVest : kit.Vest.Type == VestIds.HeavyVest ? HeavyVest : Vest);
             var belt = (kit.Belt ?? new Gear[0]).Where(g => g != null && g.Count > 0 && !Spent(spent, g.Type)).Select(g => g.Type).ToList();
             bool Has(string item) => belt.Contains(item);
             if (Has(ItemIds.FragGrenade)) worn.Add(Frag);

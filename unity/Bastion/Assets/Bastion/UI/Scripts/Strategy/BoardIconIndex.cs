@@ -5,12 +5,13 @@ namespace Bastion.UI.Strategy
     /// <summary>
     /// Each board cell's place in the icon atlases (Resources/Board/grey.png and dark.png, converted from the 0.10.1's
     /// public/ui/synty/board/*.webp): 13 to a row, 128 px each. Written from packages/client/src/strategy/
-    /// boardIconIndex.ts (tools/ui/synty-board-icons.py); the core has its own picture (core.png).
+    /// boardIconIndex.ts (tools/ui/synty-board-icons.py); the core has its own picture (core.png). From 169, a 14th row
+    /// for the cells after them (tools/ui/board-icons-row.py; 0.14.27, the ring 7's «Segunda arma» and «Dos manos»).
     /// </summary>
     public static class BoardIconIndex
     {
         public const int Cols = 13;
-        public const int Rows = 13;
+        public const int Rows = 14;
         public const int Cell = 128;
 
         public static readonly IReadOnlyDictionary<string, int> Index = new Dictionary<string, int>
@@ -184,6 +185,8 @@ namespace Bastion.UI.Strategy
             ["bulwark"] = 166,
             ["lastStand"] = 167,
             ["tireless"] = 168,
+            ["secondGun"] = 169,
+            ["twoHands"] = 170,
         };
     }
 }

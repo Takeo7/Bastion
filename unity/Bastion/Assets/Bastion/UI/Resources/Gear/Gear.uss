@@ -126,6 +126,31 @@
     background-color: rgba(58, 72, 84, 0.55);
 }
 
+/* N18: a weapon's or a vest's level by a band along its top (cuadro 243: B, not the whole edge), in Ui.TierColors (green,
+   blue, yellow, the uniques' red), other tones than the «takes» green and the «no» red, which come after and win while
+   something is dragged. */
+.gear-tier {
+    border-width: 1px;
+    border-top-width: 4px;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.gear-tier--1 {
+    border-top-color: #4fc46a;
+}
+
+.gear-tier--2 {
+    border-top-color: #4d9de0;
+}
+
+.gear-tier--3 {
+    border-top-color: #e8c13a;
+}
+
+.gear-tier--4 {
+    border-top-color: #c8373c;
+}
+
 /* La llave's key (U22) and Mordido's antiviral (U23): the mission's green, as their mark on the floor, apart from anything
    found; they stay in the stage. */
 .gear-item--key,

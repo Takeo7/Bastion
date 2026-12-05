@@ -608,6 +608,10 @@ namespace Bastion.Engine
         {
             [AbilityIds.Shoot] = new AbilityDef { Id = AbilityIds.Shoot, Name = "Disparar", Description = "Dispara el arma principal.", Target = AbilityTargets.Enemy, Ap = 1, EndsTurn = false, Weapon = AbilityWeapons.Primary },
             [AbilityIds.Pistol] = new AbilityDef { Id = AbilityIds.Pistol, Name = "Pistola", Description = "Dispara la pistola, sin gastar el cargador del arma principal.", Target = AbilityTargets.Enemy, Ap = 1, EndsTurn = false, Weapon = AbilityWeapons.Secondary },
+            // N11 (cuadro 237, A): the pistol's button when a long gun is in its place (Arms.Second). Lore: provisional.
+            [AbilityIds.SecondGun] = new AbilityDef { Id = AbilityIds.SecondGun, Name = "Segunda arma", Description = "Dispara la segunda arma, sin gastar el cargador de la principal.", Target = AbilityTargets.Enemy, Ap = 1, EndsTurn = false, Weapon = AbilityWeapons.Secondary },
+            // N12 (cuadro 237, A): the Tajo's second blow, the other hand's blade, −10 (Rules.MeleeAttack); never a button. Lore: provisional.
+            [AbilityIds.Offhand] = new AbilityDef { Id = AbilityIds.Offhand, Name = "Otra mano", Description = "El segundo golpe del Tajo, con el arma de la otra mano.", Target = AbilityTargets.Melee, Ap = 0, EndsTurn = false, Weapon = AbilityWeapons.Melee, Aim = -10 },
             // An action, like a shot (playtest 16/10): the turn goes on.
             [AbilityIds.Slash] = new AbilityDef { Id = AbilityIds.Slash, Name = "Tajo", Description = "Golpea a un enemigo que tengas al lado. Ignora la cobertura. La katana, la espada y la motosierra golpean a todos los que tengas al lado, y el rastrillo llega a dos casillas.", Target = AbilityTargets.Melee, Ap = 1, EndsTurn = false, Weapon = AbilityWeapons.Melee },
             // Arturo, 16/11: with a blade, from behind one of the dead that hasn't seen you, it always kills, silently; only a
@@ -872,10 +876,49 @@ namespace Bastion.Engine
         public static bool PistolHasMod(Unit u, string ability, string mod)
         {
             var arms = u.Arms;
-            if (arms?.Pistol != true || arms.PistolMods == null || !arms.PistolMods.Contains(mod)) return false;
+            if (arms?.PistolMods == null || !arms.PistolMods.Contains(mod)) return false;
+            return FiresPistolSlot(u, ability);
+        }
+
+        /// <summary>
+        /// Whether `ability` fires the gun in the pistol's place: the pistol (Arms.Pistol) or, N11, a second long gun
+        /// (Arms.Second); its own shot, or the shot with nothing else in the hand (N18: whose tier counts, Tiers.Firing).
+        /// </summary>
+        public static bool FiresPistolSlot(Unit u, string ability)
+        {
+            var arms = u.Arms;
+            if (arms == null || arms.Pistol != true && !SecondGun(u)) return false;
             var weapon = Abilities[ability].Weapon ?? AbilityWeapons.Primary;
             var attack = IsAttack(ability) || ability == AbilityIds.Overwatch || ability == AbilityIds.KillZone || ability == AbilityIds.Suppression;
             return attack && (weapon == AbilityWeapons.Secondary || weapon == AbilityWeapons.Primary && string.IsNullOrEmpty(arms.Primary));
+        }
+
+        /// <summary>N11 (cuadro 237): whether the pistol's place holds a long gun (Arms.Second), fired with «Segunda arma».</summary>
+        public static bool SecondGun(Unit u)
+        {
+            var second = u.Arms?.Second;
+            return !string.IsNullOrEmpty(second) && FoundWeapons.TryGetValue(second!, out var def) && def.Slot == FoundWeaponSlots.Primary;
+        }
+
+        /// <summary>N12 (cuadro 237): whether the pistol's place holds a blade (Arms.Second), the Tajo's second blow.</summary>
+        public static bool Offhand(Unit u)
+        {
+            var second = u.Arms?.Second;
+            return !string.IsNullOrEmpty(second) && FoundWeapons.TryGetValue(second!, out var def) && def.Slot == FoundWeaponSlots.Melee;
+        }
+
+        /// <summary>
+        /// N11/N12 (cuadro 237): whether the pistol's place takes `g` beside the pistol: a long gun with «Segunda arma» (not a
+        /// bow nor a crossbow, whose arrows are the main one's), a blade with «Dos manos» (not the knife, nor the chainsaw,
+        /// that takes both hands).
+        /// </summary>
+        public static bool SecondTakes(Gear g, bool secondGun, bool twoHands)
+        {
+            var def = GearWeapon(g);
+            if (def == null) return false;
+            if (def.Slot == FoundWeaponSlots.Primary) return secondGun && !Weapons[def.Weapon].Arrows;
+            if (def.Slot == FoundWeaponSlots.Melee) return twoHands && def.Id != FoundWeaponIds.Knife && def.Id != FoundWeaponIds.Chainsaw;
+            return false;
         }
 
         /// <summary>The Armería's plain weapon of each class weapon: what an older campaign's soldiers keep (docs/FASE8.md §A).</summary>
@@ -1095,7 +1138,7 @@ namespace Bastion.Engine
         {
             AbilityIds.Shoot, AbilityIds.Pistol, AbilityIds.Slash, AbilityIds.StunLance, AbilityIds.Claw, AbilityIds.RapidFire,
             AbilityIds.ChainShot, AbilityIds.AimedShot, AbilityIds.Rupture, AbilityIds.LightningHands, AbilityIds.Faceoff,
-            AbilityIds.Pound,
+            AbilityIds.Pound, AbilityIds.SecondGun, AbilityIds.Offhand,
         };
 
         /// <summary>Abilities that fire a weapon (one roll to hit per shot).</summary>
@@ -1109,14 +1152,17 @@ namespace Bastion.Engine
         {
             if (u.Arms != null)
             {
+                // N11/N12: the long gun or the blade in the pistol's place (Arms.Second).
+                var second = SecondGun(u) ? FoundWeapons[u.Arms.Second!].Weapon : WeaponIds.Pistol;
                 switch (Abilities[ability].Weapon)
                 {
                     case AbilityWeapons.Secondary:
-                        return Weapons[WeaponIds.Pistol];
+                        return Weapons[second];
                     case AbilityWeapons.Melee:
+                        if (ability == AbilityIds.Offhand && Offhand(u)) return Weapons[FoundWeapons[u.Arms.Second!].Weapon];
                         return Weapons[!string.IsNullOrEmpty(u.Arms.Melee) ? FoundWeapons[u.Arms.Melee!].Weapon : WeaponIds.Knife];
                     default:
-                        return Weapons[!string.IsNullOrEmpty(u.Arms.Primary) ? FoundWeapons[u.Arms.Primary!].Weapon : WeaponIds.Pistol];
+                        return Weapons[!string.IsNullOrEmpty(u.Arms.Primary) ? FoundWeapons[u.Arms.Primary!].Weapon : second];
                 }
             }
             var t = Templates[u.Template];
@@ -1135,9 +1181,12 @@ namespace Bastion.Engine
         public static int ClipOf(Unit u, string ability = AbilityIds.Shoot)
         {
             var w = AttackWeapon(u, ability);
-            if (u.Arms != null && w.Id == WeaponIds.Pistol) return PistolClip;
-            // Arco y ballesta: nothing mounted on them (ARCO-Y-BALLESTA.md: «sin mejoras»).
-            return w.Clip + (FiresPrimary(u, ability) && !w.Arrows && HasMod(u, WeaponModIds.ExtMag) ? ExtMag : 0);
+            // N18: a yellow's round more.
+            var more = Tiers.Has(u, ability, GearTraits.ExtraRound) ? Tiers.TraitRounds : 0;
+            if (u.Arms != null && w.Id == WeaponIds.Pistol) return PistolClip + more;
+            // Arco y ballesta: nothing mounted on them (ARCO-Y-BALLESTA.md: «sin mejoras»). N11: a second gun's, its own.
+            var ext = !w.Arrows && (FiresPrimary(u, ability) && HasMod(u, WeaponModIds.ExtMag) || PistolHasMod(u, ability, WeaponModIds.ExtMag)) ? ExtMag : 0;
+            return w.Clip + ext + (w.Clip > 0 && !w.Arrows ? more : 0);
         }
 
         /// <summary>Arco y ballesta (cuadro 102): arrows to a cell of the pack.</summary>
@@ -1171,13 +1220,14 @@ namespace Bastion.Engine
         /// <summary>Whether the soldier has a gun at all: a weapon in the hand, or a pistol (Arturo, 1/11: nobody starts with one).</summary>
         public static bool HasGun(Unit u)
         {
-            return u.Arms == null || !string.IsNullOrEmpty(u.Arms.Primary) || u.Arms.Pistol != false;
+            return u.Arms == null || !string.IsNullOrEmpty(u.Arms.Primary) || u.Arms.Pistol != false || SecondGun(u);
         }
 
         /// <summary>Whether `ability` fires the pistol carried beside a primary weapon: it has its own rounds (Unit.pistolAmmo).</summary>
         public static bool FiresSidearm(Unit u, string ability)
         {
-            return !string.IsNullOrEmpty(u.Arms?.Primary) && AttackWeapon(u, ability).Id == WeaponIds.Pistol;
+            // N11: a second long gun's rounds are the pistol's (Unit.PistolAmmo).
+            return !string.IsNullOrEmpty(u.Arms?.Primary) && (AttackWeapon(u, ability).Id == WeaponIds.Pistol || SecondGun(u) && Abilities[ability].Weapon == AbilityWeapons.Secondary);
         }
 
         /// <summary>Rounds left for `ability`'s weapon.</summary>
@@ -1201,7 +1251,8 @@ namespace Bastion.Engine
         {
             var main = ClipOf(u, AbilityIds.Shoot);
             if (ReloadsMain(u)) u.Ammo = main;
-            else if (HasPistol(u)) u.PistolAmmo = PistolClip;
+            // N11: a second long gun as the pistol, its own clip (N18: a yellow's round more).
+            else if (HasPistol(u) || SecondGun(u)) u.PistolAmmo = ClipOf(u, AbilityIds.Pistol);
         }
 
         /// <summary>Whether a reload now fills the main weapon (else the pistol beside it): ReloadWeapon's choice.</summary>
@@ -1210,7 +1261,7 @@ namespace Bastion.Engine
         /// <summary>Whether every gun the soldier carries is full.</summary>
         public static bool FullyLoaded(Unit u)
         {
-            return u.Ammo >= ClipOf(u, AbilityIds.Shoot) && (string.IsNullOrEmpty(u.Arms?.Primary) || !HasPistol(u) || (u.PistolAmmo ?? 0) >= PistolClip);
+            return u.Ammo >= ClipOf(u, AbilityIds.Shoot) && (string.IsNullOrEmpty(u.Arms?.Primary) || !HasPistol(u) && !SecondGun(u) || (u.PistolAmmo ?? 0) >= ClipOf(u, AbilityIds.Pistol));
         }
 
         /// <summary>Squadsight: the class's, and with arms of its own only with a fusil de precisión in hand (docs/FASE8.md §A).</summary>

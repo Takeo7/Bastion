@@ -352,6 +352,13 @@ namespace Bastion.Engine
         public string? Added { get; set; } // Modifiers
         /// <summary>N9: the game's level's share of what is found and paid (Levels.Def.Loot); missing, 1.</summary>
         public double? Loot { get; set; }
+        /// <summary>N18: the run's chapter and seed (RunState), for the tiers of what is found (Tiers.Grade); missing, the first and 0.</summary>
+        public int? Chapter { get; set; }
+        public int? Seed { get; set; }
+        /// <summary>N18, the red: the unique La llave's armoury holds in this fight (Uniques.ArmoryIn), in its first piece searched.</summary>
+        public Gear? Unique { get; set; }
+        /// <summary>Whether that unique was taken (out in the game, RunFights.ApplyFight).</summary>
+        public bool? UniqueTaken { get; set; }
     }
 
     /// <summary>RunReport.ended: how the run ended, when the fight ended it.</summary>

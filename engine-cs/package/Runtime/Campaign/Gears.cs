@@ -102,7 +102,7 @@ namespace Bastion.Engine
         /// <summary>Two gears that make one pile: the same kind and type, piled (Content.PileOf past 1), nothing mounted.</summary>
         public static bool SamePile(Gear a, Gear b)
         {
-            return a != b && a.Kind == b.Kind && a.Type == b.Type && Content.PileOf(a.Kind, a.Type) > 1 && a.Mods == null && b.Mods == null && a.Issued == b.Issued;
+            return a != b && a.Kind == b.Kind && a.Type == b.Type && Content.PileOf(a.Kind, a.Type) > 1 && a.Mods == null && b.Mods == null && a.Issued == b.Issued && a.Tier == b.Tier && a.Trait == b.Trait && a.Unique == b.Unique;
         }
 
         /// <summary>How many more a pile takes.</summary>
@@ -182,6 +182,16 @@ namespace Bastion.Engine
             }
         }
 
+        /// <summary>
+        /// Whether soldier `s`'s kit place `slot` takes `g` (Content.SlotTakes); N11/N12, the pistol's place a long gun with
+        /// «Segunda arma» on its board, a blade with «Dos manos» (Content.SecondTakes).
+        /// </summary>
+        public static bool Takes(CampaignSoldier? s, string slot, Gear g)
+        {
+            if (Content.SlotTakes(slot, g)) return true;
+            return slot == KitSlots.Pistol && s != null && Content.SecondTakes(g, Board.HasPerk(s.Board, PerkIds.SecondGun), Board.HasPerk(s.Board, PerkIds.TwoHands));
+        }
+
         /// <summary>A new gear with its own id (from the campaign's NextId, as the soldiers'): "g17".</summary>
         public static Gear NewGear(CampaignState c, string kind, string? type, int count = 1)
         {
@@ -203,7 +213,7 @@ namespace Bastion.Engine
         /// <summary>A gear, deep: its own mods.</summary>
         public static Gear CloneGear(Gear g)
         {
-            return new Gear { Id = g.Id, Kind = g.Kind, Type = g.Type, Count = g.Count, Mods = g.Mods != null ? new List<string>(g.Mods) : null, Issued = g.Issued };
+            return new Gear { Id = g.Id, Kind = g.Kind, Type = g.Type, Count = g.Count, Mods = g.Mods != null ? new List<string>(g.Mods) : null, Issued = g.Issued, Tier = g.Tier, Trait = g.Trait, Unique = g.Unique };
         }
 
         public static GearGrid CloneGrid(GearGrid g)
@@ -419,7 +429,7 @@ namespace Bastion.Engine
                     grid.Items.Add(new Placed { Gear = g, X = cmd.X, Y = cmd.Y, Turned = cmd.Turned });
                 }));
             }
-            if (!Content.SlotTakes(where, g)) return (RunTexts.NotThere(g), null);
+            if (!Takes(to, where, g)) return (RunTexts.NotThere(g), null);
             var kit = to!.Kit!;
             var now = InSlot(kit, where);
             if (now == g) return (null, () => { });
@@ -452,7 +462,7 @@ namespace Bastion.Engine
                     from.Grid.Items.Add(new Placed { Gear = now, X = from.Placed!.X, Y = from.Placed.Y, Turned = back.Value });
                 }));
             }
-            if (!Content.SlotTakes(from.Slot, now)) return (RunTexts.SwapNoRoom(now, g), null);
+            if (!Takes(from.Soldier, from.Slot, now)) return (RunTexts.SwapNoRoom(now, g), null);
             return (null, () => KeepDamage(c, soldiers, () =>
             {
                 SetSlot(from.Soldier!.Kit!, from.Slot, now);
@@ -504,7 +514,7 @@ namespace Bastion.Engine
             }
             else
             {
-                if (!Content.SlotTakes(where, g)) return (RunTexts.NotThere(g), null);
+                if (!Takes(to, where, g)) return (RunTexts.NotThere(g), null);
                 var kit = to!.Kit!;
                 onto = InSlot(kit, where);
                 if (onto == null) return (null, () => SetSlot(kit, where, Split(c, g, cmd.Count)));
@@ -830,6 +840,8 @@ namespace Bastion.Engine
             var grid = WhereBought(c, slot, connected, buyer, ware)!;
             PaySupplies(Purse(c, slot, connected, buyer), ware.Price);
             wares.Remove(ware);
+            // N18, the red: a unique bought, out in the game.
+            Uniques.Out(c, Uniques.Of(ware.Gear));
             KeepDamage(c, new[] { buyer }, () => Stow(grid, ware.Gear));
         }
     }

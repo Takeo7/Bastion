@@ -89,6 +89,15 @@ namespace Bastion.Engine
         /// (Content.SellPrice 0), and makes no pile with one that wasn't (Gears.SamePile). Missing: no.
         /// </summary>
         public bool? Issued { get; set; }
+        /// <summary>
+        /// N18 (Arturo, cuadro 237: «+1, +2, +3»): a weapon's or a vest's level, Tiers.Green to Tiers.Yellow; missing, white
+        /// (all the gear from before, and what isn't graded: Tiers.Graded).
+        /// </summary>
+        public int? Tier { get; set; }
+        /// <summary>N18: a yellow's trait (GearTraits); missing below yellow.</summary>
+        public string? Trait { get; set; }
+        /// <summary>N18, the red (cuadro 240): which of the six uniques it is (UniqueIds), Tier Tiers.Red; missing, none.</summary>
+        public string? Unique { get; set; }
     }
 
     /// <summary>Where a gear lies in a grid: its top-left cell; turned, its width and height swap.</summary>

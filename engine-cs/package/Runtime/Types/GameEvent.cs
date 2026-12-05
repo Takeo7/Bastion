@@ -238,6 +238,8 @@ namespace Bastion.Engine
         public int Shred { get; set; }
         /// <summary>0.14.23: what Defensa took off after the armour; null for none.</summary>
         public int? Guarded { get; set; }
+        /// <summary>N18: what El chaleco del cabo took off its first wound of the fight (Uniques.Braces); null for none.</summary>
+        public int? Braced { get; set; }
     }
 
     /// <summary>`by`: the unit whose attack or explosive dealt the killing blow.</summary>
@@ -362,13 +364,15 @@ namespace Bastion.Engine
         public string Reason { get; set; } = ""; // RefundReasons
     }
 
-    /// <summary>RefundEvent.reason: `'implacable' | 'deathFromAbove'`.</summary>
+    /// <summary>RefundEvent.reason: `'implacable' | 'deathFromAbove' | 'snitch'`.</summary>
     public static class RefundReasons
     {
         public const string Implacable = "implacable";
         public const string DeathFromAbove = "deathFromAbove";
+        /// <summary>N18: a kill with La Chivata (Uniques.Refunds).</summary>
+        public const string Snitch = "snitch";
 
-        public static readonly IReadOnlyList<string> All = new[] { Implacable, DeathFromAbove };
+        public static readonly IReadOnlyList<string> All = new[] { Implacable, DeathFromAbove, Snitch };
     }
 
     public sealed class SuppressedEvent : GameEvent

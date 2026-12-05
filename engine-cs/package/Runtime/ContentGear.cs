@@ -360,7 +360,10 @@ namespace Bastion.Engine
         {
             // What the base gave (Botiquín de salida, cuadro 165): never.
             if (g.Issued == true) return 0;
-            var half = ListPrice(g.Kind, g.Type) * g.Count / 2;
+            // N18, the red (cuadro 240): a unique, never either.
+            if (g.Unique != null) return 0;
+            // N18: a tier's price (Tiers.PriceBy), the half of it.
+            var half = ListPrice(g.Kind, g.Type) * Tiers.PriceBy[Tiers.Of(g)] * g.Count / 2;
             var price = (int)Math.Floor(half / 5) * 5;
             if (g.Kind == GearKinds.Weapon && price > 0) price += (g.Mods?.Count ?? 0) * (int)Math.Floor(ListPrices[GearKinds.Mod] / 2.0 / 5) * 5;
             return haggle ? (int)Js.Round(price * (100 + HaggleSale) / 100.0) : price;

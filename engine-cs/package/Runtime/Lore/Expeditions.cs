@@ -199,7 +199,7 @@ namespace Bastion.Engine
             public const string Leave = "Salid " + Bus.In;
             public const string DeadObjective = "Sin recluta ni recompensa: salid " + Bus.In;
             /// <summary>The strip's help.</summary>
-            public static string ObjectiveTip => $"No anda: se le lleva a hombros. La primera vez que se le carga, se une a la escuadra. Cargar, dejar y pasar cuestan una acción, siempre desde una casilla de al lado; recibir no cuesta nada. Cargando, se anda como mucho {Tiles} casillas por turno y no se dispara el arma larga. Si cae quien carga, queda en el suelo, y ahí le pueden morder. {Bus.Name} no sale mientras siga fuera con vida.";
+            public static string ObjectiveTip => $"No anda: se le lleva a hombros. La primera vez que se le carga, se une a la escuadra. Cargar, dejar y pasar cuestan una acción, siempre desde una casilla de al lado; recibir no cuesta nada. Cargando, se anda como mucho {Tiles} casillas por turno y no se dispara el arma principal. Si cae quien carga, queda en el suelo, y ahí le pueden morder. {Bus.Name} no sale mientras siga fuera con vida.";
 
             /// <summary>Over the flags: whoever carries them, and them on the floor.</summary>
             public const string CarrierTag = "CARGANDO";
@@ -215,7 +215,7 @@ namespace Bastion.Engine
             /// Camilla's downed (Rules.Carriable): «quien no puede andar», not «la pierna rota», and the joining in ObjectiveTip.
             /// </summary>
             public const string CarryAction = "Cargar";
-            public static string CarryHelp => $"Carga a hombros a quien no puede andar, desde una casilla de al lado. Cargando, andas como mucho {Tiles} casillas por turno y no disparas el arma larga; la pistola, sí.";
+            public static string CarryHelp => $"Carga a hombros a quien no puede andar, desde una casilla de al lado. Cargando, andas como mucho {Tiles} casillas por turno y no disparas el arma principal; la del hueco de la pistola, sí.";
             public const string SetDownAction = "Dejar";
             public const string SetDownHelp = "Deja a quien llevas a hombros en una casilla libre de al lado. En una casilla de " + Bus.Name + ", sube a bordo en el acto.";
             public static string SetDownAboardAction(string who) => $"Subir a {who} {Bus.To}";
@@ -229,7 +229,7 @@ namespace Bastion.Engine
             public const string NotCarrying = "No llevas a nadie.";
             public const string NoFreeTile = "No hay ninguna casilla libre a tu lado.";
             public const string NobodyToPass = "No tienes al lado a nadie de la escuadra que pueda cargar.";
-            public const string NoLongArm = "Cargando a alguien no se dispara el arma larga.";
+            public const string NoLongArm = "Cargando a alguien no se dispara el arma principal.";
             public const string NoTalk = "No anda: se le carga a hombros, con «Cargar».";
             public static string NotWithout(string? who) => string.IsNullOrEmpty(who) ? "No se sale sin quien pide ayuda en la zona marcada." : $"No se sale sin {who}.";
 
@@ -390,7 +390,7 @@ namespace Bastion.Engine
                     return $"Alguien mordido se esconde en una zona marcada. Desde que se le encuentra, le quedan {biteTurns ?? Setup.BiteTurns} turnos: dadle el antiviral, que está en uno de los armarios o estantes de medicinas. Volved todos {Bus.To}. Si se convierte, se sale sin recluta ni recompensa.";
                 case NodeKinds.Wounded:
                     // G23.3 (Arturo, cuadros 71, 73 and 92): carried to La Lata, which won't leave without them; dead, no recruit nor reward.
-                    return $"Alguien con la pierna rota pide ayuda en una zona marcada. No anda: se le lleva a hombros {Bus.To}, y la escuadra se puede turnar. Quien carga anda como mucho {Paths.CarryMoves / Paths.CostOrtho} casillas por turno y no dispara el arma larga. {Bus.Name} no sale mientras siga fuera con vida; si muere, se sale sin recluta ni recompensa.";
+                    return $"Alguien con la pierna rota pide ayuda en una zona marcada. No anda: se le lleva a hombros {Bus.To}, y la escuadra se puede turnar. Quien carga anda como mucho {Paths.CarryMoves / Paths.CostOrtho} casillas por turno y no dispara el arma principal. {Bus.Name} no sale mientras siga fuera con vida; si muere, se sale sin recluta ni recompensa.";
                 case NodeKinds.Split:
                     // G23.4 (Arturo, cuadros 71, 94 and 95): two groups, the reward with one of each aboard; La Lata goes as always.
                     // Its concealment one for the squad (SEPARADOS.md): this is also what the card says on arrival.

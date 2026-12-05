@@ -89,7 +89,7 @@ namespace Bastion.Client
                 Colour = SquadTint.ColourOf(s.Owner),
                 Appearance = s.Appearance,
                 // (weaponTier is 1 for all: progression.ts.)
-                Gear = new LifeGear { Weapon = 1, Armor = armor, Arms = ArmsOf(c, s) },
+                Gear = new LifeGear { Weapon = 1, Armor = armor, Arms = ArmsOf(c, s), Unique = UnitViews.UniqueArt(KitOf(c, s)?.Primary), UniquePistol = SidearmOf(c, s) },
                 Seed = s.Id,
             }).ToList();
         }
@@ -219,7 +219,7 @@ namespace Bastion.Client
                 string gun = GunOf(entry);
                 stander.pistol = gun == "pistol";
                 stander.art = stander.pistol ? null : Anims.Weapon(gun);
-                stander.gun = stander.pistol ? UnitViews.Pistol(holder, catalog) : UnitViews.Gun(stander.art, holder, catalog, out _);
+                stander.gun = stander.pistol ? UnitViews.Pistol(holder, catalog, entry.Gear?.UniquePistol) : UnitViews.Gun(stander.art, holder, catalog, out _);
                 // (Its silencer and its scope on it: cuadro 145.)
                 if (!stander.pistol && entry.Gear?.Arms?.Primary != null) UnitViews.Mods(stander.gun, stander.art, entry.Gear.Arms.Mods, catalog);
                 string build = stander.build;
@@ -236,7 +236,7 @@ namespace Bastion.Client
         {
             int tier = entry.Gear?.Weapon ?? 1;
             var arms = entry.Gear?.Arms;
-            return arms != null ? arms.Primary != null ? Anims.FoundModel(arms.Primary, tier) : UnitViews.CarriesPistol(arms) ? "pistol" : null : Anims.UnitWeapon(entry.Template, tier);
+            return arms != null ? arms.Primary != null ? entry.Gear.Unique ?? Anims.FoundModel(arms.Primary, tier) : UnitViews.CarriesPistol(arms) ? "pistol" : null : Anims.UnitWeapon(entry.Template, tier);
         }
 
         void DropCampFigure(ICampFigure f)

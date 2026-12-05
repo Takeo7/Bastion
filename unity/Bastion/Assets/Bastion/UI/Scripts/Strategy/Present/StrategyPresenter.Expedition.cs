@@ -309,8 +309,9 @@ namespace Bastion.UI.Strategy
                         foreach (var spot in Gears.OfKit(buyer))
                         {
                             var price = Content.SellPrice(spot.Gear, haggle);
-                            // (What the base gave, cuadro 165: shown, off, with why; the rest with no price, not at all.)
-                            var given = spot.Gear.Issued == true;
+                            // (What the base gave, cuadro 165: shown, off, with why; a unique too, never sold (cuadro 240); the rest
+                            // with no price, not at all.)
+                            var given = spot.Gear.Issued == true || Uniques.Of(spot.Gear) != null;
                             if (price <= 0 && !given) continue;
                             v.Offers.Add(new WareView
                             {
@@ -326,7 +327,7 @@ namespace Bastion.UI.Strategy
                             foreach (var p in run.Trunk.Items.OrderBy(p => p.Y).ThenBy(p => p.X))
                             {
                                 var price = Content.SellPrice(p.Gear, haggle);
-                                var given = p.Gear.Issued == true;
+                                var given = p.Gear.Issued == true || Uniques.Of(p.Gear) != null;
                                 if (price <= 0 && !given) continue;
                                 v.Offers.Add(new WareView
                                 {

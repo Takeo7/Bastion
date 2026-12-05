@@ -103,10 +103,18 @@ namespace Bastion.Client
         /// What a soldier holds in the base: the Armería's weapon in the hand; with none, the pistol (null here, at the thigh)
         /// if they carry one, else the blade at their belt, the knife unless said (Arms.Melee).
         /// </summary>
-        internal static string InHand(Arms arms) => arms == null ? null : arms.Primary ?? (UnitViews.CarriesPistol(arms) ? null : arms.Melee ?? FoundWeaponIds.Knife);
+        internal static string InHand(Arms arms, IKitPlaces kit = null) => arms == null ? null
+            : arms.Primary != null ? UnitViews.UniqueArt(kit?.Primary) ?? arms.Primary
+            : UnitViews.CarriesPistol(arms) ? null : UnitViews.UniqueArt(kit?.Melee) ?? arms.Melee ?? FoundWeaponIds.Knife;
+
+        /// <summary>A unique pistol's art in a run's kit (0.14.27, cuadro 244: La Chivata), or null: the pistol.</summary>
+        internal static string SidearmOf(CampaignState c, CampaignSoldier s) => Campaign.IsRuns(c) ? UnitViews.UniqueArt(s?.Kit?.Pistol) : null;
+
+        /// <summary>A run's kit (its uniques have their own art: InHand), or null: the campaign's Armería.</summary>
+        internal static IKitPlaces KitOf(CampaignState c, CampaignSoldier s) => Campaign.IsRuns(c) ? s?.Kit : null;
 
         /// <summary>The art of one of the Armería's weapons (FoundWeaponIds; the knife, the runs' gear, too); null, none.</summary>
-        internal static WeaponArt ArtOf(string weapon) => weapon == null ? null : Anims.Weapon(weapon == FoundWeaponIds.Knife ? "knife" : Anims.FoundModel(weapon));
+        internal static WeaponArt ArtOf(string weapon) => weapon == null ? null : Anims.Weapon(weapon == FoundWeaponIds.Knife ? "knife" : weapon.StartsWith("unique-") ? weapon : Anims.FoundModel(weapon));
 
         internal static Arms ArmsOf(CampaignState c, CampaignSoldier s) => Campaign.IsRuns(c) ? Runs.SquadMemberOf(c, s).Arms : Campaign.SoldierArms(c, s);
 
@@ -206,7 +214,7 @@ namespace Bastion.Client
         static string Who(CampaignState c, LineupEntry e)
         {
             var s = c?.Soldiers?.FirstOrDefault(x => x.Id == e.SoldierId);
-            return Newtonsoft.Json.JsonConvert.SerializeObject(new object[] { e.SoldierId, e.Colour, e.Status, s?.Appearance, s != null ? ArmsOf(c, s)?.Primary : null, s != null && ArmsOf(c, s)?.Primary != null ? ArmsOf(c, s).Mods : null, s != null && UnitViews.CarriesPistol(ArmsOf(c, s)) });
+            return Newtonsoft.Json.JsonConvert.SerializeObject(new object[] { e.SoldierId, e.Colour, e.Status, s?.Appearance, s != null ? ArmsOf(c, s)?.Primary : null, s != null && ArmsOf(c, s)?.Primary != null ? ArmsOf(c, s).Mods : null, s != null && UnitViews.CarriesPistol(ArmsOf(c, s)), s != null ? InHand(ArmsOf(c, s), KitOf(c, s)) : null, SidearmOf(c, s) });
         }
 
         /// <summary>The row's figures by who each is (Who), kept from one row to the next.</summary>
@@ -262,10 +270,10 @@ namespace Bastion.Client
                 // armamentOf), at rest by the thigh; with no pistol either, the knife (Arturo's T6, 18/11: who starts with the
                 // knife is seen with it; empty-handed since 1/11 till then).
                 var arms = ArmsOf(campaign, s);
-                string inHand = InHand(arms);
+                string inHand = InHand(arms, KitOf(campaign, s));
                 stander.art = ArtOf(inHand);
                 stander.blade = stander.art?.melee == true;
-                stander.gun = inHand == null ? UnitViews.CarriesPistol(arms) ? UnitViews.Pistol(holder, catalog) : null
+                stander.gun = inHand == null ? UnitViews.CarriesPistol(arms) ? UnitViews.Pistol(holder, catalog, SidearmOf(campaign, s)) : null
                     : stander.blade ? UnitViews.Blade(stander.art, holder, catalog) : UnitViews.Gun(stander.art, holder, catalog, out _);
                 stander.pistol = inHand == null && stander.gun != null;
                 // (Its silencer and its scope on it: cuadro 145.)

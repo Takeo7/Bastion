@@ -1791,6 +1791,19 @@
   },
   {
    "piece": "worn",
+   "id": "corporalVest",
+   "parts": [
+    "SK_MDRN_POLC_09_10TORS_HU01"
+   ],
+   "palettes": [
+    "ModernPolice_09"
+   ],
+   "base": "ModernPolice_09",
+   "fallback": "ApocalypseSurvivor_02",
+   "paint": {"0,1": "3a4126", "0,2": "4e1210", "0,3": "5c5236"}
+  },
+  {
+   "piece": "worn",
    "id": "medicine",
    "parts": [
     "SK_APOC_OUTL_10_25AHPF_HU01"

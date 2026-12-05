@@ -39,6 +39,8 @@ namespace Bastion.Client.Units
     public sealed class WeaponArt
     {
         public string fbx;
+        /// <summary>A unique's paint (0.14.27): the parts of its model of one colour of its atlas, in another ("from>to", rrggbb): WeaponPaint.</summary>
+        public string[] paint;
         public bool melee;
         public bool pistol;
         /// <summary>A bow (Arturo, cuadro 103: Synty's recurve): in the left hand on the rig's own prop bone, in the pack's own clips, its string drawn by the right (UnitViews.Bow).</summary>

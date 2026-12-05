@@ -53,6 +53,26 @@ namespace Bastion.UI
         /// <summary>What gives more (Mixta's good) and what gives less (its danger): Arturo's N13, 5/12.</summary>
         public const string Good = "#8fd05a", Bad = "#f0503c";
 
+        /// <summary>
+        /// A weapon's or a vest's level by its colour (N18, cuadro 237; Tiers.White to Tiers.Red), on its tile's edge and its
+        /// name, never on a figure's line: other tones than Good and Bad, which there say «more» and «less». White, none.
+        /// </summary>
+        public static readonly string[] TierColors = { null, "#4fc46a", "#4d9de0", "#e8c13a", "#c8373c" };
+
+        /// <summary>
+        /// A tile's level in its colour (N18), a band along its top (cuadro 243): gear-tier and gear-tier--1 to --4, in
+        /// Gear.uss and RunMap.uss.
+        /// </summary>
+        public static void TierEdge(VisualElement tile, int tier)
+        {
+            if (tier <= 0 || tier >= TierColors.Length) return;
+            tile.AddToClassList("gear-tier");
+            tile.AddToClassList("gear-tier--" + tier);
+        }
+
+        /// <summary>`text` in the colour of `tier`; white, as it is.</summary>
+        public static string Tiered(string text, int tier) => tier > 0 && tier < TierColors.Length && !string.IsNullOrEmpty(text) ? $"<color={TierColors[tier]}>{text}</color>" : text;
+
         static readonly Regex MarkRx = new Regex(@"\{([+\-])([^{}]*)\}");
         static readonly Regex SignRx = new Regex(@"(?<![\p{L}\p{N}\-−+])([+−-])(\d+(?:,\d+)?(?:\s?%)?\s+de\s+(\p{L}+))");
         static readonly Regex ColourRx = new Regex(@"<color=[^>]*>.*?</color>", RegexOptions.Singleline);

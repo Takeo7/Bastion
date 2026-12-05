@@ -229,7 +229,20 @@ namespace Bastion.Net
                 foreach (var place in Fills)
                 {
                     if (Gears.InSlot(s.Kit!, place) != null) continue;
-                    foreach (var g in s.Kit!.Pack.Items.Select((p) => p.Gear).Concat(stash).Where((g) => Content.SlotTakes(place, g)))
+                    // N11/N12 (0.14.27): the pistol's place takes a long gun or a blade with «Segunda arma» or «Dos manos» (Gears.Takes).
+                    foreach (var g in s.Kit!.Pack.Items.Select((p) => p.Gear).Concat(stash).Where((g) => Gears.Takes(s, place, g)))
+                    {
+                        var order = Try(new MoveGearCommand { Gear = g.Id, To = s.Id, Slot = place });
+                        if (order != null) return order;
+                    }
+                }
+            // N18 (0.14.27): a weapon or a vest of the same kind as the one worn and of a higher tier (Tiers.Of) in its place; the one
+            // worn goes where the other was (Gears.Move swaps).
+            foreach (var s in mine)
+                foreach (var place in Fills)
+                {
+                    if (!(Gears.InSlot(s.Kit!, place) is Gear worn) || (worn.Kind != GearKinds.Weapon && worn.Kind != GearKinds.Vest)) continue;
+                    foreach (var g in s.Kit!.Pack.Items.Select((p) => p.Gear).Concat(stash).Where((g) => g.Kind == worn.Kind && g.Type == worn.Type && Tiers.Of(g) > Tiers.Of(worn) && Gears.Takes(s, place, g)).OrderByDescending((g) => Tiers.Of(g)))
                     {
                         var order = Try(new MoveGearCommand { Gear = g.Id, To = s.Id, Slot = place });
                         if (order != null) return order;

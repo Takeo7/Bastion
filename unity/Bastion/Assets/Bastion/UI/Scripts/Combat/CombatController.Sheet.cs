@@ -27,12 +27,16 @@ namespace Bastion.UI.Combat
             // Nothing in the belt (the knife in the pack or dropped: Gameplay, 24/11) says so; it strikes as with the knife.
             var blade = Content.BareHanded(u) ? HudText.Bare.Name
                 : arms != null && !string.IsNullOrEmpty(arms.Melee) ? Content.FoundWeapons[arms.Melee].Name : Content.Weapons[WeaponIds.Knife].Name;
-            var bare = arms != null && string.IsNullOrEmpty(arms.Primary) && !hasPistol;
+            // N11/N12 (0.14.27): what the pistol's place holds instead of it, a long gun or a blade (Arms.Second); the long gun
+            // is what fires with nothing in the hand, as the pistol.
+            var second = arms != null && !string.IsNullOrEmpty(arms.Second) && Content.FoundWeapons.TryGetValue(arms.Second, out var other) ? other.Name : null;
+            var secondFires = arms != null && string.IsNullOrEmpty(arms.Primary) && Content.SecondGun(u);
+            var bare = arms != null && string.IsNullOrEmpty(arms.Primary) && !hasPistol && !secondFires;
             // The unit's own name for its weapon only with one in the hand: it said «Cuchillo» still with a pistol put on (0.11.5).
             var held = arms == null || !string.IsNullOrEmpty(arms.Primary);
-            var weapon = (held ? u.WeaponName : null) ?? (arms != null ? (!string.IsNullOrEmpty(arms.Primary) ? Content.FoundWeapons[arms.Primary].Name : hasPistol ? pistol : blade) : Content.Weapons[t.Weapon].Name);
+            var weapon = (held ? u.WeaponName : null) ?? (arms != null ? (!string.IsNullOrEmpty(arms.Primary) ? Content.FoundWeapons[arms.Primary].Name : hasPistol ? pistol : secondFires ? second : blade) : Content.Weapons[t.Weapon].Name);
             var extras = arms != null
-                ? new[] { !string.IsNullOrEmpty(arms.Primary) && hasPistol ? pistol : "", bare ? "" : blade }
+                ? new[] { !string.IsNullOrEmpty(arms.Primary) && hasPistol ? pistol : "", second != null && !secondFires ? second : "", bare ? "" : blade }
                 : new[] { t.Secondary != null ? Content.Weapons[t.Secondary].Name : "", t.MeleeWeapon != null ? Content.Weapons[t.MeleeWeapon].Name : "" };
             return (weapon, extras.Where(x => !string.IsNullOrEmpty(x)).ToArray());
         }
@@ -137,12 +141,12 @@ namespace Bastion.UI.Combat
                 var d = g != null ? Content.GearWeapon(g) : null;
                 if (d == null) return;
                 var held = hands(g);
-                var f = Bastion.UI.Strategy.StrategyPresenter.FiguresOf(d, g.Mods, held);
+                var f = Bastion.UI.Strategy.StrategyPresenter.FiguresOf(d, g.Mods, held, g);
                 var arrows = Content.Weapons[d.Weapon].Arrows;
                 var w = new SheetWeaponView
                 {
-                    Kind = g.Kind, Type = g.Type, Name = Bastion.UI.Strategy.StrategyPresenter.GearName(g),
-                    Tip = string.Join("\n", new[] { Bastion.UI.Strategy.StrategyPresenter.GearName(g) }.Concat(Bastion.UI.Strategy.StrategyPresenter.WeaponLines(d, g.Mods, hand: held))),
+                    Kind = g.Kind, Type = g.Type, Unique = Uniques.Of(g), Name = Bastion.UI.Strategy.StrategyPresenter.GearName(g),
+                    Tip = string.Join("\n", new[] { Bastion.UI.Strategy.StrategyPresenter.GearName(g) }.Concat(Bastion.UI.Strategy.StrategyPresenter.WeaponLines(d, g.Mods, hand: held, gear: g))),
                 };
                 // The odds, with their «%»: a gun's before how far and what covers (the shot's panel counts those).
                 w.Odds.Add(new SheetFigureView { Icon = "stat:aim", Value = $"{f.Aim} %", Name = Lore.WeaponLabels.Aim, Tip = f.Melee ? null : Bastion.UI.Strategy.StrategyText.Stash.NoReachNorCover });
@@ -172,7 +176,7 @@ namespace Bastion.UI.Combat
             {
                 if (g == null) return;
                 var item = Bastion.UI.Strategy.StrategyPresenter.Item(g);
-                v.Things.Add(new SheetThingView { Kind = g.Kind, Type = g.Type, Icon = item.Icon, Count = g.Count, Tip = item.Tip, Packed = packed });
+                v.Things.Add(new SheetThingView { Kind = g.Kind, Type = g.Type, Unique = item.Unique, Icon = item.Icon, Count = g.Count, Tip = item.Tip, Packed = packed });
             }
             Thing(u.Kit?.Vest, false);
             foreach (var b in RunPack.BeltLeft(u) ?? new Bastion.Engine.Gear[0]) Thing(b, false);
