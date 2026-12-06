@@ -3616,7 +3616,8 @@ namespace Bastion.UI.Combat
                     control.Sfx.Melee(stun ? "stun" : e.Ability == AbilityIds.Claw ? "claw" : "sword", chest, Content.AttackWeapon(shooter, e.Ability).Id);
                     control.Sfx.Impact(Bastion.Client.Audio.CombatSound.Body(target), chest, e.Result == "crit");
                     if (e.Ability == AbilityIds.Claw) fx.Bite(chest, Feet(shooter.Id));
-                }, stop);
+                    // (Arte, 6/12: the Tajo's second blow, «Dos manos», told apart: the other hand's.)
+                }, stop, e.Ability == AbilityIds.Offhand);
                 if (!hit) ShowMiss(e, shooter, target);
                 // A blow that lands: the reaction straight after the arc (A-08); a miss, «FALLO» read as before.
                 await Wait(hit ? 0.05f : 0.25f);

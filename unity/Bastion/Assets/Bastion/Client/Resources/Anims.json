@@ -812,6 +812,16 @@
    "pack": "mixamo",
    "fbx": "Standing Melee Attack Downward"
   },
+  "macheteSwingL": {
+   "pack": "mixamo",
+   "fbx": "Standing Melee Attack Horizontal",
+   "mirror": true
+  },
+  "macheteChopL": {
+   "pack": "mixamo",
+   "fbx": "Standing Melee Attack Downward",
+   "mirror": true
+  },
   "bladeIdle": {
    "pack": "swordCombat",
    "fbx": "Animations/Polygon/Idle/Base/A_Idle_Base_Sword"

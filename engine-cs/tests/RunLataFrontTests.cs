@@ -82,6 +82,34 @@ namespace Bastion.Engine.Tests
             (Places.Camping, new[] { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }),
         }).ToList();
 
+        [Fact(DisplayName = "0.14.29: no mark on La Lata's place nor on its way out; a Saqueadores' camp whole, its guards on its chairs")]
+        public void NoMarkOnItsWayOut()
+        {
+            // The camping 1002 of Pruebas' pass of the 0.14.28 (a folding chair on its way out ahead), and a Saqueadores' there
+            // that had a chair and a clothesline on its.
+            foreach (var (kind, site, seed) in new[] { (NodeKinds.Normal, Places.Camping, 1002), (NodeKinds.Raiders, Places.Camping, 30) })
+            {
+                var (_, s) = LaunchAt(kind, kind == NodeKinds.Raiders ? seed : 1, node: (n) =>
+                {
+                    n.Site = site;
+                    n.Seed = seed;
+                    if (kind == NodeKinds.Raiders)
+                    {
+                        n.Modifier = null;
+                        n.Difficulty = 2;
+                    }
+                });
+                Assert.Equal(1, ExitOf(s));
+                var m = MarksInTheWay(s);
+                Assert.True(m.Place == 0 && m.Exit == 0, $"{kind} {site} {seed}: {string.Join(", ", m.Kinds)}");
+                if (kind != NodeKinds.Raiders) continue;
+                var chairs = s.Interiors!.SelectMany((x) => x.Dressing).Where((d) => d.Kind == CampDetailKinds.CampChair).Select((d) => d.Y * s.Width + d.X).ToHashSet();
+                var fire = s.Units.Where((u) => u.Guard == GuardPosts.Fire).ToList();
+                Assert.NotEmpty(fire);
+                Assert.All(fire, (u) => Assert.Contains(u.Pos.Y * s.Width + u.Pos.X, chairs));
+            }
+        }
+
         [Fact(DisplayName = "cuadro 250: La Lata come in with the squad stands nose in, the squad ahead of it, none between it and the edge")]
         public void TheSquadAheadOfLaLata()
         {
@@ -279,6 +307,170 @@ namespace Bastion.Engine.Tests
                     double Ahead(int sign) => d.X * sign > 0 ? s.Width - 1 - bx : d.X * sign < 0 ? bx : d.Y * sign > 0 ? s.Height - 1 - by : by;
                     output.WriteLine($"{site} {seed}: mapa {s.Width}x{s.Height} vehículo {s.Vehicle} largo {bus.Tiles.Count} morro ({d.X},{d.Y}) La Lata ({bx:0.#},{by:0.#}) escuadra ({sx:0.#},{sy:0.#}) {SideOf(s)}; borde delante {Ahead(1):0} detrás {Ahead(-1):0}");
                 }
+            }
+        }
+
+        /// <summary>La Lata's line to the edge on the side `sign` (+1 its nose's, −1 behind it), by each of its tiles (LaneClear's).</summary>
+        public static List<Vec2> LaneTiles(GameState s, int sign)
+        {
+            var bay = s.Mission.EvacBus!;
+            var d = Grid.Dirs4[((bay.Heading % 4) + 4) % 4];
+            var own = new HashSet<int>(bay.Tiles.Select((t) => t.Y * s.Width + t.X));
+            var seen = new HashSet<int>();
+            var out_ = new List<Vec2>();
+            foreach (var t in bay.Tiles)
+            {
+                for (int x = t.X + d.X * sign, y = t.Y + d.Y * sign; x >= 0 && y >= 0 && x < s.Width && y < s.Height; x += d.X * sign, y += d.Y * sign)
+                {
+                    var i = y * s.Width + x;
+                    if (own.Contains(i) || !seen.Add(i)) continue;
+                    out_.Add(new Vec2 { X = x, Y = y });
+                }
+            }
+            return out_;
+        }
+
+        /// <summary>The way La Lata leaves by (1 ahead, −1 backing out, 0 none: LaneClear), backing out where both are clear.</summary>
+        public static int ExitOf(GameState s) => LaneClear(s, -1) ? -1 : LaneClear(s, 1) ? 1 : 0;
+
+        /// <summary>Every mark on the ground (InteriorSite.Dressing, a house's and a medical centre's): its kind and the tiles it covers.</summary>
+        public static List<(string Kind, List<int> Tiles, InteriorSite? Site, InteriorDetail? Detail)> MarksOf(GameState s)
+        {
+            var out_ = new List<(string Kind, List<int> Tiles, InteriorSite? Site, InteriorDetail? Detail)>();
+            foreach (var site in s.Interiors ?? new List<InteriorSite>())
+            {
+                foreach (var d in site.Dressing.Where((d) => d.Z == 0))
+                {
+                    var tiles = new List<int>();
+                    if (d.Block != null)
+                    {
+                        for (var y = d.Block.Y; y < d.Block.Y + d.Block.H; y++) for (var x = d.Block.X; x < d.Block.X + d.Block.W; x++) tiles.Add(y * s.Width + x);
+                    }
+                    var across = Grid.Dirs4[(d.Facing + 1) % 4];
+                    for (var k = 0; k < (d.Length ?? 1); k++) tiles.Add((d.Y + k * Math.Abs(across.Y)) * s.Width + d.X + k * Math.Abs(across.X));
+                    out_.Add((d.Kind, tiles.Distinct().ToList(), site, d));
+                }
+            }
+            foreach (var d in (s.Medical ?? new List<MedicalSite>()).SelectMany((m) => m.Dressing ?? new List<MedicalDetail>()).Concat((s.Homes ?? new List<HomeSite>()).SelectMany((h) => h.Dressing ?? new List<MedicalDetail>())).Where((d) => d.Z == 0))
+                out_.Add((d.Kind, new List<int> { d.Y * s.Width + d.X }, null, null));
+            return out_;
+        }
+
+        /// <summary>
+        /// 0.14.29 (Producto, 6/12: chairs in La Lata's way out, camping 1002): the marks on its place, on the way it leaves by
+        /// (ExitOf), on its other line, and beside its place or its way out (8 round). Per stop: the counts and the kinds.
+        /// </summary>
+        public static (int Place, int Exit, int Other, int Beside, List<string> Kinds, bool RaidersHit) MarksInTheWay(GameState s)
+        {
+            var bay = s.Mission.EvacBus!;
+            var place = new HashSet<int>(bay.Tiles.Select((t) => t.Y * s.Width + t.X));
+            var exit = ExitOf(s);
+            var exitTiles = new HashSet<int>(exit == 0 ? new List<int>() : LaneTiles(s, exit).Select((p) => p.Y * s.Width + p.X));
+            var otherTiles = new HashSet<int>(LaneTiles(s, exit == 0 ? 1 : -exit).Concat(exit == 0 ? LaneTiles(s, -1) : new List<Vec2>()).Select((p) => p.Y * s.Width + p.X));
+            var way = new HashSet<int>(place.Concat(exitTiles));
+            var beside = new HashSet<int>();
+            foreach (var i in way)
+            {
+                foreach (var d in Grid.Dirs8)
+                {
+                    int x = i % s.Width + d.X, y = i / s.Width + d.Y;
+                    if (x >= 0 && y >= 0 && x < s.Width && y < s.Height && !way.Contains(y * s.Width + x)) beside.Add(y * s.Width + x);
+                }
+            }
+            int p = 0, e = 0, o = 0, b = 0;
+            var kinds = new List<string>();
+            var raiders = false;
+            foreach (var m in MarksOf(s))
+            {
+                var room = m.Site?.Rooms.FirstOrDefault((r) => r.Use == CampUses.Raiders);
+                bool InRaiders() => room != null && m.Detail != null && m.Detail.X >= room.X && m.Detail.Y >= room.Y && m.Detail.X < room.X + room.W && m.Detail.Y < room.Y + room.H;
+                if (m.Tiles.Any(place.Contains))
+                {
+                    p++;
+                    kinds.Add("hueco: " + m.Kind + (InRaiders() ? " (Saqueadores)" : ""));
+                }
+                else if (m.Tiles.Any(exitTiles.Contains))
+                {
+                    e++;
+                    kinds.Add("carril: " + m.Kind + (InRaiders() ? " (Saqueadores)" : ""));
+                }
+                else if (m.Tiles.Any(beside.Contains))
+                {
+                    b++;
+                    kinds.Add("pegada: " + m.Kind + (InRaiders() ? " (Saqueadores)" : ""));
+                }
+                if (m.Tiles.Any(otherTiles.Contains))
+                {
+                    o++;
+                    if (InRaiders()) kinds.Add("otra línea: " + m.Kind + " (Saqueadores)");
+                }
+                if ((m.Tiles.Any(way.Contains) || m.Tiles.Any(otherTiles.Contains)) && InRaiders()) raiders = true;
+            }
+            return (p, e, o, b, kinds, raiders);
+        }
+
+        [Fact]
+        public void MarksOnTheWayOut()
+        {
+            if (Environment.GetEnvironmentVariable("BASTION_LATA") != "1") return;
+            // The run's first vehicle; the bus (8 seats), the longest, as LanesAndDoors.
+            Action<CampaignState>? bus = (c) =>
+            {
+                c.Upgrades![UpgradeIds.Squad] = 3;
+                c.Squad = Runs.DefaultSquad(c, c.Players);
+            };
+            foreach (var (label, kind, places, before) in new[]
+            {
+                ("normales", NodeKinds.Normal, Places_, (Action<CampaignState>?)null),
+                ("normales, autobús", NodeKinds.Normal, Places_, bus),
+                ("Saqueadores", NodeKinds.Raiders, (IReadOnlyList<(string Site, int[] Seeds)>)RunMap.RaidersSites.Select((x) => (x, Enumerable.Range(1, 32).ToArray())).ToList(), null),
+            })
+            {
+                int stops = 0, inPlace = 0, inExit = 0, inOther = 0, beside = 0, raidersHit = 0, chairsShort = 0, fenceOpen = 0, campMarks = 0, fireGuards = 0, all = 0;
+                var kinds = new Dictionary<string, int>();
+                foreach (var (site, seeds) in places)
+                {
+                    var notes = new List<string>();
+                    foreach (var seed in seeds)
+                    {
+                        var (_, s) = LaunchAt(kind, kind == NodeKinds.Raiders ? seed : 1, before, (n) =>
+                        {
+                            n.Site = site;
+                            n.Seed = seed;
+                            if (kind == NodeKinds.Raiders)
+                            {
+                                n.Modifier = null;
+                                n.Difficulty = 2;
+                            }
+                        });
+                        if (s.Mission.EvacBus == null || s.Mission.EvacBus.Tiles.Count == 0) continue;
+                        stops++;
+                        all += MarksOf(s).Count;
+                        var m = MarksInTheWay(s);
+                        if (m.Place > 0) inPlace++;
+                        if (m.Exit > 0) inExit++;
+                        if (m.Other > 0) inOther++;
+                        if (m.Beside > 0) beside++;
+                        if (m.RaidersHit) raidersHit++;
+                        foreach (var k in m.Kinds) kinds[k] = (kinds.TryGetValue(k, out var n) ? n : 0) + 1;
+                        if (m.Place + m.Exit + m.Beside > 0) notes.Add($"{seed} ({string.Join(", ", m.Kinds)}; sale {(ExitOf(s) < 0 ? "marcha atrás" : ExitOf(s) > 0 ? "de frente" : "sin hueco")})");
+                        if (kind == NodeKinds.Raiders && s.Mission.Raiders != null)
+                        {
+                            // Each one by the fire on a chair of the camp's.
+                            var chairs = (s.Interiors ?? new List<InteriorSite>()).SelectMany((x) => x.Dressing).Where((d) => d.Kind == CampDetailKinds.CampChair).Select((d) => d.Y * s.Width + d.X).ToHashSet();
+                            if (s.Units.Any((u) => u.Guard == GuardPosts.Fire && !chairs.Contains(u.Pos.Y * s.Width + u.Pos.X))) chairsShort++;
+                            // Its fence as it was drawn: no piece of it on open ground, and how many marks it has.
+                            var camp = s.Mission.Raiders;
+                            var own = (s.Interiors ?? new List<InteriorSite>()).SelectMany((x) => x.Dressing).Where((d) => d.Z == 0 && d.X >= camp.X && d.Y >= camp.Y && d.X < camp.X + camp.W && d.Y < camp.Y + camp.H).ToList();
+                            if (own.Any((d) => (d.Kind == CampDetailKinds.Barricade || d.Kind == CampDetailKinds.BarricadeCorner) && Grid.CanStandOn(s.Tiles[d.Y * s.Width + d.X]))) fenceOpen++;
+                            campMarks += own.Count;
+                            fireGuards += s.Units.Count((u) => u.Guard == GuardPosts.Fire);
+                        }
+                    }
+                    if (notes.Count > 0) output.WriteLine($"  {label} {site}: " + string.Join("; ", notes));
+                }
+                output.WriteLine($"{label}: {stops} paradas, {all} marcas en el suelo; con alguna marca en el hueco {inPlace}, en el carril por el que sale {inExit}, en su otra línea {inOther}, pegada al hueco o al carril {beside}; del campamento de Saqueadores en el camino {raidersHit}; centinelas del fuego sin silla en {chairsShort}" + (kind == NodeKinds.Raiders ? $"; valla abierta en {fenceOpen}; marcas del campamento {campMarks}, centinelas del fuego {fireGuards}" : ""));
+                output.WriteLine($"{label}, marcas: " + string.Join(", ", kinds.OrderByDescending((x) => x.Value).Select((x) => $"{x.Key} {x.Value}")));
             }
         }
 

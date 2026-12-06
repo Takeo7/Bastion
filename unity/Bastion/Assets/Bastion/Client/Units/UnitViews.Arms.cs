@@ -23,6 +23,8 @@ namespace Bastion.Client.Units
 
         /// <summary>Where each weapon rides (syntyFigures.ts CARRIES): the main one, the pistol, the blade.</summary>
         const string MainCarry = "weapon", SidearmCarry = "sidearm", BeltCarry = "belt", SlungCarry = "slung";
+        /// <summary>«Dos manos» (N12): the other hand's blade (Arms.Second, Content.Offhand); by the right hip, and in the left fist while a blade is in the right.</summary>
+        const string OffCarry = "off";
         /// <summary>Nothing in the hands (Draw): every weapon where it rides, the main gun on the back (the motorbike's rider: UnitViews.Ride).</summary>
         const string EmptyHands = "";
 
@@ -70,6 +72,11 @@ namespace Bastion.Client.Units
                 // weapon, and it fired the carbine from its tip, unaimed; 0.10.1 the same).
                 : t != null && t.MeleeWeapon == WeaponIds.StunLance ? "baton" : null);
         }
+
+        /// <summary>«Dos manos» (N12): the art of the blade a squad soldier has in the pistol's place (Arms.Second, Content.Offhand), or null.</summary>
+        static string OffArt(Unit u) =>
+            u.Arms != null && SquadTemplates.Contains(u.Template) && Content.Offhand(u) && !(u.Id != null && ArtsForLab.ContainsKey(u.Id))
+                ? Anims.FoundModel(u.Arms.Second, Mathf.Clamp(u.WeaponTier ?? 1, 1, 3)) : null;
 
         /// <summary>The art of a unique weapon (Anims' "unique-" and its id), or null: not one, or none drawn of its own.</summary>
         public static string UniqueArt(Gear gear) => Uniques.Of(gear) is string id && Anims.Weapon("unique-" + id) != null ? "unique-" + id : null;
@@ -214,7 +221,7 @@ namespace Bastion.Client.Units
         {
             if (v.animator == null || !v.animator.isHuman || catalog == null) return false;
             var (weapon, sidearm, belt) = ArmamentOf(u);
-            foreach (var (carry, id) in new[] { (MainCarry, weapon), (SidearmCarry, sidearm), (BeltCarry, belt) })
+            foreach (var (carry, id) in new[] { (MainCarry, weapon), (SidearmCarry, sidearm), (BeltCarry, belt), (OffCarry, OffArt(u)) })
             {
                 var art = Anims.Weapon(id);
                 var muzzle = Vector3.zero;
@@ -297,6 +304,9 @@ namespace Bastion.Client.Units
             var hips = In(HumanBodyBones.Hips);
             var hipL = In(HumanBodyBones.LeftUpperLeg);
             Hang(BeltCarry, HumanBodyBones.Hips, new Vector3(hips.x, hipL.y + 0.03f, hips.z) + BeltOut * BeltOutBy, BeltAlong, Vector3.Cross(BeltOut, BeltAlong));
+            // («Dos manos»: the other hand's blade by the hips on the right, the belt's place mirrored.)
+            Vector3 offOut = new Vector3(-BeltOut.x, BeltOut.y, BeltOut.z), offAlong = new Vector3(-BeltAlong.x, BeltAlong.y, BeltAlong.z);
+            Hang(OffCarry, HumanBodyBones.Hips, new Vector3(hips.x, hipR.y + 0.03f, hips.z) + offOut * BeltOutBy, offAlong, Vector3.Cross(offAlong, offOut));
             // (A blade too big for the belt, the chainsaw: across the back the other way, over the left shoulder, behind the gun.)
             Hang(SlungCarry, chest, new Vector3(0, s3.y - 0.02f, s3.z - back - 0.09f), new Vector3(-0.45f, 0.9f, 0), new Vector3(0, 0, -1));
         }
@@ -333,13 +343,17 @@ namespace Bastion.Client.Units
             var was = v.drawn;
             v.drawn = which;
             bool pistolOnly = PistolMain(v) && !v.carried.ContainsKey(SidearmCarry);
+            // («Dos manos»: with a blade in the right hand, the other one in the left: HoldOff.)
+            bool both = which != OffCarry && v.carried.ContainsKey(OffCarry) && v.arts.TryGetValue(which, out var inRight) && inRight.melee;
+            v.off = both ? v.carried[OffCarry] : null;
             foreach (var kv in v.carried)
             {
                 var model = kv.Value;
-                if (kv.Key == which)
+                if (kv.Key == which || (both && kv.Key == OffCarry))
                 {
                     model.SetParent(v.root, false);
                     model.localScale = Vector3.one * Figures.CharacterScale * Size(v.arts[kv.Key]);
+                    model.gameObject.SetActive(true);
                     continue;
                 }
                 string ride = RideOf(v, kv.Key, pistolOnly);
@@ -372,7 +386,7 @@ namespace Bastion.Client.Units
 
         /// <summary>Where `key`'s weapon rides when not in the hands: the pistol as the only gun in the holster, a long blade across the back.</summary>
         static string RideOf(View v, string key, bool pistolOnly) =>
-            key == MainCarry && pistolOnly ? SidearmCarry : key == BeltCarry && v.arts[key].slung ? SlungCarry : key;
+            key == MainCarry && pistolOnly ? SidearmCarry : (key == BeltCarry || key == OffCarry) && v.arts[key].slung ? SlungCarry : key;
 
         /// <summary>`key`'s weapon (`model`) put on its place `mount` on the body as it rides there (`ride`).</summary>
         static void Ride(View v, string key, Transform model, string ride, Transform mount)
@@ -394,7 +408,7 @@ namespace Bastion.Client.Units
             var back = ride == MainCarry && v.arts[key].back is float[] b && b.Length >= 2 ? new Vector2(b[0], b[1]) : Vector2.zero;
             model.localPosition = new Vector3(0, back.x / lossy, ride == MainCarry ? (-v.middles[key] - back.y) / lossy : ride == SlungCarry ? -v.middles[key] * SlungBy / lossy : 0);
             // A blade at the belt by its grip, along the way it runs (the pan by its handle, hanging).
-            if (ride == BeltCarry) Seat(model, v.arts[key], mount.position, mount.rotation);
+            if (ride == BeltCarry || ride == OffCarry) Seat(model, v.arts[key], mount.position, mount.rotation);
             // One across the back whose length runs another way than +z (the rake's, the sword's): turned so, and by a
             // point SlungBy of the way from its grip to its middle along it, as the others by their middle.
             else if (ride == SlungCarry && v.arts[key].along != null)
@@ -431,10 +445,12 @@ namespace Bastion.Client.Units
             foreach (var kv in v.carried)
             {
                 string ride = RideOf(v, kv.Key, pistolOnly);
-                if ((ride != SidearmCarry && ride != BeltCarry) || !v.stows.TryGetValue(ride, out var mount)) continue;
+                if ((ride != SidearmCarry && ride != BeltCarry && ride != OffCarry) || !v.stows.TryGetValue(ride, out var mount)) continue;
                 Ride(v, kv.Key, kv.Value, ride, mount);
                 float moved = ride == SidearmCarry ? bulk.Clear(mount, kv.Value, v.body.right, HolsterStep, HolsterMost, HolsterTouch)
                     // (The knife's sheath, if it has one, is what is at the belt: the wider of the two.)
+                    // («Dos manos»: the other hand's blade out its own way, the belt's mirrored.)
+                    : ride == OffCarry ? bulk.Clear(mount, kv.Value, v.body.TransformDirection(new Vector3(-BeltOut.x, BeltOut.y, BeltOut.z)), BeltStep, BeltMost, -BeltRoom)
                     : bulk.Clear(mount, v.sheath != null ? v.sheath : kv.Value, v.body.TransformDirection(BeltOut), BeltStep, BeltMost, -BeltRoom);
                 if (BulkLog) Debug.Log(FormattableString.Invariant($"[bulk] keep {v.id} {ride} moved={moved * 100:0.0}"));
             }
@@ -1208,7 +1224,9 @@ namespace Bastion.Client.Units
             // Two-handed (the chainsaw): the left hand on its other grip, the elbow out to the left and down.
             // (At rest in the right hand alone, WeaponArt.trail or alone: the left one onto it as it goes on guard or strikes.)
             bool alone = art != null && (art.trail > 0 || art.alone);
-            if (art?.two != null && art.two.Length >= 3 && (!alone || v.trail < 1))
+            // («Dos manos»: the left hand has the other blade, and stays off this one.)
+            HoldOff(v);
+            if (art?.two != null && art.two.Length >= 3 && (!alone || v.trail < 1) && v.off == null)
             {
                 var onto = v.weapon.TransformPoint(new Vector3(art.two[0], art.two[1], art.two[2]));
                 if (alone && leftHand != null) onto = Vector3.Lerp(onto, leftHand.position, Mathf.SmoothStep(0, 1, v.trail));
@@ -1225,6 +1243,38 @@ namespace Bastion.Client.Units
         /// </summary>
         static readonly float RestLay = Tried("BASTION_AGARRE", 1)?.x ?? 38, StrokeLay = Tried("BASTION_AGARRE_GOLPE", 2)?.x ?? 60;
         const float LayRate = 100;
+        /// <summary>
+        /// «Dos manos» (N12): the other hand's blade in the closed left fist, as the right one's lies in its own (InFist's
+        /// mirror): on along the arm through a stroke and on guard, across the fist at rest.
+        /// </summary>
+        static void HoldOff(View v)
+        {
+            if (v.off == null || v.animator == null || !v.arts.TryGetValue(OffCarry, out var art)) return;
+            Fist(v.animator, true);
+            if (InFist(v.animator, v.lay, true) is var (at, turn))
+            {
+                // (On guard its tip up and ahead, as the right hand's: the guard's left hand is by the chest, palm in, and
+                // the bat ran out square to the left from it. CombatLab.Golpes with BASTION_OTRA, 6/12.)
+                v.offUp = Mathf.MoveTowards(v.offUp, Guarding(v) && !v.striking ? 1 : 0, Time.deltaTime / OffUpEase);
+                if (v.offUp > 0 && v.root != null)
+                {
+                    var spin = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(turn * Vector3.forward, v.root.TransformDirection(OffUp)), Mathf.SmoothStep(0, 1, v.offUp));
+                    var hand = v.animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                    if (hand != null)
+                    {
+                        at = hand.position + spin * (at - hand.position);
+                        hand.rotation = spin * hand.rotation;
+                    }
+                    turn = spin * turn;
+                }
+                Seat(v.off, art, at, turn, true);
+            }
+        }
+
+        /// <summary>The way the left hand's blade runs on guard (the body's frame: up, ahead and a little out), and the seconds it takes to come to it.</summary>
+        static readonly Vector3 OffUp = new Vector3(-0.25f, 0.75f, 0.6f).normalized;
+        const float OffUpEase = 0.2f;
+
         /// <summary>How far the wrist bends to the little finger's side through a stroke (degrees).</summary>
         static readonly float WristBend = Tried("BASTION_AGARRE_GOLPE", 2)?.y ?? 25;
         /// <summary>
@@ -1237,10 +1287,10 @@ namespace Bastion.Client.Units
         /// A handle in `a`'s closed right fist, `lay` degrees from square across the palm: where its middle goes and its turn
         /// (forward the way it runs out on the thumb's side, up its back, away from the knuckles: an edge towards them).
         /// </summary>
-        static (Vector3 at, Quaternion turn)? InFist(Animator a, float lay)
+        static (Vector3 at, Quaternion turn)? InFist(Animator a, float lay, bool left = false)
         {
-            Transform hand = a.GetBoneTransform(HumanBodyBones.RightHand), index = a.GetBoneTransform(HumanBodyBones.RightIndexProximal),
-                little = a.GetBoneTransform(HumanBodyBones.RightLittleProximal), middle = a.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            Transform hand = a.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand), index = a.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal),
+                little = a.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal), middle = a.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
             if (hand == null || index == null || little == null || middle == null) return null;
             var fingers = middle.position - hand.position;
             float length = fingers.magnitude;
@@ -1248,7 +1298,8 @@ namespace Bastion.Client.Units
             if (length < 1e-5f || across.sqrMagnitude < 1e-10f) return null;
             fingers /= length;
             across.Normalize();
-            var palmward = Vector3.Cross(fingers, across);
+            // (The other way round on the left, a mirror's.)
+            var palmward = Vector3.Cross(fingers, across) * (left ? -1 : 1);
             float r = lay * Mathf.Deg2Rad;
             var way = across * Mathf.Cos(r) + fingers * Mathf.Sin(r);
             return (hand.position + (fingers * FistAt.x + palmward * FistAt.y + across * FistAt.z) * length, Quaternion.LookRotation(way, across * Mathf.Sin(r) - fingers * Mathf.Cos(r)));
@@ -1684,13 +1735,30 @@ namespace Bastion.Client.Units
         static readonly Stroke BatStroke = new Stroke { clip = "macheteChop", release = 0.83f, lets = 0.34f, rate = 1.85f, end = 0.75f, after = 0.85f, afterRate = 1.2f, arc = Tried("BASTION_ESTELA", 1)?.x ?? 270 };
 
         /// <summary>The stroke of the blade in its hands: from above if its art says so (WeaponArt.stroke), a knife's stab, anything else the machete's swing.</summary>
-        static Stroke StrokeOf(View v)
+        static Stroke StrokeOf(View v, bool offhand = false)
         {
-            var art = v.arts.TryGetValue(v.drawn, out var a) ? a : null;
+            // («Dos manos», N12; cuadro 255, Arturo 6/12: «Un golpe de cada mano», of two filmed in the game: each hand
+            // its own blade's blow, the left hand's the same clip mirrored.)
+            if (v.off != null && offhand) return LeftOf(StrokeFor(v.arts.TryGetValue(OffCarry, out var other) ? other : null));
+            return StrokeFor(v.arts.TryGetValue(v.drawn, out var a) ? a : null);
+        }
+
+        static Stroke StrokeFor(WeaponArt art)
+        {
             if (art?.stroke == "chop") return ChopStroke;
             if (art?.stroke == "smash") return BatStroke;
             string blade = art?.fbx ?? "";
             return blade.IndexOf("Knife", StringComparison.OrdinalIgnoreCase) >= 0 ? KnifeStroke : MacheteStroke;
+        }
+
+        static readonly Dictionary<Stroke, Stroke> lefts = new Dictionary<Stroke, Stroke>();
+
+        /// <summary>`s` with the left hand: its clip mirrored (MixamoImport's «L»), where there is one.</summary>
+        static Stroke LeftOf(Stroke s)
+        {
+            if (lefts.TryGetValue(s, out var left)) return left;
+            string clip = FigureCatalog.Load()?.Clip(s.clip + "L") != null ? s.clip + "L" : s.clip;
+            return lefts[s] = new Stroke { clip = clip, closer = s.closer, release = s.release, lets = s.lets, rate = s.rate, end = s.end, after = s.after, afterRate = s.afterRate, arc = s.arc };
         }
 
         /// <summary>unitViews.ts lunge: how far it steps in (tiles: the gap less LUNGE_SHORT, LUNGE at most), wound up and striking (seconds), back.</summary>
@@ -1760,7 +1828,7 @@ namespace Bastion.Client.Units
         /// drawn once more. Resolved as the blow lands (unitViews.ts lunge): the stroke and the step back go on by
         /// themselves (StrokeOn).
         /// </summary>
-        async Awaitable Strike(View v, View target, Action onHit, CancellationToken ct)
+        async Awaitable Strike(View v, View target, Action onHit, CancellationToken ct, bool offhand = false)
         {
             bool landed = false;
             _ = StrokeOn(v, target, () =>
@@ -1768,7 +1836,7 @@ namespace Bastion.Client.Units
                 if (landed) return;
                 landed = true;
                 onHit?.Invoke();
-            }, ct);
+            }, ct, offhand);
             while (!landed && !ct.IsCancellationRequested) await Awaitable.NextFrameAsync(ct);
         }
 
@@ -1777,12 +1845,17 @@ namespace Bastion.Client.Units
         /// the same, the error in red.log: Strike waits for `land`, and the blow's damage shows with it (the review of
         /// 10/11, row 3: else the combat waited for it for ever).
         /// </summary>
-        async Awaitable StrokeOn(View v, View target, Action land, CancellationToken ct)
+        async Awaitable StrokeOn(View v, View target, Action land, CancellationToken ct, bool offhand = false)
         {
+            // (A blow begun while the one before goes on, the Tajo's second with «Dos manos»: it takes over from it, from
+            // where that one stood before it stepped in. Two at once fought over the clip and the step.)
+            int mine = ++v.strokes;
+            bool taken = v.striking;
+            if (!taken) v.strokeHome = v.root.position;
             v.striking = true;
             try
             {
-                await Swing(v, target, land, ct);
+                await Swing(v, target, land, ct, mine, offhand, taken);
             }
             catch (OperationCanceledException) { }
             catch (Exception e)
@@ -1791,7 +1864,7 @@ namespace Bastion.Client.Units
             }
             finally
             {
-                v.striking = false;
+                if (v.strokes == mine) v.striking = false;
                 if (!ct.IsCancellationRequested)
                 {
                     try
@@ -1806,7 +1879,7 @@ namespace Bastion.Client.Units
             }
         }
 
-        async Awaitable Swing(View v, View target, Action onHit, CancellationToken ct)
+        async Awaitable Swing(View v, View target, Action onHit, CancellationToken ct, int mine = 0, bool offhand = false, bool taken = false)
         {
             // A blow at arm's length (unitViews.ts rtStrike: struck).
             StruckBy(target, v.root.position, true);
@@ -1819,9 +1892,12 @@ namespace Bastion.Client.Units
             // (Across a cell's bars, Aim.AcrossBars: up to the bars as it winds up and a thrust in between them, whatever the
             // blade: a swing or a blow from above would go through them. UnitViews.Bars.)
             var bars = target != null ? Across(v, target) : null;
-            var stroke = bars != null ? KnifeStroke : StrokeOf(v);
+            var stroke = bars != null ? KnifeStroke : StrokeOf(v, offhand);
             var clip = FigureCatalog.Load()?.Clip(stroke.clip);
-            var home = v.root.position;
+            var home = taken ? v.strokeHome : v.root.position;
+            bool over_ = false;
+            // («Dos manos»: the left hand's blow leaves the right arm alone, as the right one's leaves the left.)
+            bool left = offhand && v.off != null;
             var toward = Vector3.zero;
             if (bars != null)
             {
@@ -1850,10 +1926,17 @@ namespace Bastion.Client.Units
             {
                 for (float t = 0; t < Mathf.Max(total, over); t += Time.deltaTime)
                 {
+                    // (Another blow took over: this one's is over, the figure the other's.)
+                    if (mine != 0 && v.strokes != mine)
+                    {
+                        over_ = true;
+                        break;
+                    }
                     if (clip != null && v.anim != null)
                     {
-                        float share = Mathf.Clamp01(Mathf.Min(t / 0.06f, (over - t) / StrokeOut));
-                        v.anim.Scrub(t < over ? clip : null, Mathf.Clamp(stroke.ClipTime(t), 0, clip.length), share, true);
+                        float share = Mathf.Clamp01(Mathf.Min(taken ? 1 : t / 0.06f, (over - t) / StrokeOut));
+                        float at = Mathf.Clamp(stroke.ClipTime(t), 0, clip.length);
+                        v.anim.Scrub(t < over ? clip : null, at, share, true, left);
                     }
                     // (Through the bars, the point driven on into the dead one's chest about the blow, as far as the arm goes:
                     // StepBars. UnitViews.Bars.)
@@ -1881,13 +1964,17 @@ namespace Bastion.Client.Units
             }
             finally
             {
-                v.through = null;
-                v.throughShare = 0;
-                // (A blow that missed drew no arc: the next one's is its own.)
-                if (fx != null) fx.NextSlashRoll = null;
+                if (!over_)
+                {
+                    v.through = null;
+                    v.throughShare = 0;
+                    // (A blow that missed drew no arc: the next one's is its own.)
+                    if (fx != null) fx.NextSlashRoll = null;
+                }
             }
             if (!hit) onHit?.Invoke();
-            v.anim?.Scrub(null, 0, 0, true);
+            if (over_) return;
+            v.anim?.Scrub(null, 0, 0, true, left);
             if (v.root == null) return;
             v.root.position = home;
             // (On watch with the blade, back on guard.)

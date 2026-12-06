@@ -1478,6 +1478,27 @@ namespace Bastion.Engine
         /// <summary>Cuadro 188: a tent's block, by its mark on its first tile (CampingSite: InteriorDetail.Block).</summary>
         private static void Tent(Canvas c, Rect r) => (c.CampTents ??= new List<(Vec2 At, Rect R)>()).Add((V(r.X, r.Y), r));
 
+        /// <summary>
+        /// 0.14.29 (Producto, 6/12): the marks on the ground over any of `way` (La Lata's place and its way out, the map's
+        /// frame) taken off the sites, each by every tile it covers (its block, its length); a Saqueadores' camp's kept, all of it.
+        /// </summary>
+        private static void ClearWay(List<InteriorSite> sites, IEnumerable<Vec2> way, int FW)
+        {
+            var on = new HashSet<int>(way.Select((p) => p.Y * FW + p.X));
+            bool Over(InteriorDetail d)
+            {
+                if (d.Block != null && TilesIn(Rect(d.Block.X, d.Block.Y, d.Block.W, d.Block.H)).Any((p) => on.Contains(p.Y * FW + p.X))) return true;
+                var across = Grid.Dirs4[(d.Facing + 1) % 4];
+                return Enumerable.Range(0, d.Length ?? 1).Any((k) => on.Contains((d.Y + k * Math.Abs(across.Y)) * FW + d.X + k * Math.Abs(across.X)));
+            }
+            foreach (var site in sites)
+            {
+                var camp = site.Rooms.FirstOrDefault((r) => r.Use == CampUses.Raiders);
+                bool InCamp(InteriorDetail d) => camp != null && d.X >= camp.X && d.Y >= camp.Y && d.X < camp.X + camp.W && d.Y < camp.Y + camp.H;
+                site.Dressing.RemoveAll((d) => d.Z == 0 && !InCamp(d) && Over(d));
+            }
+        }
+
         // ------------------------------------------------------ rooms and marks, at the end
 
         /// <summary>

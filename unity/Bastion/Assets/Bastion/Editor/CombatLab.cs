@@ -228,6 +228,8 @@ namespace Bastion.EditorTools
             Plain(u => ids.Contains(u.Id), 14, 20);
             var a = Put(state.Units.First(u => u.Id == ids[0]), 20, 12, -Math.PI / 2);
             var b = Put(state.Units.First(u => u.Id == ids[1]), 12, 15, 0);
+            // (BASTION_OTRA=blade: «Dos manos», both with a machete and that one at the other hip.)
+            if (Environment.GetEnvironmentVariable("BASTION_OTRA") is string second && second != "") a.Arms = b.Arms = new Arms { Primary = "assaultRifle", Melee = "machete", Second = second };
             var camera = GameObject.Find("Shot camera").GetComponent<Camera>();
             float off = float.TryParse(Environment.GetEnvironmentVariable("BASTION_DIST"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float tiles) ? tiles : 24;
             MapSpace.Aim(camera, MapSpace.World(17, 15), Environment.GetEnvironmentVariable("BASTION_VIEW") == "game" ? off : 8);
@@ -1630,6 +1632,11 @@ namespace Bastion.EditorTools
             // (The knife is no weapon of the Armería: what one strikes with when the belt's slot is empty.)
             string blade = Environment.GetEnvironmentVariable("BASTION_HOJA") ?? "machete";
             soldier.Arms = new Arms { Primary = "assaultRifle", Melee = blade == "knife" ? null : blade };
+            // (BASTION_OTRA=blade: «Dos manos», N12: that one in the pistol's place, and the Tajo's second blow with it
+            // BASTION_ENTRE seconds after the first lands, 0.85 unless said, as the game's events leave them; BASTION_SIN_FUSIL=1, no gun.)
+            string other = Environment.GetEnvironmentVariable("BASTION_OTRA");
+            if (!string.IsNullOrEmpty(other)) (soldier.Arms.Second, soldier.Arms.Pistol) = (other, false);
+            if (Environment.GetEnvironmentVariable("BASTION_SIN_FUSIL") == "1") soldier.Arms.Primary = null;
             // The blow's sounds as EventPlayer plays them (Red's, 29/10: BASTION_SONIDO_TRAZA=1 says which and when).
             var sfx = new Bastion.Client.Audio.CombatSound();
             var camera = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).First(c => c.name == "Shot camera");
@@ -1672,6 +1679,17 @@ namespace Bastion.EditorTools
                         _ = units.HitReact(target.Id, 1);
                     });
                     Debug.Log($"[combat] {Time.time:0.00} s: struck; {units.ArmsReport(soldier.Id)}");
+                    if (!string.IsNullOrEmpty(other))
+                    {
+                        await Awaitable.WaitForSecondsAsync(float.TryParse(Environment.GetEnvironmentVariable("BASTION_ENTRE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float between) ? between : 0.85f);
+                        sfx.Melee("swing", units.Chest(soldier.Id), other);
+                        await units.Lunge(soldier.Id, target.Id, false, () =>
+                        {
+                            Debug.Log($"[combat] {Time.time:0.00} s: the other hand's lands");
+                            sfx.Melee("sword", units.Chest(target.Id), other);
+                            _ = units.HitReact(target.Id, 1);
+                        }, default, true);
+                    }
                     await Awaitable.WaitForSecondsAsync(1);
                     soldier.Overwatch = true;
                     soldier.WatchMelee = true;
@@ -2063,6 +2081,8 @@ namespace Bastion.EditorTools
             Plain(u => u.Id == soldierId, 10, 13);
             soldier = Put(state.Units.First(u => u.Id == soldierId), 10, 10, 0);
             soldier.Hunkered = true;
+            // (BASTION_OTRA=blade: «Dos manos», a machete and that one at the other hip.)
+            if (Environment.GetEnvironmentVariable("BASTION_OTRA") is string second && second != "") soldier.Arms = new Arms { Primary = "assaultRifle", Melee = "machete", Second = second };
             sequence = async () =>
             {
                 units.Sync(state);

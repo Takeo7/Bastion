@@ -300,11 +300,12 @@ namespace Bastion.Client.Units
         /// <summary>
         /// A clip over the upper body at `time` seconds into it, weighing `weight`, both set every frame from outside (a
         /// reload scrubbed, a blade's stroke on its own clock: syntyFigures.ts direct's spin, strike); `clip` null lets go.
-        /// `strike`: over the upper body but the left arm (Strike: a blade's stroke).
+        /// `strike`: over the upper body but the left arm (Strike: a blade's stroke). `free`: but the right arm (Free: the
+        /// left hand's blow, «Dos manos»).
         /// </summary>
-        public void Scrub(AnimationClip clip, float time, float weight, bool strike = false)
+        public void Scrub(AnimationClip clip, float time, float weight, bool strike = false, bool free = false)
         {
-            int layer = strike ? Strike : Upper;
+            int layer = free ? Free : strike ? Strike : Upper;
             var slot = slots[layer];
             if (clip == null)
             {

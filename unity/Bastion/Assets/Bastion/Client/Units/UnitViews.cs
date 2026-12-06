@@ -244,6 +244,16 @@ namespace Bastion.Client.Units
             /// <summary>Each step out or home, counted: a newer one ends the older (StepHomeFrom).</summary>
             public int stepOut;
             public bool striking;
+            /// <summary>
+            /// «Dos manos» (N12): the other hand's blade while it is in the left fist (UnitViews.Arms' OffCarry, HoldOff); its
+            /// strokes counted (a blow begun while the one before goes on takes over from it, Swing), and where it stood
+            /// before the first of them.
+            /// </summary>
+            public Transform off;
+            /// <summary>How far the left hand's blade is turned up to its guard, 0 to 1 (HoldOff).</summary>
+            public float offUp;
+            public int strokes;
+            public Vector3 strokeHome;
             /// <summary>The yaw it turns to (degrees; null, none: where it is) and how fast (unitViews.ts pose.yawTarget, turn).</summary>
             public float? yawTo;
             /// <summary>
@@ -2922,8 +2932,11 @@ namespace Bastion.Client.Units
             if (home) v.outUntil = 0;
         }
 
-        /// <summary>A blow at `target` (the claw's bite, `eats`: it kills and eats); `onHit` as it lands.</summary>
-        public async Awaitable Lunge(string id, string target, bool eats = false, Action onHit = null, CancellationToken ct = default)
+        /// <summary>
+        /// A blow at `target` (the claw's bite, `eats`: it kills and eats); `onHit` as it lands. `offhand`: the Tajo's second
+        /// blow, with the other hand's blade («Dos manos», N12: AbilityIds.Offhand).
+        /// </summary>
+        public async Awaitable Lunge(string id, string target, bool eats = false, Action onHit = null, CancellationToken ct = default, bool offhand = false)
         {
             if (views.TryGetValue(target, out var t)) Face(id, t.root.position);
             // A blow at arm's length, from where it lunges from (unitViews.ts lunge: struck).
@@ -2978,7 +2991,7 @@ namespace Bastion.Client.Units
             if (views.TryGetValue(id, out var s) && !s.deadKind && s.anim != null && s.carried.Count > 0)
             {
                 views.TryGetValue(target, out var aimed);
-                await Strike(s, aimed, onHit, ct);
+                await Strike(s, aimed, onHit, ct, offhand);
                 return;
             }
             await Awaitable.WaitForSecondsAsync(0.35f, ct);

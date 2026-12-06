@@ -59,6 +59,9 @@ namespace Bastion.EditorTools
             ("macheteSwing", "mixamo/Standing Melee Attack Horizontal.fbx", false),
             // (A blow from above for the pan and the crowbar: Gameplay 29/10, Ana's #10.)
             ("macheteChop", "mixamo/Standing Melee Attack Downward.fbx", false),
+            // «Dos manos» (N12; Arturo's, 6/12): the blows across and from above with the left hand.
+            ("macheteSwingL", "mixamo/Standing Melee Attack Horizontal.fbx", true),
+            ("macheteChopL", "mixamo/Standing Melee Attack Downward.fbx", true),
             ("zombieNeckBite", "mixamo-30fps/Zombie Neck Bite.fbx", false),
             ("zombieHeadbutt", "mixamo-30fps/Zombie Headbutt.fbx", false),
             ("zombieFeed", "mixamo-30fps/Zombie Biting.fbx", false),

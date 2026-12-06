@@ -267,7 +267,9 @@ MonoBehaviour:
   - lookUpFemn
   - lookUpMasc
   - macheteChop
+  - macheteChopL
   - macheteSwing
+  - macheteSwingL
   - nodFemn
   - nodMasc
   - pistolAim
@@ -473,7 +475,9 @@ MonoBehaviour:
   - {fileID: -2831958929223886286, guid: 4357e5e7a9f936c418c06ec083e10f6a, type: 3}
   - {fileID: 3866154431606856205, guid: 0cf455026645aa246b2557c13b8d7d7d, type: 3}
   - {fileID: -203655887218126122, guid: ea3f5649f81814110aa89437bed37886, type: 3}
+  - {fileID: -203655887218126122, guid: 8718a71a5f77b4c6bb8944544535350e, type: 3}
   - {fileID: -203655887218126122, guid: 391011ef34e6c4f54853b592910de773, type: 3}
+  - {fileID: -203655887218126122, guid: 08a116fd5b5c64f919c7985760fb1f1a, type: 3}
   - {fileID: -8404427272446939001, guid: dd0050c0104f5eb4aa95b5d27d1ba268, type: 3}
   - {fileID: 988025792959221678, guid: 30f296ced4b452641941a636f49bec2f, type: 3}
   - {fileID: -203655887218126122, guid: af435674623704f61b6ff770b06cf8b3, type: 3}
@@ -841,6 +845,8 @@ MonoBehaviour:
   - 3.0199986
   - 3.0199986
   - 2.266667
+  - 2.266667
+  - 2.4
   - 2.4
   - 0.12
   - 0.12

@@ -689,6 +689,10 @@ namespace Bastion.Engine
             if (c.Shops != null) interiors.Add(PlazaSite(c, T, FW, tiles, decor, opts.Seed, reserved));
             // A camping (H9 §5): its parts and its marks.
             if (c.CampParts != null) interiors.Add(CampingSite(c, T));
+            // 0.14.29 (Producto, 6/12, after Pruebas' camping 1002: a folding chair at La Lata's nose, more on its way out): no
+            // mark on its place nor on its way out, as no wreck, lamp or furniture (keepOff, lamps, onFloor); a Saqueadores'
+            // camp's kept whole (its guards sit on its chairs: SetupRuns.PlaceCamp).
+            if (bus != null) ClearWay(interiors, bus.Tiles.Concat(bus.Lane).Select(T), FW);
             // A group of the dead where something now stands starts on the nearest free tile instead, its round too.
             var outPods = pods.Select((p) => (Tiles: p.Tiles.Select(T).ToList(), Patrol: p.Patrol.Select(T).ToList())).ToList();
             var held = new JsSet<int>(spawns.Select(T).Concat(outPods.SelectMany((p) => p.Tiles)).Select((p) => p.Y * FW + p.X));

@@ -94,19 +94,25 @@ Versión 0.14.28 (commit [commit]). Son las notas de Arturo del 6/12. La escuadr
 
 ## Pendiente
 
-- **Visto solo en el laboratorio, no en la app:** el mapa nuevo y «Aplicar», también a dos; cargar con 2 casillas menos; La Lata con la escuadra delante, la subida y la salida; el muerto de la ventana; el golpe con el bate.
+- **Visto con la app, a uno y a dos:**
+  - la escuadra delante de La Lata, la subida y la salida marcha atrás, a dos, en un pueblo;
+  - el mapa nuevo, con la ficha en su columna y el camino recorrido más claro;
+  - «Aplicar» en el mapa y en el Almacén. A dos, el compañero solo ve lo aplicado;
+  - una partida de la 0.14.27 guardada a mitad de parada: se abre y se acaba;
+  - cargar: 6 de 8 con la escuadra a la vista y 9 de 11 con la escuadra oculta;
+  - el bate en la mano derecha, su panel y los dos golpes de «Dos manos».
+- **Visto en parte:** dos salidas de frente (una ciudad y un camping); un claro del camping, sin el final en el borde; La Lata que se desvanece aparcada, sin las puertas ni el fundido.
+- **Sin ver aún en la app:** el muerto que sale por una ventana; las puertas de La Lata al subir; el bate andando y agachado, y un golpe fallado; lo que pide el «+» en su esquina; la ficha de una parada al pasar el puntero.
 - **Sin ver en ningún sitio:**
   - el mapa, el Almacén y «Aplicar» en el iPhone y en el Duo de verdad: las fotos son del laboratorio, con el tamaño del Duo. Tampoco lo que tarda en abrirse el mapa en el Duo;
-  - la ficha de una parada al pasar el puntero;
-  - el bate andando, agachado y en vigilancia, un golpe fallado y los dos golpes de «Dos manos»;
   - cuatro de los seis claros del camping y cuatro de las seis salidas de frente;
-  - la furgoneta, el camión y la moto con el arranque nuevo, el atropello marcha atrás y la noche;
-  - una partida de la 0.14.27 guardada a mitad de parada.
+  - la furgoneta, el camión y la moto con el arranque nuevo, el atropello marcha atrás y la noche.
 - **El muerto más cercano al empezar** se midió antes de los dos últimos cambios de La Lata (salir de frente y abrir el hueco).
 
 ## Lo que sigue sin arreglar
 
 - **Entre vuestros dos Mac solo se entra en un sentido:** cuando aloja Arturo, a Ana le sale la partida, pero no entra. Para saber la causa hacen falta los `red.log` de los dos Mac, el que aloja y el de Ana. Están en Finder › Ir › Ir a la carpeta… › `~/Library/Application Support/Bastion-Unity/Bastion/`. Mandadlos, con la hora del intento y si alguno iba por cable.
+- **En un camping, La Lata sale de frente con una silla plegable pegada al morro** y puede que pase por encima.
 - **La bajada del bate queda tapada** por la espalda y la mochila del soldado. Se ve el bate arriba y la estela.
 - **En el Duo, la tarjeta de una parada tapa la parada de al lado** mientras está abierta.
 - **En el Duo, el dibujo del mapa acaba en recto** a un poco de los bordes.
