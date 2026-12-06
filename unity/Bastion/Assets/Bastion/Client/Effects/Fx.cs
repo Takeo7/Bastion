@@ -672,12 +672,22 @@ namespace Bastion.Client.Effects
         }
 
         /// <summary>
+        /// How the next blade's arc is rolled on the screen (degrees), for a stroke that says which way it goes (the bat's,
+        /// from above: cuadro 251, Arturo 6/12; UnitViews' Swing sets it as it begins and takes it back as it ends); any
+        /// way, as ever, without it.
+        /// </summary>
+        public float? NextSlashRoll;
+
+        /// <summary>
         /// A blade's arc flashing across the target, and its sparks unless said (the 3D review's L-02, 10/11: only the stun
         /// lance's, which is electric; a blade or a claw in flesh has none).
         /// </summary>
         public void Slash(Vector3 at, Color colour, bool sparks = true)
         {
             var arc = Sprite(at, TextureOf(f => f.semiCircle), colour, 1.2f, 1, true);
+            // (Along the stroke that lands, if it says how: NextSlashRoll.)
+            if (NextSlashRoll is float roll) arc.roll = roll;
+            NextSlashRoll = null;
             Spawn(arc, 0.28f, 0.6f);
             if (sparks) Sparks(at, colour, 10);
         }

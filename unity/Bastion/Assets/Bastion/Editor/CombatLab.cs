@@ -2596,6 +2596,116 @@ namespace Bastion.EditorTools
         }
 
         /// <summary>
+        /// One of the dead out through a window of a building not found (Arturo, 6/12: «parecía haber spawneado en lugar de
+        /// salir por la ventana»), in the scene Partida: the ground window of a building nobody has found nearest the squad,
+        /// one of the dead two tiles inside, a soldier out in the street to a side; the camera on the window (BASTION_DIST
+        /// tiles off, 12 unless said). In play mode, 5.5 s in, it walks out through the window as UI's event player plays a
+        /// MovedEvent out of the fog: a shade till the step into the first tile the squad sees, then ForceVisible. Each
+        /// frame logged ([ventana]: seconds into the walk, its tile, drawn or not).
+        ///   unity/tools/captura.sh -shotScene Assets/Bastion/Scenes/Partida.unity -shotSetup Bastion.EditorTools.CombatLab.Ventana
+        ///     -shotPlay -shotCamera Cámara -shotFrames 40 -shotFps 20 -shotOut &lt;folder&gt;
+        /// </summary>
+        public static void Ventana()
+        {
+            string name = Environment.GetEnvironmentVariable("BASTION_MAP") ?? "city-7";
+            state = Seen(MapLab.Golden(name));
+            float far = float.TryParse(Environment.GetEnvironmentVariable("BASTION_DIST"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) ? f : 12;
+            var squad = state.Units.Where(u => u.Alive && u.Team == "xcom" && !u.Objective).ToList();
+            var middle = new Pos { X = (int)squad.Average(u => u.Pos.X), Y = (int)squad.Average(u => u.Pos.Y), Z = 0 };
+            bool In(Pos p) => Bastion.Engine.Grid.InBounds(state, p.X, p.Y);
+            int Storeys(Pos p) => state.Storeys[Bastion.Engine.Grid.TileIndex(state, p.X, p.Y)];
+            bool Free(Pos p) => In(p) && Bastion.Engine.Grid.CanStandOn(Bastion.Engine.Grid.KindAt(state, p)) && Bastion.Engine.Grid.UnitAt(state, p) == null;
+            (Pos window, Vec2 d, Pos looker)? best = null;
+            for (int y = 3; y < state.Height - 3; y++)
+                for (int x = 3; x < state.Width - 3; x++)
+                {
+                    var at = new Pos { X = x, Y = y, Z = 0 };
+                    if (!Bastion.Engine.Grid.IsWindow(Bastion.Engine.Grid.KindAt(state, at))) continue;
+                    foreach (var d in Bastion.Engine.Grid.Dirs4)
+                    {
+                        // (Inside it north or west of its window: its street side, south or east, is the one the game's camera looks at.)
+                        if (!(d.Y == -1 || d.X == -1)) continue;
+                        Pos P(int along, int across) => new Pos { X = x + d.X * along - d.Y * across, Y = y + d.Y * along + d.X * across, Z = 0 };
+                        if (!In(P(3, 0)) || !In(P(-5, 3)) || !In(P(-5, -3))) continue;
+                        if (!Free(P(1, 0)) || !Free(P(2, 0)) || Storeys(P(1, 0)) <= 0 || Storeys(P(2, 0)) <= 0) continue;
+                        if (!Free(P(-1, 0)) || !Free(P(-2, 0)) || Storeys(P(-1, 0)) > 0 || Storeys(P(-2, 0)) > 0) continue;
+                        foreach (int across in new[] { 3, -3 })
+                        {
+                            var looker = P(-4, across);
+                            if (!Free(looker) || Storeys(looker) > 0) continue;
+                            if (!Buildings.Hidden(state, P(1, 0), new[] { looker }) || !Buildings.Hidden(state, P(2, 0), new[] { looker })) continue;
+                            if (best == null || Bastion.Engine.Grid.Distance(at, middle) < Bastion.Engine.Grid.Distance(best.Value.window, middle)) best = (at, d, looker);
+                        }
+                    }
+                }
+            if (best == null) { Debug.LogError("[ventana] no window of a building not found"); return; }
+            var (windowAt, into, lookerAt) = best.Value;
+            Pos Q(int along) => new Pos { X = windowAt.X + into.X * along, Y = windowAt.Y + into.Y * along, Z = 0 };
+            var dead = state.Units.Where(u => u.Alive && u.Team != "xcom" && Gaits.MovesDead(u.Template)).OrderBy(u => Bastion.Engine.Grid.Distance(u.Pos, windowAt)).First();
+            dead.Pos = Q(2);
+            // (The rest of the squad away from it: what they find is not this lab's.)
+            squad[0].Pos = lookerAt;
+            var path = new System.Collections.Generic.List<Pos> { Q(1), Q(0), Q(-1), Q(-2) };
+            Debug.Log($"[ventana] {name}: window {windowAt.X},{windowAt.Y}; {dead.Id} ({dead.Template}) inside on {dead.Pos.X},{dead.Pos.Y}; {squad[0].Id} out on {lookerAt.X},{lookerAt.Y}");
+            EditorApplication.playModeStateChanged += change =>
+            {
+                if (change != PlayModeStateChange.EnteredPlayMode) return;
+                _ = Steps();
+            };
+            async Awaitable Steps()
+            {
+                try
+                {
+                    Battlefield.Current.Show(state);
+                    var figures = UnitViews.Current;
+                    MapSpace.Aim(Camera.main, MapSpace.TileToWorld(state, windowAt), far);
+                    state.Seq++;
+                    figures.Sync(state);
+                    Fog.Current?.Show(state, true);
+                    await Awaitable.WaitForSecondsAsync(5.5f);
+                    // As UI's event player (EventPlayer, MovedEvent): a shade up to the step into the first tile in sight.
+                    var sight = Los.TeamVisibility(state, "xcom");
+                    int first = path.FindIndex(p => sight[p.Y * state.Width + p.X]);
+                    var seconds = figures.StepSeconds(dead.Id, dead.Pos, path, 1, 1);
+                    float reveal = 0;
+                    for (int k = 0; k < first && k < seconds.Length; k++) reveal += seconds[k];
+                    Debug.Log($"[ventana] steps {figures.StepsOf(dead.Pos, path)}; first tile in sight {first}; shown {reveal:0.00} s in; starts at game time {Time.time:0.00}");
+                    if (first < 0) return;
+                    if (first == 0) figures.ForceVisible(dead.Id);
+                    else figures.Shade(dead.Id, true);
+                    var walk = figures.MoveAlong(dead.Id, path, 1, 1);
+                    float start = Time.time;
+                    bool shown = first == 0, was = false;
+                    while (!walk.GetAwaiter().IsCompleted)
+                    {
+                        if (!shown && Time.time - start >= reveal)
+                        {
+                            shown = true;
+                            figures.ForceVisible(dead.Id);
+                            figures.Shade(dead.Id, false);
+                        }
+                        await Awaitable.NextFrameAsync();
+                        bool drawn = figures.Shown(dead.Id) && (figures.BodyRenderers(dead.Id)?.Any(r => r.enabled) ?? false);
+                        var tile = MapSpace.WorldToTile(figures.Feet(dead.Id));
+                        if (drawn != was) Debug.Log($"[ventana] {Time.time - start:0.00} s (game time {Time.time:0.00}): {(drawn ? "drawn" : "not drawn")} on {tile.x},{tile.y}, {Vector3.Distance(figures.Feet(dead.Id), MapSpace.TileToWorld(state, windowAt)):0.00} m from the window's middle");
+                        was = drawn;
+                    }
+                    await walk;
+                    figures.Shade(dead.Id, false);
+                    dead.Pos = path[path.Count - 1];
+                    state.Seq++;
+                    figures.Sync(state);
+                    Fog.Current?.Show(state, true);
+                    Debug.Log($"[ventana] walked in {Time.time - start:0.00} s");
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError("[ventana] " + e);
+                }
+            }
+        }
+
+        /// <summary>
         /// La Lata at a mission's evacuation (mapView.ts placeBus, evacBus.ts): a recorded mission with its bay (BASTION_MAP,
         /// step2/city-11-scavenge unless said), as the campaign's vehicle BASTION_VEHICULO (0 the 4×4, 1 the van, 2 the lorry,
         /// 3 the bus, as unless said; 4 the motorbike), the camera on its bay as the game puts it when it goes (16 tiles off; BASTION_DIST
@@ -2616,8 +2726,29 @@ namespace Bastion.EditorTools
             if (!string.IsNullOrEmpty(saved)) name = "guardado";
             state = Seen(string.IsNullOrEmpty(saved) ? MapLab.Golden(name) : Bastion.Net.Json.Read<GameState>(Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(saved))["state"].ToString()));
             if (int.TryParse(Environment.GetEnvironmentVariable("BASTION_VEHICULO"), out int vehicle)) state.Vehicle = vehicle;
+            // (BASTION_MORRO=1: a game saved before cuadro 250 as the engine makes one since, Setup.NoseIn: La Lata turned
+            // nose in, to the side of its line with more map, its bay's decor with it.)
+            if (Environment.GetEnvironmentVariable("BASTION_MORRO") == "1" && state.Mission?.EvacBus is EvacBus bus && bus.Tiles.Count > 0)
+            {
+                var way = Bastion.Engine.Grid.Dirs4[((bus.Heading % 4) + 4) % 4];
+                double cx = bus.Tiles.Average(t => t.X), cy = bus.Tiles.Average(t => t.Y);
+                double Room(int sign) => way.X * sign > 0 ? state.Width - 1 - cx : way.X * sign < 0 ? cx : way.Y * sign > 0 ? state.Height - 1 - cy : cy;
+                bool turns = Room(1) < Room(-1);
+                if (turns)
+                {
+                    bus.Heading = (((bus.Heading + 2) % 4) + 4) % 4;
+                    foreach (var t in bus.Tiles)
+                    {
+                        int i = t.Y * state.Width + t.X;
+                        if (state.Decor != null && i < state.Decor.Count && Decor.DecorOf(state.Decor[i])?.Kind == DecorKinds.Bus) state.Decor[i] = Decor.DecorCode(DecorKinds.Bus, bus.Heading);
+                    }
+                }
+                Debug.Log($"[lata] nose in: {(turns ? "turned" : "as it was")}, heading {bus.Heading}, room ahead {Room(1)}, behind {Room(-1)}");
+            }
             MapLab.Lighting(state.Mission?.Night != true);
             var view = MapLab.Map(state, name);
+            var way_ = MapBuilder.BusWayOut(state);
+            Debug.Log($"[lata] its way out: {way_.X},{way_.Y}{(MapBuilder.BusShutIn(state) ? ", shut in: it fades where it stands" : "")}");
             var bay = state.Mission?.EvacBus?.Tiles;
             var zone = state.Mission?.EvacZone;
             var tiles = bay != null && bay.Count > 0 ? bay : zone;
@@ -2707,6 +2838,8 @@ namespace Bastion.EditorTools
                         if (shot != null) MapSpace.Aim(shot, lata.transform.position + ahead * (nose + 1 + dead.Count * 1.25f), far);
                         await Awaitable.WaitForSecondsAsync(1);
                     }
+                    // (BASTION_ESPERA=seconds before it goes: a strip starts 0.9 s in, and its fading where it stands is over at 1.3.)
+                    if (float.TryParse(Environment.GetEnvironmentVariable("BASTION_ESPERA"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float held)) await Awaitable.WaitForSecondsAsync(held);
                     await MapView.Current.LataDeparts();
                     Debug.Log($"[combat] La Lata gone after {Time.time - started:0.00} s of game time");
                 }

@@ -204,24 +204,26 @@ namespace Bastion.Engine.Tests
             s.Concealed = false;
             var u = Soldier(s);
             var raw = Paths.MovesLeft(s, u);
-            Assert.True(raw > Paths.CarryMoves);
+            Assert.True(raw > Paths.CarryMovesOf(s, u));
             var w = Carried(s, u);
-            Assert.Equal(12, Paths.CarryMoves);
-            Assert.Equal(Paths.CarryMoves, Paths.MoveBudget(s, u));
-            Assert.All(Paths.ComputeReach(s, u, Paths.MoveBudget(s, u), ignore: (_) => true).Cost.Values, (c) => Assert.True(c <= Paths.CarryMoves));
+            // Two tiles less than its movement (cuadro 249): 6 for a soldier of 8.
+            Assert.Equal(Content.SoldierMobility * Paths.CostOrtho, Paths.FullMoves(s, u));
+            Assert.Equal(12, Paths.CarryMovesOf(s, u));
+            Assert.Equal(Paths.CarryMovesOf(s, u), Paths.MoveBudget(s, u));
+            Assert.All(Paths.ComputeReach(s, u, Paths.MoveBudget(s, u), ignore: (_) => true).Cost.Values, (c) => Assert.True(c <= Paths.CarryMovesOf(s, u)));
             // It doesn't run (Arturo: «no corre»): never heard as a run.
-            Assert.False(Paths.IsRun(s, u, Paths.CarryMoves));
+            Assert.False(Paths.IsRun(s, u, Paths.CarryMovesOf(s, u)));
             // Three tiles with them: what it had less 3, capped at the 6.
             var to = Beside(s, u.Pos, w.Pos);
             Events.ApplyEvent(s, new MovedEvent { Unit = u.Id, Path = new List<Pos> { Events.CopyPos(u.Pos), to }, Ap = 0, Moves = 3 * Paths.CostOrtho });
             Assert.Equal(raw - 3 * Paths.CostOrtho, u.Moves);
-            Assert.Equal(Paths.CarryMoves - 3 * Paths.CostOrtho, Paths.MoveBudget(s, u));
+            Assert.Equal(Paths.CarryMovesOf(s, u) - 3 * Paths.CostOrtho, Paths.MoveBudget(s, u));
             // Set down, the rest of its own movement is there.
             Assert.True(Exec(s, Ability(u.Id, AbilityIds.SetDown, tile: Beside(s, u.Pos))).Ok);
             Assert.Equal(raw - 3 * Paths.CostOrtho, Paths.MoveBudget(s, u));
             // Up again and three more: six with them this turn, no more, whatever is left.
             Assert.True(Act(s, u, AbilityIds.Carry).Ok);
-            Assert.Equal(Paths.CarryMoves - 3 * Paths.CostOrtho, Paths.MoveBudget(s, u));
+            Assert.Equal(Paths.CarryMovesOf(s, u) - 3 * Paths.CostOrtho, Paths.MoveBudget(s, u));
             Assert.True(Act(s, u, AbilityIds.SetDown, tile: Beside(s, u.Pos)).Ok);
             // Taken up having walked: what it has left, 6 at most.
             var v = Soldier(s, 1);
@@ -229,6 +231,24 @@ namespace Bastion.Engine.Tests
             v.Pos = Beside(s, w.Pos, u.Pos);
             Assert.True(Act(s, v, AbilityIds.Carry).Ok);
             Assert.Equal(2 * Paths.CostOrtho, Paths.MoveBudget(s, v));
+        }
+
+        [Fact(DisplayName = "cuadro 249: the carrier walks two tiles less than its movement, all of it counted")]
+        public void TheCarrierWalksTwoLess()
+        {
+            var (_, s) = Wounded();
+            s.Concealed = false;
+            var u = Soldier(s);
+            u.Mods = Content.AddMods(u.Mods, new UnitMods { Mobility = 2 });
+            Assert.Equal(10 * Paths.CostOrtho, Paths.FullMoves(s, u));
+            Carried(s, u);
+            Assert.Equal(8 * Paths.CostOrtho, Paths.MoveBudget(s, u));
+            Assert.Equal(8 * Paths.CostOrtho, Paths.MoveBudget(u));
+            // Hidden, the squad's extra (3 tiles) counts in its movement too.
+            s.Concealed = true;
+            Assert.Equal((10 + Content.ConcealedMobility - 2) * Paths.CostOrtho, Paths.MoveBudget(s, u));
+            // Without it (the dead's sight, a free move), as found.
+            Assert.Equal(8 * Paths.CostOrtho, Paths.MoveBudget(u));
         }
 
         [Fact]

@@ -309,8 +309,20 @@ namespace Bastion.Engine
             return (int)Math.Round((Content.Templates[u.Template].Mobility + u.Mods.Mobility) * CostOrtho);
         }
 
-        /// <summary>G23.3 El herido (Arturo, cuadro 92: «6 casillas»): the most whoever carries them walks, in path cost.</summary>
-        public const int CarryMoves = 6 * CostOrtho;
+        /// <summary>
+        /// G23.3 El herido (Arturo, cuadro 92: «6 casillas»; 6/12, cuadro 249: «2 menos que su movimiento»): what whoever
+        /// carries someone walks less than its movement a turn, in path cost (CarryMovesOf).
+        /// </summary>
+        public const int CarryLess = 2 * CostOrtho;
+
+        /// <summary>
+        /// The most `u` walks a turn with someone on its back, in path cost: its movement (FullMoves, its template's, its
+        /// perks' and its kit's) less CarryLess. 6 tiles for a soldier of 8, as before cuadro 249.
+        /// </summary>
+        public static int CarryMovesOf(Unit u) => Math.Max(0, FullMoves(u) - CarryLess);
+
+        /// <summary>CarryMovesOf with the hidden squad's extra (ConcealedBonus) counted in its movement.</summary>
+        public static int CarryMovesOf(GameState s, Unit u) => Math.Max(0, FullMoves(s, u) - CarryLess);
 
         /// <summary>
         /// The movement `u` has left this turn as spent (Unit.moves, or all of it), before what carrying caps (MoveBudget):
@@ -350,22 +362,25 @@ namespace Bastion.Engine
 
         /// <summary>The movement `u` has left this turn, in path cost: Unit.moves, or all of it (null: none spent yet).</summary>
         /// <remarks>Without the hidden squad's extra (ConcealedBonus): for the squad, MoveBudget(s, u).</remarks>
-        /// <remarks>G23.3: carrying the wounded (Unit.Carrying), what is left of CarryMoves this turn at most (Unit.Hauled).</remarks>
+        /// <remarks>G23.3: carrying the wounded (Unit.Carrying), what is left of CarryMovesOf this turn at most (Unit.Hauled).</remarks>
         public static int MoveBudget(Unit u)
         {
-            return Carried(u, u.Moves ?? FullMoves(u));
+            return Carried(u, u.Moves ?? FullMoves(u), u.Carrying != null ? CarryMovesOf(u) : 0);
         }
 
         /// <summary>MoveBudget with the hidden squad's extra: all of FullMoves(s, u) while none is spent.</summary>
         public static int MoveBudget(GameState s, Unit u)
         {
-            return Carried(u, MovesLeft(s, u));
+            return Carried(u, MovesLeft(s, u), u.Carrying != null ? CarryMovesOf(s, u) : 0);
         }
 
-        /// <summary>G23.3: `left`, or with the wounded on `u`'s back what it may still walk with them this turn, if less.</summary>
-        private static int Carried(Unit u, int left)
+        /// <summary>
+        /// G23.3: `left`, or with the wounded on `u`'s back what it may still walk with them this turn (of `most`, its
+        /// CarryMovesOf), if less.
+        /// </summary>
+        private static int Carried(Unit u, int left, int most)
         {
-            return u.Carrying != null ? Math.Max(0, Math.Min(left, CarryMoves - (u.Hauled ?? 0))) : left;
+            return u.Carrying != null ? Math.Max(0, Math.Min(left, most - (u.Hauled ?? 0))) : left;
         }
 
         /// <summary>

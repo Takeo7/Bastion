@@ -251,12 +251,22 @@ namespace Bastion.UI.Strategy
             Dress();
         }
 
+        /// <summary>The screen up last (SetScreen).</summary>
+        string screenShown;
+
         /// <summary>
         /// Which screen is up (geoscape, engineering, barracks, facilities, squad, debrief): its panels shown, the others'
         /// hidden.
         /// </summary>
         public void SetScreen(string view)
         {
+            // Another screen: the characteristics put and not applied, dropped (cuadro 249).
+            if (view != screenShown)
+            {
+                stash.Kits.Discard();
+                runMap.Kits.Discard();
+            }
+            screenShown = view;
             soldiers.Show(view == Bastion.Engine.BaseViews.Barracks);
             squad.Show(view == Bastion.Engine.BaseViews.Squad);
             debrief.Show(view == Bastion.Engine.BaseViews.Debrief);

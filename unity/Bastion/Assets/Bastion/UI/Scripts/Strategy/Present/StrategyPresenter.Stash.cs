@@ -110,6 +110,8 @@ namespace Bastion.UI.Strategy
             var left = s.Owner == Slot ? s.StatPoints ?? 0 : 0;
             v.StatLeft = left;
             v.StatPoints = left > 0 ? StrategyText.Stats.Left(left) : null;
+            // (As RaiseRefusal's, but for the points: those «Aplicar» spends, put first on the plate; cuadro 249.)
+            v.StatOpen = s.Owner == Slot && s.Alive && c.Run?.Phase != RunPhases.Fight;
             v.Stats = new List<StatRowView>();
             foreach (var r in Characteristics.SheetOf(c, s))
             {
@@ -120,8 +122,27 @@ namespace Bastion.UI.Strategy
                     Cost = left > 0 && r.Next != null ? r.Cost ?? 0 : 0,
                     Raise = left > 0 && r.Next != null && Characteristics.RaiseRefusal(c, Slot, s.Id, r.Id) == null,
                     Tip = StrategyText.Stats.Tip(r.Name, Lore.StatText.Help.TryGetValue(r.Id, out var help) ? help : null, r.Base, r.Points, r.FromPoints, r.Value - r.Base - r.FromPoints, r.Next, r.Cost),
+                    Points = r.Points, Rises = v.StatOpen ? RisesOf(r, left) : new List<StatRiseView>(),
                 });
             }
+        }
+
+        /// <summary>
+        /// The rises of `r` one after another from its points, as SpendStatCommand would make them (CostOfNext's points
+        /// each, the figure as SheetOf's Next): up to the first past `left`, or the last there is (cuadro 249).
+        /// </summary>
+        static List<StatRiseView> RisesOf(StatRow r, int left)
+        {
+            var rises = new List<StatRiseView>();
+            var put = 0;
+            while (left > 0 && put <= left && Characteristics.CostOfNext(r.Id, r.Points + put) is int cost)
+            {
+                put += cost;
+                var to = r.Value - r.FromPoints + Characteristics.Gain(r.Id, r.Points + put);
+                if (r.Id == StatIds.Guard) to = System.Math.Min(Characteristics.GuardMax, to);
+                rises.Add(new StatRiseView { Cost = cost, Value = to });
+            }
+            return rises;
         }
 
         /// <summary>Soldados' «Tablero de habilidades» on a kit's plate: on one's own, its points and pressing for them (U10).</summary>

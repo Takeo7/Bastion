@@ -118,8 +118,8 @@ namespace Bastion.Engine.Tests
             }
             Assert.True(fewer <= 2, $"{fewer} of 24 with three");
             // (30 of 94 since La Lata's hole at the entry, 5/12: on the plaza's road where the squad comes in, 10 tiles further
-            // from its buildings in three seeds; 21 before.)
-            Assert.True(far <= 32, $"{far} beyond the near band");
+            // from its buildings in three seeds; 21 before. 34 since cuadro 253, 6/12: where its line to the edge is clear.)
+            Assert.True(far <= 36, $"{far} beyond the near band");
         }
 
         [Fact]

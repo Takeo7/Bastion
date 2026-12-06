@@ -417,13 +417,16 @@ namespace Bastion.Engine
                 return TilesIn(all).All((p) => c.In(p.X, p.Y) && c.ElevAt(p.X, p.Y) == 0 && c.GroundAt(p.X, p.Y) != Indoor && c.GroundAt(p.X, p.Y) != Out && (c.Get(p.X, p.Y) == TileKinds.Floor || c.Get(p.X, p.Y) == TileKinds.Low));
             }
             var options = sides
-                .Where((o) => Touches(o.R, o.AlongX) && Fits(o.R) && Drawn(o.R, o.AlongX))
+                .Where((o) => Touches(o.R, o.AlongX) && Fits(o.R) && Drawn(o.R, o.AlongX) && (!c.BusLaned || LaneOut(c, TilesIn(o.R), o.AlongX)))
+                // Cuadro 254: where its line is to be opened (Canvas.BusOpened), only where it can be, the least to take out first.
+                .Select((o) => (o.R, o.AlongX, o.Slide, Gone: c.BusOpened ? LaneOpening(c, TilesIn(o.R), o.AlongX)?.Gone.Count ?? -1 : 0))
+                .Where((o) => o.Gone >= 0)
                 .Select((o) => (o.R, o.AlongX, o.Slide, Cost: TilesIn(o.R).Count((p) => c.Get(p.X, p.Y) != TileKinds.Floor) + o.Slide * 0.3 + rng.Next() * 0.5
                     // N19: on the road or track rather than beside it.
-                    + (c.BusClear ? TilesIn(o.R).Count((p) => !OnWay(c, p)) * 0.2 : 0)))
+                    + (c.BusClear ? TilesIn(o.R).Count((p) => !OnWay(c, p)) * 0.2 : 0) + o.Gone * 100))
                 .ToList();
             // With its way out open if it can be; else as before, what stands in its way cleared where it can be.
-            var out_ = options.Where((o) => LaneOpen(o.R, o.AlongX)).ToList();
+            var out_ = c.BusOpened ? new List<(Rect R, bool AlongX, int Slide, double Cost)>() : options.Where((o) => LaneOpen(o.R, o.AlongX)).ToList();
             var pick = BestOf(out_.Count > 0 ? out_ : options, (o) => o.Cost);
             if (pick == null) return null;
             var chosen = pick.Value;
@@ -448,7 +451,28 @@ namespace Bastion.Engine
                 }
                 c.Reserve(p.X, p.Y);
             }
-            return new BusPlace { Tiles = tiles, Heading = HeadingOf(chosen.R, chosen.AlongX), Lane = lane };
+            // Cuadro 253: where its way out to the nearer end is shut, the line clear to the other end (LaneOut) kept as its way
+            // out too: nothing laid on it after (a wreck put one across it, city 10: Generate's keepOff, lamps, onFloor).
+            var heading = HeadingOf(chosen.R, chosen.AlongX);
+            var toward = heading == 1 || heading == 2 ? 1 : -1;
+            var other = c.BusLaned && LaneLine(c, tiles, chosen.AlongX, toward) == null ? LaneLine(c, tiles, chosen.AlongX, -toward) : null;
+            // Cuadro 254: where it is to be opened (Canvas.BusOpened), what stands in it goes, on the side that takes least.
+            var opening = c.BusOpened ? LaneOpening(c, tiles, chosen.AlongX) : null;
+            if (opening != null)
+            {
+                foreach (var j in opening.Value.Gone)
+                {
+                    c.Tiles[j] = TileKinds.Floor;
+                    c.Decor[j] = 0;
+                }
+                other = LaneLine(c, tiles, chosen.AlongX, opening.Value.Sign);
+            }
+            if (other != null)
+            {
+                foreach (var p in other) c.Reserve(p.X, p.Y);
+                lane.AddRange(other.Where((p) => !lane.Any((q) => q.X == p.X && q.Y == p.Y)).ToList());
+            }
+            return new BusPlace { Tiles = tiles, Heading = heading, Lane = lane };
         }
 
         /// <summary>

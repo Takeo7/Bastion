@@ -1664,6 +1664,8 @@ namespace Bastion.Client.Units
             public float closer;
             /// <summary>The clip's time of the blow, how long after the stroke begins it lands (game seconds), the clip's speed till then, when it is over; and from the blow, the clip from `after` at `afterRate`.</summary>
             public float release, lets, rate, end, after, afterRate;
+            /// <summary>How its arc is rolled on the screen as it lands (degrees: Fx.NextSlashRoll); any way without it.</summary>
+            public float? arc;
             public float ClipTime(float t) => t >= lets ? after + (t - lets) * afterRate : release + (t - lets) * rate;
         }
 
@@ -1675,11 +1677,18 @@ namespace Bastion.Client.Units
         /// </summary>
         static readonly Stroke ChopStroke = new Stroke { clip = "macheteChop", release = 0.83f, lets = 0.34f, rate = 1.85f, end = 0.75f, after = 0.85f, afterRate = 1.2f };
 
+        /// <summary>
+        /// The bat's (cuadro 251, Arturo 6/12: «De arriba abajo, a dos manos», of three filmed in the game): the blow from
+        /// above on its clock, the left hand on the handle too (WeaponArt.two, alone), its arc down the screen.
+        /// </summary>
+        static readonly Stroke BatStroke = new Stroke { clip = "macheteChop", release = 0.83f, lets = 0.34f, rate = 1.85f, end = 0.75f, after = 0.85f, afterRate = 1.2f, arc = Tried("BASTION_ESTELA", 1)?.x ?? 270 };
+
         /// <summary>The stroke of the blade in its hands: from above if its art says so (WeaponArt.stroke), a knife's stab, anything else the machete's swing.</summary>
         static Stroke StrokeOf(View v)
         {
             var art = v.arts.TryGetValue(v.drawn, out var a) ? a : null;
             if (art?.stroke == "chop") return ChopStroke;
+            if (art?.stroke == "smash") return BatStroke;
             string blade = art?.fbx ?? "";
             return blade.IndexOf("Knife", StringComparison.OrdinalIgnoreCase) >= 0 ? KnifeStroke : MacheteStroke;
         }
@@ -1835,6 +1844,8 @@ namespace Bastion.Client.Units
             // its follow-through: the 3D review's A-08, 10/11.)
             float over = stroke.end + StrokeOut - 0.15f;
             v.through = bars;
+            var fx = Bastion.Client.Effects.Fx.Current;
+            if (fx != null && bars == null) fx.NextSlashRoll = stroke.arc;
             try
             {
                 for (float t = 0; t < Mathf.Max(total, over); t += Time.deltaTime)
@@ -1872,6 +1883,8 @@ namespace Bastion.Client.Units
             {
                 v.through = null;
                 v.throughShare = 0;
+                // (A blow that missed drew no arc: the next one's is its own.)
+                if (fx != null) fx.NextSlashRoll = null;
             }
             if (!hit) onHit?.Invoke();
             v.anim?.Scrub(null, 0, 0, true);

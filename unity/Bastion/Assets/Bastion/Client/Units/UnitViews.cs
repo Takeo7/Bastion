@@ -132,6 +132,10 @@ namespace Bastion.Client.Units
             public bool unfound;
             public (int x, int y, int z) unfoundAt;
             public int unfoundSync = -1;
+            /// <summary>The tile across the window it is on, and whether that one is hidden too (Unfound's OutThrough), at this Sync.</summary>
+            public (int x, int y, int z) acrossAt;
+            public int acrossSync = -1;
+            public bool acrossHidden;
             /// <summary>Drawn not at all for now (faded out, veiled: UnitViews.Fade).</summary>
             public bool gone;
             /// <summary>Its Sidekick figure's body (null: a stand-in), its build ("masc", "femn"), whether it moves as the dead.</summary>
@@ -2313,7 +2317,8 @@ namespace Bastion.Client.Units
         /// Whether `v`, one of the enemy, stands where it is drawn now inside a building the squad has not found (the engine's
         /// Buildings.Hidden, as Los.TeamVisibility veils it; who stands in its doorway shows): not drawn there, shown in the
         /// fog or not (Ana, 7/11 #14: «mientras esté en una zona sin descubrir, no se ve»). Worked out again as it steps
-        /// onto another tile, or the state seen changes.
+        /// onto another tile, or the state seen changes. One on its way out through a window shows from the frame on
+        /// (OutThrough).
         /// </summary>
         bool Unfound(View v)
         {
@@ -2321,9 +2326,39 @@ namespace Bastion.Client.Units
             var p = v.root.position;
             var tile = MapSpace.WorldToTile(p);
             var at = (tile.x, tile.y, Mathf.Max(0, Mathf.FloorToInt((p.y + 0.5f) / MapSpace.Storey)));
-            if (at == v.unfoundAt && v.unfoundSync == syncs) return v.unfound;
-            (v.unfoundAt, v.unfoundSync) = (at, syncs);
-            return v.unfound = Buildings.Hidden(state, new Pos { X = at.Item1, Y = at.Item2, Z = at.Item3 }, lookers);
+            if (at != v.unfoundAt || v.unfoundSync != syncs)
+            {
+                (v.unfoundAt, v.unfoundSync) = (at, syncs);
+                v.unfound = Buildings.Hidden(state, new Pos { X = at.Item1, Y = at.Item2, Z = at.Item3 }, lookers);
+            }
+            return v.unfound && !OutThrough(v, p, at);
+        }
+
+        /// <summary>How far short of its window's middle one on its way out through it shows (tiles): its front in the frame.</summary>
+        const float SillShown = 0.12f;
+
+        /// <summary>
+        /// Whether `v`, on a window's tile of a building not found (`at`, where it is drawn: `p`), is on its way out through
+        /// it and has reached its frame (Arturo, 6/12: one of the dead out through a window «parecía haber spawneado»; the
+        /// window's tile is the building's, so it showed only a tile's half out of the wall, already coming down): it faces
+        /// across the window to a tile that isn't hidden, and is within SillShown of the window's middle or past it. On its
+        /// way in, or still short of the frame, hidden as anyone inside.
+        /// </summary>
+        bool OutThrough(View v, Vector3 p, (int x, int y, int z) at)
+        {
+            var on = new Pos { X = at.x, Y = at.y, Z = at.z };
+            if (!WindowAt(on)) return false;
+            var ahead = v.root.forward;
+            var d = Mathf.Abs(ahead.x) >= Mathf.Abs(ahead.z) ? new Vector2Int(ahead.x > 0 ? 1 : -1, 0) : new Vector2Int(0, ahead.z > 0 ? -1 : 1);
+            var across = (at.x + d.x, at.y + d.y, at.z);
+            if (across != v.acrossAt || v.acrossSync != syncs)
+            {
+                (v.acrossAt, v.acrossSync) = (across, syncs);
+                v.acrossHidden = Buildings.Hidden(state, new Pos { X = across.Item1, Y = across.Item2, Z = across.Item3 }, lookers);
+            }
+            if (v.acrossHidden) return false;
+            var middle = MapSpace.World(at.x, at.y);
+            return (p.x - middle.x) * d.x - (p.z - middle.z) * d.y >= -SillShown * MapSpace.Tile;
         }
 
         /// <summary>Whether `v` is cut away now (the cutaway's storey, or a building not found).</summary>

@@ -101,6 +101,112 @@ namespace Bastion.Engine
             layout.Spawns = spots.Select((i) => new Vec2 { X = i % w, Y = i / w }).ToList();
         }
 
+        // ------------------------------------------------------- La Lata at the entry
+
+        /// <summary>
+        /// Cuadro 250 (Arturo, 6/12: «quiero que al empezar la escuadra este delante de la lata, no entre la lata y el borde
+        /// del mapa más cercano»): La Lata come in with the squad (N19) stands nose in, to the side of its line with more map
+        /// ahead, at the end of its place by the edge, and drives in nose first and out backing (Arte); what of its place it
+        /// leaves before its nose is where the squad gets out (FrontSpawns). Before FitVehicle with `fitted` false, its nose
+        /// to the edge, so that what it keeps is that end; after it with `fitted`, turned round, its bay's decor with it.
+        /// </summary>
+        private static void NoseIn(MissionLayout layout, bool fitted)
+        {
+            var bus = layout.EvacBus;
+            if (bus == null || bus.Tiles.Count == 0) return;
+            var d = Grid.Dirs4[((bus.Heading % 4) + 4) % 4];
+            double cx = bus.Tiles.Average((t) => t.X), cy = bus.Tiles.Average((t) => t.Y);
+            double Room(int sign) => d.X * sign > 0 ? layout.Width - 1 - cx : d.X * sign < 0 ? cx : d.Y * sign > 0 ? layout.Height - 1 - cy : cy;
+            // Before: its nose to the side with less map; after: round, to the side with more.
+            if (!fitted ? Room(1) <= Room(-1) : Room(1) >= Room(-1)) return;
+            bus.Heading = (bus.Heading + 2) % 4;
+            if (layout.Decor == null) return;
+            foreach (var t in bus.Tiles)
+            {
+                var i = t.Y * layout.Width + t.X;
+                if (i >= 0 && i < layout.Decor.Count && Decor.DecorOf(layout.Decor[i])?.Kind == DecorKinds.Bus) layout.Decor[i] = Decor.DecorCode(DecorKinds.Bus, bus.Heading);
+            }
+        }
+
+        /// <summary>
+        /// Cuadro 253: whether La Lata's line is clear to the map's edge on the side `sign` (+1 its nose's, −1 behind it): by
+        /// each of its tiles, every tile on stood on, in no building (Arte's MapBuilder.BusWayOut; Mapgen.LaneOut).
+        /// </summary>
+        public static bool LaneClear(MissionLayout layout, int sign)
+        {
+            var bus = layout.EvacBus;
+            if (bus == null || bus.Tiles.Count == 0) return false;
+            var d = Grid.Dirs4[((bus.Heading % 4) + 4) % 4];
+            var w = layout.Width;
+            var own = new HashSet<int>(bus.Tiles.Select((t) => t.Y * w + t.X));
+            foreach (var t in bus.Tiles)
+            {
+                for (int x = t.X + d.X * sign, y = t.Y + d.Y * sign; x >= 0 && y >= 0 && x < w && y < layout.Height; x += d.X * sign, y += d.Y * sign)
+                {
+                    var i = y * w + x;
+                    if (own.Contains(i)) continue;
+                    if (!Grid.CanStandOn(layout.Tiles[i]) || Js.At(layout.Storeys, i, 0) > 0) return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>How far on foot from the tiles before La Lata's nose the squad starts at most (FrontSpawns).</summary>
+        private const int FrontMost = 8;
+
+        /// <summary>
+        /// Cuadro 250: the squad starts ahead of La Lata's nose (NoseIn), never between it and the map's nearest edge: on the
+        /// ground ahead of it, outdoors, the nearest on foot to the tiles right before its nose (FrontMost at most), none side
+        /// by side, clear of the dead as a Separados group starts (SplitClear, the farthest that has room, then none), off its
+        /// zone; where it leaves ahead (cuadro 253: nothing clear behind it), off its way out. As it was if there is no room so.
+        /// </summary>
+        private static void FrontSpawns(MissionLayout layout)
+        {
+            var bus = layout.EvacBus;
+            if (bus == null || bus.Tiles.Count == 0 || layout.Spawns.Count == 0) return;
+            var w = layout.Width;
+            var d = Grid.Dirs4[((bus.Heading % 4) + 4) % 4];
+            var o = new Vec2 { X = -d.Y, Y = d.X };
+            int Along(int x, int y) => x * d.X + y * d.Y;
+            int Across(int x, int y) => x * o.X + y * o.Y;
+            var nose = bus.Tiles.Max((t) => Along(t.X, t.Y));
+            int left = bus.Tiles.Min((t) => Across(t.X, t.Y)), right = bus.Tiles.Max((t) => Across(t.X, t.Y));
+            // The map's edge nearest La Lata, and how far towards it La Lata reaches: nobody past that.
+            double cx = bus.Tiles.Average((t) => t.X), cy = bus.Tiles.Average((t) => t.Y);
+            var gaps = new[] { cy, layout.Width - 1 - cx, layout.Height - 1 - cy, cx };
+            var e = Grid.Dirs4[Array.IndexOf(gaps, gaps.Min())];
+            var reach = bus.Tiles.Max((t) => t.X * e.X + t.Y * e.Y);
+            var zone = new HashSet<int>(layout.EvacZone.Select((z) => z.Y * w + z.X));
+            // Cuadro 253: where it leaves ahead (nothing clear behind it), nobody in its way out.
+            var forward = !LaneClear(layout, -1) && LaneClear(layout, 1);
+            bool InLane(int i) => forward && Along(i % w, i / w) > nose && Across(i % w, i / w) >= left && Across(i % w, i / w) <= right;
+            bool Ahead(int i) => Along(i % w, i / w) > nose && (i % w) * e.X + (i / w) * e.Y <= reach && !zone.Contains(i) && !InLane(i);
+            // On foot from the tiles right before its nose (from its zone if they are walled).
+            var before = Enumerable.Range(0, layout.Tiles.Count).Where((i) => Along(i % w, i / w) == nose + 1 && Across(i % w, i / w) >= left && Across(i % w, i / w) <= right && GroundTile(layout, i)).ToList();
+            var steps = StepsFrom(layout, before.Count > 0 ? before : zone.Where((i) => i >= 0 && i < layout.Tiles.Count));
+            // The middle of the tiles right before its nose, for a tie.
+            var ahead = (nose - bus.Tiles.Min((t) => Along(t.X, t.Y))) / 2.0 + 1;
+            double noseX = cx + d.X * ahead, noseY = cy + d.Y * ahead;
+            var dead = layout.Pods.SelectMany((p) => p.Tiles).ToList();
+            // Outdoors, as it came in: not in a building nor its alley (cuadro 194), where the dead wait.
+            var alley = new HashSet<int>(layout.Alley ?? new List<int>());
+            bool Out(int i) => Js.At(layout.Storeys, i, 0) == 0 && !(layout.Ground != null && i < layout.Ground.Count && layout.Ground[i] == 2) && !alley.Contains(i);
+            foreach (var clear in SplitClear.Concat(new[] { 0 }))
+            {
+                bool Clear(int i) => !dead.Any((p) => Math.Max(Math.Abs(p.X - i % w), Math.Abs(p.Y - i / w)) < clear);
+                var near = Enumerable.Range(0, steps.Length).Where((i) => steps[i] >= 0 && steps[i] <= FrontMost && GroundTile(layout, i) && Out(i) && Ahead(i) && Clear(i))
+                    .OrderBy((i) => steps[i]).ThenBy((i) => Js.Hypot(i % w - noseX, i / w - noseY)).ThenBy((i) => i).ToList();
+                // None side by side with another, as Mapgen's start (nobody walks through anybody); where there is no room so,
+                // the nearest left.
+                var spots = new List<int>();
+                foreach (var i in near) if (spots.Count < layout.Spawns.Count && !spots.Any((j) => Math.Abs(j % w - i % w) + Math.Abs(j / w - i / w) == 1)) spots.Add(i);
+                foreach (var i in near) if (spots.Count < layout.Spawns.Count && !spots.Contains(i)) spots.Add(i);
+                if (spots.Count < layout.Spawns.Count) continue;
+                layout.Spawns = spots.Select((i) => new Vec2 { X = i % w, Y = i / w }).ToList();
+                return;
+            }
+        }
+
         /// <summary>The edge nearest the squad's start (Sim.ChooseDropZone's sides: 0 top, 1 right, 2 bottom, 3 left).</summary>
         private static int StartSide(MissionLayout layout)
         {

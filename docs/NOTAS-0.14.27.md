@@ -38,7 +38,7 @@ Versión 0.14.27 (commit [commit]). Son las tres notas de Arturo del 5/12 que fa
 
 - **Tienen nivel** las armas que se encuentran o se compran (no el cuchillo) y los chalecos. No lo tiene lo que se gasta (el cinturón, las medicinas, los cargadores y las flechas), ni los accesorios.
 - **El nivel se ve por el color** de la franja de arriba de cada ficha: verde, azul, amarillo y, los únicos, rojo. Pasa en el equipo, la mochila, el almacén, el Trueque y el Taller. En la ayuda, el nombre del objeto va en ese color.
-- **Los niveles se llaman** «Corriente», «Buena», «Fina», «Rara» y «Única». El nombre solo sale en el desglose del tiro, por ejemplo «Buena +5».
+- **Los niveles se llaman** «Corriente», «Buena», «Fina», «Rara» y «Única». En el desglose del tiro, el nivel es una pieza con el icono del arma y su número, por ejemplo «+5»; el nombre sale en la ayuda de esa pieza.
 - **Lo que da cada nivel** ya va sumado en los números de la ficha:
 
 | Nivel | Armas | Chalecos |
@@ -123,8 +123,9 @@ Versión 0.14.27 (commit [commit]). Son las tres notas de Arturo del 5/12 que fa
 
 ## Pendiente
 
-- **Sin ver aún en la app:** todo lo de arriba, a uno y a dos. Está visto en el editor.
-- **Sin ver en ningún sitio:** coger un único de una armería en una partida, el parte final con un único traído, los únicos en el iPhone y en el Duo, y los capítulos 2 y 3 con niveles.
+- **Visto con la app, a uno y a dos:** los seis únicos pintados en el soldado, también en la app del compañero; los 3 puntos que vuelven de «Ojo de águila» en una partida de la 0.14.26; la segunda arma en el menú de «Disparar» y al apuntar; el Tajo con dos golpes y su línea en el panel; las franjas de nivel en el equipo y el precio por nivel en el Trueque; lo puesto, que ya no se vende al pulsarlo otra vez.
+- **Sin ver aún en la app:** las fichas de los únicos en la mochila, el Trueque y la hoja; coger un único de una armería o comprarlo, y el parte final con uno; los avisos nuevos y el número de la cura; «Sin dudar» en una partida vieja; «Recargar» la segunda arma, dos armas iguales y disparar cargando a un herido; el botón «Cambiar».
+- **Sin ver en ningún sitio:** los únicos en el iPhone y en el Duo, y los capítulos 2 y 3 con niveles.
 - **«Dos manos» y los niveles** se ajustan con lo que notéis al jugar. El bot casi no lleva armas con nivel y no dice cuánto ayudan a una persona.
 
 ## Lo que sigue sin arreglar

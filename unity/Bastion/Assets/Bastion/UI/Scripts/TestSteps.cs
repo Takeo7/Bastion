@@ -90,6 +90,22 @@ namespace Bastion.UI
             return pressed;
         }
 
+        /// <summary>Presses every button showing (and on) whose name is `name` (the lab's characteristics, cuadro 249); how many.</summary>
+        public static int PressNamed(string name)
+        {
+            var pressed = 0;
+            foreach (var b in Showing<Button>().Where(x => x.name == name))
+            {
+                using (var e = NavigationSubmitEvent.GetPooled())
+                {
+                    e.target = b;
+                    b.SendEvent(e);
+                }
+                pressed++;
+            }
+            return pressed;
+        }
+
         /// <summary>A click on every text showing that says `text` (any case), for what listens above it; how many.</summary>
         public static int Click(string text)
         {

@@ -158,6 +158,28 @@ namespace Bastion.Engine
 
         private static List<Vec2> FirstEvacOf(Canvas c, IEnumerable<Vec2> centres, int? most, bool entry = false)
         {
+            // Cuadro 250/253: at the entry, first where La Lata's line to the map's edge is clear one way or the other
+            // (LaneOut), any of its sides round each place weighed, its four ways (Canvas.BusLaned, kept for its own ParkBus
+            // after); La Lata stands nose in (Setup.NoseIn) and leaves by it. Then anywhere, as before.
+            if (entry)
+            {
+                var all = centres.ToList();
+                c.BusLaned = true;
+                var laned = FirstEvacOf(c, all, most, true, true);
+                if (laned.Count > 0) return laned;
+                c.BusLaned = false;
+                // Cuadro 254: else where its line to the edge opens with the least taken out of it (Canvas.BusOpened).
+                c.BusOpened = true;
+                var opened = OpenedEvacOf(c, all, most);
+                if (opened.Count > 0) return opened;
+                c.BusOpened = false;
+                return FirstEvacOf(c, all, most, true, false);
+            }
+            return FirstEvacOf(c, centres, most, false, false);
+        }
+
+        private static List<Vec2> FirstEvacOf(Canvas c, IEnumerable<Vec2> centres, int? most, bool entry, bool laned)
+        {
             var tries = 0;
             foreach (var p in centres)
             {
@@ -178,6 +200,130 @@ namespace Bastion.Engine
                 return zone;
             }
             return new List<Vec2>();
+        }
+
+        /// <summary>
+        /// Cuadro 254: of `centres`, as FirstEvacOf weighs them at the entry (NearTries, the walk with its bus standing, KeepsWay),
+        /// the one whose bus's line to the edge opens with the least taken out (LaneOpening; Canvas.BusOpened for its ParkBus),
+        /// the first of those; cleared and kept: the evacuation. Empty if none.
+        /// </summary>
+        private static List<Vec2> OpenedEvacOf(Canvas c, List<Vec2> centres, int? most)
+        {
+            var tries = 0;
+            List<Vec2>? best = null;
+            var least = int.MaxValue;
+            foreach (var p in centres)
+            {
+                var zone = TilesIn(Rect(p.X - 1, p.Y - 1, 3, 3));
+                var bus = ParkBus(c, zone, new Rng(0), true);
+                if (bus == null) continue;
+                if (most != null)
+                {
+                    if (++tries > NearTries) break;
+                    var walk = WalkWith(c, zone, bus.Tiles);
+                    if (walk < 0 || walk > most || !KeepsWay(c, bus.Tiles)) continue;
+                }
+                var gone = LaneOpening(c, bus.Tiles, bus.Heading == 1 || bus.Heading == 3);
+                if (gone == null || gone.Value.Gone.Count >= least) continue;
+                least = gone.Value.Gone.Count;
+                best = zone;
+            }
+            if (best == null) return new List<Vec2>();
+            foreach (var q in best)
+            {
+                c.Force(q.X, q.Y, TileKinds.Floor);
+                c.Reserve(q.X, q.Y);
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Cuadro 254: what may go from La Lata's way out to open it (Arturo, 6/12: «Abrir el hueco»; Producto: in the camping a
+        /// clearing in the wood, in a town the car or the rubble in it): what grows or lies about, a car whole. Never a wall, a
+        /// fence, a building, a kiosk.
+        /// </summary>
+        private static readonly HashSet<string> Opens = new HashSet<string>
+        {
+            DecorKinds.Tree, DecorKinds.Bush, DecorKinds.Rock, DecorKinds.StreetTree, DecorKinds.Log, DecorKinds.Bollard, DecorKinds.Planter,
+            DecorKinds.Bin, DecorKinds.Crates, DecorKinds.Barricade, DecorKinds.Pallets, DecorKinds.Drums, DecorKinds.Rubble, DecorKinds.Bench,
+            DecorKinds.CarFront, DecorKinds.CarRear,
+        };
+
+        /// <summary>
+        /// Cuadro 254: what must go from La Lata's place `tiles` (lying along x with `alongX`) for its line to the map's edge to be
+        /// clear (LaneLine), on the side that takes least (+1 to x or y growing): the tiles of each thing in it (Opens; a car whole;
+        /// of what is kept, the wood's trees only: CampingMap). Null where neither side can be: a wall, a building, a hill, the
+        /// outline, a thing that stays.
+        /// </summary>
+        private static (int Sign, List<int> Gone)? LaneOpening(Canvas c, List<Vec2> tiles, bool alongX)
+        {
+            (int Sign, List<int> Gone)? best = null;
+            foreach (var sign in new[] { 1, -1 })
+            {
+                var gone = OpeningOf(c, tiles, alongX, sign);
+                if (gone != null && (best == null || gone.Count < best.Value.Gone.Count)) best = (sign, gone);
+            }
+            return best;
+        }
+
+        private static List<int>? OpeningOf(Canvas c, List<Vec2> tiles, bool alongX, int sign)
+        {
+            var own = new HashSet<int>(tiles.Where((t) => c.In(t.X, t.Y)).Select((t) => c.I(t.X, t.Y)));
+            var gone = new List<int>();
+            var seen = new HashSet<int>();
+            foreach (var t in tiles)
+            {
+                for (int x = t.X + (alongX ? sign : 0), y = t.Y + (alongX ? 0 : sign); c.In(x, y); x += alongX ? sign : 0, y += alongX ? 0 : sign)
+                {
+                    var i = c.I(x, y);
+                    if (own.Contains(i) || seen.Contains(i)) continue;
+                    if (c.Ground[i] == Indoor || c.Elev[i] != 0) return null;
+                    if (Grid.CanStandOn(c.Tiles[i])) continue;
+                    var thing = Goes(c, i);
+                    if (thing == null) return null;
+                    foreach (var j in thing) if (seen.Add(j)) gone.Add(j);
+                }
+            }
+            return gone;
+        }
+
+        /// <summary>Cuadro 254: the tiles of what stands on tile `i` if it may go from La Lata's way out (Opens); else null.</summary>
+        private static List<int>? Goes(Canvas c, int i)
+        {
+            if (c.Ground[i] == Out || (c.Tiles[i] != TileKinds.Low && c.Tiles[i] != TileKinds.High)) return null;
+            var o = Decor.ObjectAt(c.Decor, c.Width, i);
+            if (o == null) return c.Tiles[i] == TileKinds.Low && !c.Keep[i] ? new List<int> { i } : null;
+            if (!Opens.Contains(o.Kind) || c.Spared.Contains(o.Anchor)) return null;
+            if (o.Tiles.Any((j) => c.Elev[j] != 0 || c.Ground[j] == Indoor || c.Ground[j] == Out || c.Keep[j] && o.Kind != DecorKinds.Tree)) return null;
+            return o.Tiles;
+        }
+
+        /// <summary>
+        /// Cuadro 250/253: whether La Lata's place `tiles` (lying along x with `alongX`) has its line clear to the map's edge one
+        /// way or the other: by each of its tiles, every tile on to the edge one stands on, outdoors (Arte's
+        /// MapBuilder.BusWayOut: the way La Lata leaves by).
+        /// </summary>
+        private static bool LaneOut(Canvas c, List<Vec2> tiles, bool alongX) => LaneLine(c, tiles, alongX, 1) != null || LaneLine(c, tiles, alongX, -1) != null;
+
+        /// <summary>
+        /// Cuadro 253: La Lata's line from its place `tiles` to the map's edge on the side `sign` (+1 to x or y growing), as
+        /// LaneOut weighs it: its tiles if every one is stood on, outdoors; else null.
+        /// </summary>
+        private static List<Vec2>? LaneLine(Canvas c, List<Vec2> tiles, bool alongX, int sign)
+        {
+            var own = new HashSet<int>(tiles.Where((t) => c.In(t.X, t.Y)).Select((t) => c.I(t.X, t.Y)));
+            var line = new List<Vec2>();
+            foreach (var t in tiles)
+            {
+                for (int x = t.X + (alongX ? sign : 0), y = t.Y + (alongX ? 0 : sign); c.In(x, y); x += alongX ? sign : 0, y += alongX ? 0 : sign)
+                {
+                    var i = c.I(x, y);
+                    if (own.Contains(i)) continue;
+                    if (!Grid.CanStandOn(c.Tiles[i]) || c.Ground[i] == Indoor) return null;
+                    line.Add(V(x, y));
+                }
+            }
+            return line;
         }
 
         // ------------------------------------------------------- the hospital only inside

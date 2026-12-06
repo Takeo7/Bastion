@@ -2563,12 +2563,12 @@ namespace Bastion.Client.Map
             if (busLane == null)
             {
                 busLane = new HashSet<int>();
-                var d = Bastion.Engine.Grid.Dirs4[((bay.Heading % 4) + 4) % 4];
+                var d = BusWayOut(s);
                 foreach (var t in bay.Tiles)
                     for (int x = t.X, y = t.Y; x >= 0 && y >= 0 && x < s.Width && y < s.Height; x += d.X, y += d.Y) busLane.Add(y * s.Width + x);
             }
             if (busLane.Count == 0 || thing.Tiles.Any(busLane.Contains)) return;
-            var head = Bastion.Engine.Grid.Dirs4[((bay.Heading % 4) + 4) % 4];
+            var head = BusWayOut(s);
             foreach (int j in thing.Tiles)
             {
                 int x = j % s.Width, y = j / s.Width;
@@ -2586,6 +2586,65 @@ namespace Bastion.Client.Map
 
         /// <summary>The tiles of La Lata's way out (ClearOfBusLane), worked out once a map.</summary>
         HashSet<int> busLane;
+
+        /// <summary>
+        /// The way La Lata leaves its bay by (a step in tiles): along its line, to the side the map keeps clear to its edge.
+        /// Its nose's until cuadro 250 (Arturo, 6/12); since, where it comes in with the squad the engine stands it nose in
+        /// (Setup.NoseIn) and its clear lane is behind it, and elsewhere and in a game saved before it is ahead as it was:
+        /// the side whose tiles from its bay to the edge can all be stood on, on the ground; the shorter if both are or
+        /// neither is, its nose's if they are as long.
+        /// </summary>
+        public static Vec2 BusWayOut(GameState s)
+        {
+            var bay = s.Mission?.EvacBus;
+            var d = Bastion.Engine.Grid.Dirs4[(((bay?.Heading ?? 0) % 4) + 4) % 4];
+            if (bay?.Tiles == null || bay.Tiles.Count == 0) return d;
+            var (ahead, behind) = BusLanes(s);
+            bool back = ahead.clear != behind.clear ? behind.clear : behind.room < ahead.room;
+            return back ? new Vec2 { X = -d.X, Y = -d.Y } : d;
+        }
+
+        /// <summary>
+        /// Whether La Lata has no way out of its bay: neither side of its line is clear to the map's edge (the engine's
+        /// SetupRuns.LaneClear false both ways; cuadro 254, Arturo, 6/12: where no gap can be opened it fades where it stands).
+        /// </summary>
+        public static bool BusShutIn(GameState s)
+        {
+            var bay = s.Mission?.EvacBus;
+            if (bay?.Tiles == null || bay.Tiles.Count == 0) return false;
+            var (ahead, behind) = BusLanes(s);
+            return !ahead.clear && !behind.clear;
+        }
+
+        /// <summary>
+        /// Each side of La Lata's line from its bay to the map's edge, its nose's and behind it: whether all its tiles can
+        /// be stood on, on the ground, and how many the shortest of its rows has.
+        /// </summary>
+        static ((bool clear, int room) ahead, (bool clear, int room) behind) BusLanes(GameState s)
+        {
+            var bay = s.Mission.EvacBus;
+            var d = Bastion.Engine.Grid.Dirs4[((bay.Heading % 4) + 4) % 4];
+            var own = new HashSet<int>(bay.Tiles.Select(t => t.Y * s.Width + t.X));
+            (bool clear, int room) Side(int sign)
+            {
+                bool clear = true;
+                int room = int.MaxValue;
+                foreach (var t in bay.Tiles)
+                {
+                    int n = 0;
+                    for (int x = t.X + d.X * sign, y = t.Y + d.Y * sign; x >= 0 && y >= 0 && x < s.Width && y < s.Height; x += d.X * sign, y += d.Y * sign)
+                    {
+                        int i = y * s.Width + x;
+                        if (own.Contains(i)) continue;
+                        n++;
+                        if (!Bastion.Engine.Grid.CanStandOn(s.Tiles[i]) || (s.Storeys != null && i < s.Storeys.Count && s.Storeys[i] > 0)) clear = false;
+                    }
+                    room = Mathf.Min(room, n);
+                }
+                return (clear, room);
+            }
+            return (Side(1), Side(-1));
+        }
 
         /// <summary>How flat a blown car's shell is (of its height), and how dark (its colours times this).</summary>
         const float CarcassHeight = 0.45f;

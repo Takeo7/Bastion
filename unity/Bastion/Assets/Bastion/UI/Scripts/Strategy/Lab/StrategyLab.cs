@@ -69,6 +69,8 @@ namespace Bastion.UI.Strategy
 
         /// <summary>BASTION_ESTRATEGIA_PULSA: a button's text, pressed a few frames after the case is up (TestSteps.Press); the order goes to the log.</summary>
         string press = System.Environment.GetEnvironmentVariable("BASTION_ESTRATEGIA_PULSA");
+        readonly string[] putSteps = System.Environment.GetEnvironmentVariable("BASTION_CARACT_PONE")?.Split(',', System.StringSplitOptions.RemoveEmptyEntries);
+        int putNext;
         string gearDrag = System.Environment.GetEnvironmentVariable("BASTION_RUNS_ARRASTRE");
         int pressAt = -1;
         /// <summary>
@@ -183,6 +185,14 @@ namespace Bastion.UI.Strategy
                 var done = root.Gear.TestDragTo(parts[0], place[0], place.Length > 1 ? place[1] : null, int.Parse(xy[0]), int.Parse(xy[1]), turned, release);
                 Debug.Log($"[estrategia] arrastre {gearDrag}: {(done ? "hecho" : "no está")}");
                 gearDrag = null;
+            }
+            // BASTION_CARACT_PONE="aim,aim,-aim,crit[,aplica]" (cuadro 249): a characteristic's «+» (with «-», its «−») and
+            // «Aplicar», one a frame from two after the press (a capture's frame at 1 fps is a second), as a player's clicks.
+            if (shown && putSteps != null && pressAt >= 0 && putNext < putSteps.Length && Time.frameCount >= pressAt + 2 + putNext)
+            {
+                var step = putSteps[putNext++];
+                var key = step == "aplica" ? "kstat-apply" : step.StartsWith("-") ? "kstat-minus-" + step.Substring(1) : "kstat-plus-" + step;
+                Debug.Log($"[estrategia] característica «{step}»: {Bastion.UI.TestSteps.PressNamed(key)}");
             }
             if (shown && !string.IsNullOrEmpty(press) && pressAt >= 0 && Time.frameCount >= pressAt)
             {
@@ -741,6 +751,7 @@ namespace Bastion.UI.Strategy
             var gear = new RunsGear(p, () => Show(p, null));
             root.BindGear(gear);
             runsShow = id => Show(p, id);
+            runsShown = p;
             Show(p, null);
             // BASTION_ESTRATEGIA_LUGARES=1: the places' drawings, the special maps' too, in a strip (Arturo, 17/11).
             if (System.Environment.GetEnvironmentVariable("BASTION_ESTRATEGIA_LUGARES") == "1") PlaceDrawings();
@@ -766,6 +777,8 @@ namespace Bastion.UI.Strategy
         }
 
         System.Action<string> runsShow;
+        /// <summary>The runs sample's presenter (OnSpendStat's rises made on its state).</summary>
+        StrategyPresenter runsShown;
         readonly string[] series = System.Environment.GetEnvironmentVariable("BASTION_RUNS_SERIE")?.Split(';', System.StringSplitOptions.RemoveEmptyEntries);
         int seriesNext;
         float seriesAt = 11;
@@ -1177,7 +1190,20 @@ namespace Bastion.UI.Strategy
         public void OnPick(string pick, string option) => Debug.Log($"[estrategia] pick {pick} {option}");
         public void OnBoard() => Debug.Log("[estrategia] board");
         public void OnBoardFor(string soldier) => Debug.Log($"[estrategia] board {soldier}");
-        public void OnSpendStat(string soldier, string stat) => Debug.Log($"[estrategia] spendStat {soldier} {stat}");
+        public void OnSpendStat(string soldier, string stat)
+        {
+            Debug.Log($"[estrategia] spendStat {soldier} {stat}");
+            // A runs sample: the rise made on it as the engine does, and drawn again (cuadro 249's «Aplicar», for the photo).
+            if (runsShown == null || Bastion.Engine.Characteristics.RaiseRefusal(runsShown.State, runsShown.Slot, soldier, stat) is string refusal && Log(refusal)) return;
+            Bastion.Engine.Characteristics.Raise(runsShown.State.Soldiers.First(x => x.Id == soldier), stat);
+            Show(runsShown, null);
+        }
+
+        static bool Log(string refusal)
+        {
+            Debug.Log("[estrategia] spendStat rechazada: " + refusal);
+            return true;
+        }
         public void OnCustomName(string name, string nickname) => Debug.Log($"[estrategia] name {name} «{nickname}»");
         public void OnCustomChoice(string group, string id, bool preview) => Debug.Log($"[estrategia] choice {group} {id} {preview}");
         public void OnCustomColor(string part, string color, bool preview) => Debug.Log($"[estrategia] color {part} {color} {preview}");

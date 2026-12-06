@@ -13,19 +13,22 @@ namespace Bastion.UI.Strategy
     /// The map of an expedition as Arturo's mockup of 29/11 (0.14.20; producto/notas-2026-11-29-a, cuadros 208 and 211):
     /// the whole screen a sheet of contour lines from a real ground (USGS 3DEP, The National Map, public domain; the Ozark
     /// Plateau in northern Arkansas, 92.90° W to 92.74° W and 35.950° N to 36.084° N, fetched on 29/11/2026 with Arturo's
-    /// leave, cuadro 208; since cuadro 234 a line every 28 m, still: Resources/Strategy/mapa-curvas-llano), the whole map in
-    /// view (scrolled, open at the foot with the base in sight, only on a window too low for it). On it the ways, grey, with
+    /// leave, cuadro 208; cuadro 252: the mockup's fine close lines again, still, at 0.7 of their light:
+    /// Resources/Strategy/mapa-curvas), the whole map in view (scrolled, open at the foot with the base in sight, only on a
+    /// window too low for it). On it the ways, grey, with
     /// bends and corners; the stops as filled symbols with no ring nor name (the mockup's atlas for the base, the four of
     /// a Saqueo, the first-aid box, the Trueque and the Refugio; our own, in the events' grey-green, for the rest; the
     /// boss in red); what isn't seen yet a grey disc. The game's map changes each game, so nothing is at the mockup's
     /// places: the stops stand in their rows, shifted on both axes by the expedition's seed, and each way has guides from
     /// the same seed, drawn by the mockup's rule (a clip of up to 3 px keeps the corner; else a quadratic curve, the clip
     /// no more than 36 % of the two segments beside it). The same expedition is always the same drawing.
-    /// An expedition half way (cuadro 211): a white ring round the stop the squad is at (I04); the way done, lighter; the stops one
-    /// can go to now at full light and the rest dimmed; the picked one in a white ring. A stop's name, its notes and «Ir a
-    /// esta parada» are on a small card beside it, under the pointer or picked. Fixed at the left (Arturo, 5/12: «que lo de
-    /// los soldados esté a la izquierda del mapa»), the squad's kit and under it La Lata's trunk; the map in the rest, at its
-    /// right, the title over it and «Volver a la base» under it. A stop's plate over the sheet, dimmed under it.
+    /// An expedition half way (cuadro 211): a white ring round the stop the squad is at (I04); the way done in the same grey
+    /// (I09); the stops one can go to now at full light and the rest dimmed; the picked one in a white ring. A stop's name,
+    /// its notes and «Ir a esta parada» are on a small card, under the pointer or picked. As Arturo's mockup (I09, applied on
+    /// 6/12): the title at the top left; under it a black column at the left (Arturo, 5/12: «que lo de los soldados esté a la
+    /// izquierda del mapa»), the squad's kit, La Lata's trunk and at its foot «Volver a la base»; another at the right with
+    /// the card at its top (beside its stop where the map would be smaller with it: a Duo); the map between the two. A
+    /// stop's plate over the sheet, dimmed under it.
     /// </summary>
     public sealed class RunMapScreen
     {
@@ -44,6 +47,8 @@ namespace Bastion.UI.Strategy
 
         // (I09, cuadro 234: p4 measured on Arturo's mockup, the ways #6C6C64, the discs #909090 lit or not, the dimmed symbols
         // half their light, #777A73 on the white.)
+        // (I09 applied, 6/12: all the ways one width, as on the mockup; the way done still lighter, cuadro 252: «Más claro, como
+        // antes».)
         static readonly Color WayColour = new Color32(0x6C, 0x6C, 0x64, 0xff), WayDone = new Color32(0xC9, 0xCA, 0xBE, 0xff);
         static readonly Color Unknown = new Color32(0x90, 0x90, 0x90, 0xff), Event = new Color32(0x97, 0x9D, 0x93, 0xff);
         static readonly Color Ink = new Color32(0xEC, 0xEE, 0xE7, 0xff), BossInk = new Color(1f, 0.416f, 0.333f), Marker = new Color(0.94f, 0.31f, 0.24f);
@@ -60,11 +65,19 @@ namespace Bastion.UI.Strategy
         readonly VisualElement marks;
         readonly Label head;
         readonly Button back;
+        readonly VisualElement column;
         readonly VisualElement side;
         readonly KitPanel squad;
         /// <summary>The squad's tabs and kits on the right (their busts: StrategyRoot).</summary>
         public KitPanel Kits => squad;
         readonly VisualElement card;
+        /// <summary>
+        /// The card's own column at the right (I09, Arturo's mockup applied, 6/12), black from under the title to the foot as the
+        /// squad's; the map in the room between the two. Only where it leaves the map as big as without it (not on a Duo:
+        /// there the card stays beside its stop, as since cuadro 211).
+        /// </summary>
+        readonly VisualElement cardSide;
+        bool cardInSide;
         /// <summary>
         /// A stop proposed with two (Arturo, 29/11, cuadro 223): beside it, whose it is and the keys to answer (Aceptar and
         /// Rechazar; Retirar for one's own), with what is left of the clock. No plate in the middle of the screen.
@@ -125,7 +138,7 @@ namespace Bastion.UI.Strategy
             scroll.AddToClassList("runmap-scroll");
             plate.Add(scroll);
             field = Ui.El("runmap-field", scroll.contentContainer);
-            sheet = new Ground(Resources.Load<Texture2D>("Strategy/mapa-curvas-llano")) { pickingMode = PickingMode.Ignore };
+            sheet = new Ground(Resources.Load<Texture2D>("Strategy/mapa-curvas")) { Tint = GroundLight, pickingMode = PickingMode.Ignore };
             sheet.AddToClassList("runmap-sheet");
             field.Add(sheet);
             ink = Ui.El("runmap-ink", field);
@@ -134,6 +147,9 @@ namespace Bastion.UI.Strategy
             marks = Ui.El("runmap-marks", field);
             marks.pickingMode = PickingMode.Ignore;
             card = Ui.El("panel runmap-card", field);
+            cardSide = Ui.El("runmap-cardside", plate);
+            cardSide.pickingMode = PickingMode.Ignore;
+            Ui.Show(cardSide, false);
             // Its whole height on the sheet (Arturo's Duo, 30/11: beside a stop of the first row its foot, «Ir a esta parada»,
             // was under the screen's): once laid out, lifted until it ends over the foot's line.
             card.RegisterCallback<GeometryChangedEvent>(_ => KeepCardIn());
@@ -151,7 +167,11 @@ namespace Bastion.UI.Strategy
             top.pickingMode = PickingMode.Ignore;
             head = Ui.Text("", "runmap-head font-title", top);
             head.pickingMode = PickingMode.Ignore;
-            // At the foot, left: «Volver a la base» and where one goes back from.
+            // The squad's column's black (I09), under «Volver a la base» and a stop's plate (the column's plates are the view's,
+            // over all the sheet's).
+            column = Ui.El("runmap-column", plate);
+            column.pickingMode = PickingMode.Ignore;
+            // At the foot of the squad's column (I09: the mockup's line there; with the finger, right of it): «Volver a la base».
             var foot = Ui.El("runmap-foot", plate);
             foot.pickingMode = PickingMode.Ignore;
             back = new Button(() => handlers.OnEndRun());
@@ -162,7 +182,8 @@ namespace Bastion.UI.Strategy
             // At the left (Arturo, 5/12), fixed while the sheet scrolls under it: the chosen one's kit, and under it La Lata's
             // trunk. (gear-anchor: a kit place's list opens beside it, over the map, to its right here; U4, cuadro 163.)
             side = Ui.El("runmap-side gear-anchor", view);
-            // (As tall as the screen since the Duo's pass, its plates at its foot: the empty room over them lets the finger through.)
+            // (As tall as the screen since the Duo's pass; its plates at its top since I09, and «Volver a la base» under them, the
+            // sheet's: the column lets the pointer through where it has none.)
             side.pickingMode = PickingMode.Ignore;
             squad = new KitPanel(side, "panel runmap-squad", tips, handlers, board, true) { Icon = icon };
             trunk = Ui.El("panel runmap-trunk", side);
@@ -176,12 +197,14 @@ namespace Bastion.UI.Strategy
             shown = on;
             Ui.Show(backdrop, on);
             Ui.Show(side, on && view != null);
+            Ui.Show(column, view != null);
         }
 
         public void Set(RunMapView v)
         {
             view = v;
             Ui.Show(side, shown && v != null);
+            Ui.Show(column, v != null);
             if (v == null) return;
             head.text = (v.Head ?? "").ToUpperInvariant();
             Ui.Show(back, !string.IsNullOrEmpty(v.Back));
@@ -484,13 +507,22 @@ namespace Bastion.UI.Strategy
         // ------------------------------------------------------------ the ground
 
         /// <summary>
-        /// The sheet's ground (I02/I08, cuadro 234): the contour lines of the USGS ground, fewer (every 28 m, the ones between
-        /// the marked ones dashed: Resources/Strategy/mapa-curvas-llano), still (no sway any more: «fijo en reposo»), at the
-        /// picture's own proportions, never stretched to the window: its middle over the whole sheet, the rest cut.
+        /// The ground's light (cuadro 252): the mockup's lines, 0.14.25's mapa-curvas, at 0.7 of it. Measured on the gap
+        /// between the columns, the brightest 1 % of the ground: 18 as on the mockup's 17 (as it is, 31).
+        /// </summary>
+        static readonly Color GroundLight = new Color(0.7f, 0.7f, 0.7f, 1);
+
+        /// <summary>
+        /// The sheet's ground: the contour lines of the USGS ground, as on Arturo's mockup (cuadro 252, «B. El de la maqueta»:
+        /// 0.14.25's fine close lines, Resources/Strategy/mapa-curvas, back in place of I02/I08's fewer dashed ones), still
+        /// (no sway: «fijo en reposo»), at the picture's own proportions, never stretched to the window: its middle over the
+        /// whole sheet, the rest cut.
         /// </summary>
         sealed class Ground : VisualElement
         {
             readonly Texture2D picture;
+            /// <summary>The picture's light (white: as it is).</summary>
+            public Color Tint = Color.white;
 
             public Ground(Texture2D picture)
             {
@@ -515,7 +547,7 @@ namespace Bastion.UI.Strategy
                     mesh.SetNextVertex(new Vertex
                     {
                         position = new Vector3(r.x + u * r.width, r.y + v * r.height, Vertex.nearZ),
-                        tint = Color.white,
+                        tint = Tint,
                         // (The picture's v goes up.)
                         uv = new Vector2(region.x + u * region.width, region.y + (1 - v) * region.height),
                     });
@@ -548,7 +580,19 @@ namespace Bastion.UI.Strategy
             if (view == null || float.IsNaN(size.x) || size.x <= 0 || size.y <= 0) return;
             // The room right of the squad's panel (fixed at the left since Arturo's note of 5/12): the map never runs under it.
             var panel = side.resolvedStyle.display != DisplayStyle.None && !float.IsNaN(side.layout.width) && side.layout.width > 1 ? side.layout.width + 24 : 0;
-            var room = new Vector2(Mathf.Max(200, size.x - panel), size.y);
+            var boxW = Right - Left + 2 * Around;
+            var boxH = Foot - Top + 2 * Around;
+            // The card's column at the right (I09), when the map is no smaller with it: as big as the window's height lets it be.
+            var withSide = size.x - panel - CardSide;
+            var inSide = (withSide - 2 * Edge) / boxW >= (size.y - HeadRoom - Edge) / boxH;
+            if (inSide != cardInSide)
+            {
+                cardInSide = inSide;
+                card.EnableInClassList("runmap-card--side", inSide);
+                (inSide ? cardSide : marks).Add(card);
+            }
+            Ui.Show(cardSide, inSide);
+            var room = new Vector2(Mathf.Max(200, inSide ? withSide : size.x - panel), size.y);
             if (room == laidFor && panel == mapLeft) return;
             laidFor = room;
             mapLeft = panel;
@@ -562,8 +606,6 @@ namespace Bastion.UI.Strategy
             // (One scale for both axes since the 0.14.22, the mockup's proportions, taller than wide: fitted by itself on
             // each axis the map came out flattened; Arturo, 29/11: «parece achatado… que entre en pantalla pero que se vea
             // bien». What room is left over stays at its sides, the map in its middle.)
-            var boxW = Right - Left + 2 * Around;
-            var boxH = Foot - Top + 2 * Around;
             var whole = Mathf.Min((room.x - 2 * Edge) / boxW, (room.y - HeadRoom - Edge) / boxH);
             // (I02, cuadro 234: no smaller than readable while the width allows; then taller than the window, and scrolled.)
             var both = Mathf.Max(whole, Mathf.Min(MinFit, (room.x - 2 * Edge) / boxW));
@@ -602,6 +644,8 @@ namespace Bastion.UI.Strategy
 
         /// <summary>The sheet's margin, the room the title takes at the top (screen pixels), and the room round the stops' box (the mockup's pixels: a symbol's).</summary>
         const float Edge = 14, HeadRoom = 46, Around = 90;
+        /// <summary>The card's column, from the screen's right edge to the map's room (RunMap.uss, .runmap-cardside: 284 wide, 10 from the edge; and 24 of room).</summary>
+        const float CardSide = 10 + 284 + 24;
         /// <summary>Screen pixels per mockup's pixel on each axis, and where the mockup's origin falls: OnScreen.</summary>
         Vector2 fit = Vector2.one, origin;
         /// <summary>The stops' places in the mockup's pixels (the ways are planned there).</summary>
@@ -724,7 +768,7 @@ namespace Bastion.UI.Strategy
         void Draw(RunMapView v)
         {
             marks.Clear();
-            marks.Add(card);
+            (cardInSide ? cardSide : marks).Add(card);
             proposedWays.Clear();
             openWays.Clear();
             rising.Clear();
@@ -795,7 +839,7 @@ namespace Bastion.UI.Strategy
             }
             if (hovered != null) Lit(hovered, true);
             if (partnerPicked != null && partnerPicked != hovered) Lit(partnerPicked, false);
-            marks.Add(card);
+            (cardInSide ? cardSide : marks).Add(card);
             ink.MarkDirtyRepaint();
             // (The card is beside its stop: only now is there a place for it.)
             ShowCard();
@@ -1200,6 +1244,14 @@ namespace Bastion.UI.Strategy
                     card.Add(go);
                 }
             }
+            // In its column (I09): at its top, as the mockup's.
+            if (cardInSide)
+            {
+                card.style.left = card.style.right = card.style.top = StyleKeyword.Null;
+                card.pickingMode = PickingMode.Position;
+                card.Query<VisualElement>().ForEach(e => { if (!(e is Button) && e != card) e.pickingMode = PickingMode.Ignore; });
+                return;
+            }
             // Beside its stop: to its right, or to its left on the map's right half (away from the squad's panel on its left,
             // and from the screen's edge); a card only looked at lets the pointer through, so that leaving its stop isn't
             // coming onto it.
@@ -1224,6 +1276,7 @@ namespace Bastion.UI.Strategy
         /// <summary>The card no lower than the sheet's foot: its top lifted by what its height runs over.</summary>
         void KeepCardIn()
         {
+            if (cardInSide) return;
             var h = card.layout.height;
             var room = field.layout.height;
             if (float.IsNaN(h) || h <= 0 || float.IsNaN(room) || room <= 0) return;
@@ -1247,7 +1300,8 @@ namespace Bastion.UI.Strategy
                 var f = Up(row);
                 if (f <= 0) continue;
                 var count = f < 1 ? Mathf.Max(2, Mathf.CeilToInt(line.Points.Count * f)) : line.Points.Count;
-                // (All in the mockup's grey, whether they can be taken now or not: what is dimmed is the stops. The way done, lighter.)
+                // (All in the mockup's grey and width, whether they can be taken now or not: what is dimmed is the stops. The way
+                // done, lighter (cuadro 252).)
                 var colour = kind == 3 ? WayDone : WayColour;
                 // Its worn edge, faint (the mockup's «desgaste tenue»): under the way, a little wider, in stretches of
                 // uneven strength, so that its sides aren't two ruled lines.

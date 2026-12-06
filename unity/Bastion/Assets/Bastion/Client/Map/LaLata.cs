@@ -891,8 +891,9 @@ namespace Bastion.Client.Map
         /// <summary>
         /// Its doors shut, its lights on, then away along its nose `distance` tiles, faster and faster, and gone (back where
         /// it parks, out of sight: the way it comes back to). With `fade` (its way out is built over) it goes where it stands.
+        /// `backing` (cuadro 250, Arturo 6/12: it stands nose in, the squad ahead of it): away tail first, as fast.
         /// </summary>
-        public void Depart(float distance = 12, bool fade = false) => Depart(distance, fade, null);
+        public void Depart(float distance = 12, bool fade = false, bool backing = false) => Depart(distance, fade, null, backing);
 
         /// <summary>
         /// How long it takes to shut its doors and start, and then to drive off (seconds; its own pace unless said: the
@@ -904,15 +905,15 @@ namespace Bastion.Client.Map
         public const float DepartSeconds = ShutSeconds + AwaySeconds, GoPace = AwaySeconds;
 
         /// <summary>Depart, waited for: done once it is gone (at once if it isn't there), or when `ct` is cancelled.</summary>
-        public async Awaitable DepartAsync(float distance = 12, bool fade = false, System.Threading.CancellationToken ct = default)
+        public async Awaitable DepartAsync(float distance = 12, bool fade = false, System.Threading.CancellationToken ct = default, bool backing = false)
         {
             if (!Shown) return;
             bool gone = false;
-            Depart(distance, fade, () => gone = true);
+            Depart(distance, fade, () => gone = true, backing);
             while (!gone && !ct.IsCancellationRequested && this != null) await Awaitable.NextFrameAsync(ct);
         }
 
-        void Depart(float distance, bool fade, Action gone)
+        void Depart(float distance, bool fade, Action gone, bool backing = false)
         {
             if (!Shown)
             {
@@ -936,10 +937,10 @@ namespace Bastion.Client.Map
                 });
                 return;
             }
-            float last = 0;
+            float last = 0, way = backing ? -1 : 1;
             Then(GoSeconds, t =>
             {
-                float along = distance * t * t;
+                float along = way * distance * t * t;
                 Place(at + new Vector3(Mathf.Sin(heading), 0, Mathf.Cos(heading)) * along);
                 Turn(along - last);
                 last = along;

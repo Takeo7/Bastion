@@ -1673,7 +1673,17 @@ namespace Bastion.Net
                 // Two turns' walk: with one, the squad stopped nearer, and the dead on their rounds found it more often (R15: 21
                 // hidden squads of 60 against 16).
                 var budget = 2 * Paths.FullMoves(e);
-                if (e.Heard != null) walk = WalkAhead(s, e, new List<Pos> { Grid.ToPos(e.Heard) }, 0, budget);
+                if (e.Heard != null)
+                {
+                    walk = WalkAhead(s, e, new List<Pos> { Grid.ToPos(e.Heard) }, 0, budget);
+                    // One of the dead drawn to the camp's fight (a guard's shot heard): whichever guard fires next turns it on
+                    // to him, not only the one heard (0.14.28, the country's camp of seed 105: the Cabecilla's shot turned one on
+                    // to him, and it found the squad waiting beside him).
+                    var heard = Grid.ToPos(e.Heard);
+                    if (Content.Templates[e.Template].Undead && Guards(s).Any((g) => Grid.Distance(g.Pos, heard) <= 2))
+                        foreach (var g in Guards(s).Where((g) => Grid.Distance(g.Pos, e.Pos) <= budget / Paths.CostOrtho + 2).OrderBy((g) => g.Id, System.StringComparer.Ordinal))
+                            walk.AddRange(WalkAhead(s, e, new List<Pos> { g.Pos }, 0, budget));
+                }
                 else if (e.Guard is GuardPosts.Fire or GuardPosts.Stash) continue;
                 else walk = WalkAhead(s, e, pod.Patrol, pod.PatrolIndex, budget);
                 // Nowhere to walk (no round, or at its one stop): it stands about and turns its head any way (Ai.LookRound).

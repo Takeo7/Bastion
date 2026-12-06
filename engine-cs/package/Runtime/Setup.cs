@@ -936,7 +936,14 @@ namespace Bastion.Engine
             if (extra != null) plan.Add(extra);
             if (opts.Night == true && opts.Map.Kind != MapSourceKinds.Base) plan.Add(NightPod(difficulty));
             var layout = MissionLayout(opts.Map, kind, plan.Select((p) => p.Count).ToList(), opts.ItemOutdoors == true, opts.CampaignMission?.Story == 1, opts.CampaignMission?.Story == 2, opts.Alarm, opts.EvacNear == true, opts.Raiders == true, opts.EvacAlways == true, opts.EvacAtEntry == true);
+            // Cuadro 250: La Lata come in with the squad nose in, the squad ahead of it.
+            if (opts.EvacAtEntry == true) NoseIn(layout, false);
             if (opts.Vehicle != null) FitVehicle(layout, opts.Vehicle.Value);
+            if (opts.EvacAtEntry == true)
+            {
+                NoseIn(layout, true);
+                FrontSpawns(layout);
+            }
             // A run's Travesía (H5): the squad at the far end from La Lata.
             if (opts.Crossing == true) FarSpawns(layout);
             // A map that can't host the objective falls back to elimination.

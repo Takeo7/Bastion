@@ -415,6 +415,8 @@ namespace Bastion.UI.Strategy
             public static string Earned(int n) => $"+{n} Características";
             public const string EarnedTip = "Puntos de característica: se gastan en la Base o entre paradas, en la característica que elijas.";
             public static string Left(int n) => $"{n} {(n == 1 ? "punto" : "puntos")} por gastar";
+            /// <summary>The key that spends the points put with «+» (Arturo, cuadro 249: «un botón de aplicar»).</summary>
+            public const string Apply = "Aplicar";
             /// <summary>
             /// A row's help: where its figure comes from, and what its next rise gives with the points it takes (Arturo's
             /// N16, 5/12: no «con puntos nunca llega a…», no «un punto más aún no la sube»).

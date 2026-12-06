@@ -58,6 +58,7 @@ namespace Bastion.UI.Strategy
         public void Fold(bool folded)
         {
             if (openWords == null) return;
+            if (folded) Discard();
             Folded = folded;
             Ui.Show(body, !folded);
             fold.text = (folded ? openWords : closeWords).ToUpperInvariant();
@@ -86,6 +87,22 @@ namespace Bastion.UI.Strategy
         readonly bool apart;
         bool statsOpen;
         KitView last;
+
+        /// <summary>
+        /// The points put with «+» and not applied (Arturo, cuadro 249), soldier by soldier: the points each characteristic
+        /// would have once «Aplicar» spends them. Only on this plate: they don't go to the partner, and leaving the screen
+        /// (or closing the characteristics) without «Aplicar» drops them (Discard).
+        /// </summary>
+        readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, int>> put = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, int>>();
+        /// <summary>
+        /// «Aplicar» pressed for a soldier, when: what was put stays in sight and the keys off till the engine has it all, as
+        /// SentFor seconds at most (a rise refused: back to what the engine has).
+        /// </summary>
+        readonly System.Collections.Generic.Dictionary<string, float> sent = new System.Collections.Generic.Dictionary<string, float>();
+        const float SentFor = 3;
+        /// <summary>«Aplicar» under the characteristics, out of their scroll: in sight on a Duo too.</summary>
+        readonly VisualElement apply;
+        readonly Button applyKey;
 
         /// <summary>The segments' colours, as the battle's lines: health, actions, movement, armour.</summary>
         static readonly System.Collections.Generic.Dictionary<string, Color> UnitColours = new System.Collections.Generic.Dictionary<string, Color>
@@ -166,6 +183,22 @@ namespace Bastion.UI.Strategy
             Ui.Text(GearText.Pack, "stash-label muted font-title", wornRight);
             pack = Ui.El("stash-pack", wornRight);
             note = Ui.Text("", "stash-note muted", body);
+            apply = Ui.El("kstat-apply", body);
+            applyKey = new Button(Apply) { text = StrategyText.Stats.Apply.ToUpperInvariant(), name = "kstat-apply" };
+            Ui.AddClasses(applyKey, "skill-board kstat-apply__key font-title");
+            apply.Add(applyKey);
+            apply.PlaceInFront(stats);
+            Ui.Show(apply, false);
+        }
+
+        /// <summary>
+        /// What was put with «+» and not applied, dropped (cuadro 249: «si sales sin aplicar, se descartan», without
+        /// asking): the screen left (StrategyRoot.SetScreen), the characteristics closed on the map, the squad folded.
+        /// </summary>
+        public void Discard()
+        {
+            put.Clear();
+            sent.Clear();
         }
 
         /// <summary>`soldiers` as tabs and `kit`'s places (null: only the tabs); `title` over them, if any.</summary>
@@ -219,6 +252,9 @@ namespace Bastion.UI.Strategy
                 foot.Add(open);
                 if (!string.IsNullOrEmpty(kit.BoardPoints)) Ui.Text(kit.BoardPoints, "skill-foot__points font-title", foot);
             }
+            // With the finger, in the base: «Aplicar» at the right of the board's line, not a line of its own over it (a
+            // Duo's 669 points showed one row of the seven; Producto, 6/12: three at least).
+            if (apart && Bastion.Client.GameInput.Touch) foot.Add(apply);
             // On the map: «Características» in place of what is worn, and back; its points to spend beside it.
             if (!apart && kit.Stats != null && kit.Stats.Count > 0)
             {
@@ -228,6 +264,7 @@ namespace Bastion.UI.Strategy
                 var key = new Button(() =>
                 {
                     statsOpen = !statsOpen;
+                    if (!statsOpen) Discard();
                     Set(lastSoldiers, last, head.text);
                 }) { text = (statsOpen ? StrategyText.Stats.Hide : StrategyText.Stats.Show).ToUpperInvariant(), name = "kit-stats-key" };
                 Ui.AddClasses(key, "skill-board font-title");
@@ -240,13 +277,15 @@ namespace Bastion.UI.Strategy
         /// <summary>
         /// The characteristics' rows: those in units as pieces (health, actions, movement, armour), then the head with the
         /// points left, then those in a percent, a row each (N9, cuadro 235: «A», as Dofus's list): Arte's symbol, the name,
-        /// what the board's tiles, the gear and the rank add in green (red, what they take), the figure and «+», with what
-        /// the rise takes in its corner when it is more than a point. «+» spends them; under the pointer, the figure shows in
-        /// green what the rise makes it. The help one line, what it does (Lore's).
+        /// what the board's tiles, the gear and the rank add in green (red, what they take), «−», the figure and «+», with
+        /// what the rise takes in «+»'s corner when it is more than a point. «+» puts a rise and «−» takes back one put, none
+        /// spent till «Aplicar» under them (Arturo, cuadro 249); meanwhile the figure in green as it would be, the head with
+        /// the points that would be left, «+» with what the next rise would take. Under the pointer, «+»'s figure shows in
+        /// green what the next rise makes it. The help one line, what it does (Lore's).
         /// </summary>
         void Stats(KitView kit)
         {
-            // (Drawn anew with each point spent: where the list was scrolled to, kept.)
+            // (Drawn anew with each point put: where the list was scrolled to, kept.)
             var list = (ScrollView)stats;
             var scrolled = list.scrollOffset;
             stats.Clear();
@@ -262,25 +301,13 @@ namespace Bastion.UI.Strategy
             }
             var on = kit?.Stats != null && kit.Stats.Count > 0 && (apart || statsOpen);
             Ui.Show(stats, on);
+            Ui.Show(apply, false);
             if (!on) return;
-            var soldier = kit.Soldier;
-            Button Plus(VisualElement row, StatRowView r)
-            {
-                if (r.Cost <= 0)
-                {
-                    Ui.El("kstat__noplus", row);
-                    return null;
-                }
-                var id = r.Id;
-                var plus = new Button(() => handlers.OnSpendStat(soldier, id)) { text = "+", name = "kstat-plus-" + id };
-                Ui.AddClasses(plus, "kstat__plus font-title");
-                // Off while there aren't as many points left as the rise takes (Arturo's N16, 5/12).
-                plus.SetEnabled(r.Raise);
-                row.Add(plus);
-                // What the rise takes when it is more than a point, in the corner of «+», as the grids' counts (cuadro 235).
-                if (r.Cost > 1) Ui.Text(r.Cost.ToString(), "kstat-row__cost font-title", plus).pickingMode = PickingMode.Ignore;
-                return plus;
-            }
+            var targets = Targets(kit);
+            var sending = targets != null && sent.ContainsKey(kit.Soldier);
+            var counts = kit.Stats.ToDictionary(r => r.Id, r => Count(r, targets));
+            var left = kit.StatLeft - kit.Stats.Sum(r => r.Rises.Take(counts[r.Id]).Sum(x => x.Cost));
+            var anyPut = counts.Values.Any(n => n > 0);
             foreach (var r in kit.Stats.Where(x => x.Units))
             {
                 var row = Ui.El("kstat-unit", stats);
@@ -289,12 +316,15 @@ namespace Bastion.UI.Strategy
                 var colour = UnitColours.TryGetValue(r.Id, out var c) ? c : Color.white;
                 for (var i = 0; i < Mathf.Clamp(r.Value, 0, 24); i++) Ui.El("kstat-unit__seg", segs).style.backgroundColor = colour;
                 Ui.Text(r.Value.ToString(), "kstat-unit__value font-title", row);
-                Plus(row, r);
+                // (No points go to these: «+»'s place, kept for the column.)
+                Ui.El("kstat__noplus", row);
                 tips.Attach(row, r.Tip);
             }
             var head = Ui.El("kstat-head", stats);
             Ui.Text(StrategyText.Stats.Head.ToUpperInvariant(), "kstat-head__name font-title", head);
-            if (!string.IsNullOrEmpty(kit.StatPoints)) Ui.Text(kit.StatPoints, "kstat-head__points font-title", head);
+            // The points left, as they would be once applied («0 puntos por gastar» with all of them put).
+            if (left > 0 || anyPut) Ui.Text(StrategyText.Stats.Left(left), "kstat-head__points font-title", head);
+            var keyed = kit.StatOpen && kit.Stats.Any(x => !x.Units && x.Rises.Count > 0);
             foreach (var r in kit.Stats.Where(x => !x.Units))
             {
                 var box = Ui.El("kstat-row", stats);
@@ -304,15 +334,42 @@ namespace Bastion.UI.Strategy
                 Ui.Text(r.Name ?? "", "kstat-row__name", line);
                 // (In green what tiles, gear and rank add; in red what they take: N13, Producto 5/12.)
                 if (r.Extra != 0) Ui.Text((r.Extra > 0 ? "+" : "−") + System.Math.Abs(r.Extra), r.Extra > 0 ? "kstat-row__extra" : "kstat-row__extra kstat-row__extra--less", line);
-                var figure = Ui.Text(Figure(r, r.Value), "kstat-row__figure font-title", line);
-                var plus = Plus(line, r);
-                // What the rise makes it, in green in the figure's place while «+» is under the pointer.
-                if (plus != null && r.Next is int next)
+                var n = counts[r.Id];
+                var keys = kit.StatOpen && r.Rises.Count > 0;
+                // «−»: one rise put taken back; only what is put now, never what was applied.
+                if (keys)
                 {
-                    void Show(bool on)
+                    var minus = new Button(() => Put(r, n - 1)) { text = "−", name = "kstat-minus-" + r.Id };
+                    Ui.AddClasses(minus, "kstat__minus font-title");
+                    minus.SetEnabled(n > 0 && !sending);
+                    line.Add(minus);
+                }
+                else if (keyed) Ui.El("kstat__nominus", line);
+                // The figure as it would be with what is put, in green.
+                var shown = n > 0 ? r.Rises[n - 1].Value : r.Value;
+                var figure = Ui.Text(Figure(r, shown), "kstat-row__figure font-title", line);
+                figure.EnableInClassList("kstat-row__figure--put", n > 0);
+                if (!keys)
+                {
+                    Ui.El("kstat__noplus", line);
+                    tips.Attach(box, r.Tip?.Split('\n')[0]);
+                    continue;
+                }
+                var rise = n < r.Rises.Count ? r.Rises[n] : null;
+                var plus = new Button(() => Put(r, n + 1)) { text = "+", name = "kstat-plus-" + r.Id };
+                Ui.AddClasses(plus, "kstat__plus font-title");
+                // Off while there aren't as many points left as the next rise takes (Arturo's N16, 5/12), what is put counted.
+                plus.SetEnabled(rise != null && rise.Cost <= left && !sending);
+                line.Add(plus);
+                // What the next rise takes when it is more than a point, in the corner of «+», as the grids' counts (cuadro 235).
+                if (rise != null && rise.Cost > 1) Ui.Text(rise.Cost.ToString(), "kstat-row__cost font-title", plus).pickingMode = PickingMode.Ignore;
+                // What the next rise makes it, in green in the figure's place while «+» is under the pointer.
+                if (rise != null)
+                {
+                    void Show(bool over)
                     {
-                        figure.text = Figure(r, on ? next : r.Value);
-                        figure.EnableInClassList("kstat-row__figure--next", on);
+                        figure.text = Figure(r, over ? rise.Value : shown);
+                        figure.EnableInClassList("kstat-row__figure--next", over);
                     }
                     plus.RegisterCallback<PointerEnterEvent>(_ => Show(true));
                     plus.RegisterCallback<PointerLeaveEvent>(_ => Show(false));
@@ -320,6 +377,85 @@ namespace Bastion.UI.Strategy
                 }
                 tips.Attach(box, r.Tip?.Split('\n')[0]);
             }
+            // «Aplicar»: there while one's own soldier has points (or some put), off with nothing put.
+            Ui.Show(apply, kit.StatOpen && (kit.StatLeft > 0 || anyPut));
+            applyKey.SetEnabled(anyPut && !sending);
+        }
+
+        /// <summary>
+        /// What is put on `kit`'s soldier still to apply, as the engine stands now (null: nothing). A characteristic the
+        /// engine already has as put (applied) leaves it; all of it goes if it no longer fits the points left (the engine
+        /// changed under it), or if «Aplicar» had no answer in SentFor seconds.
+        /// </summary>
+        System.Collections.Generic.Dictionary<string, int> Targets(KitView kit)
+        {
+            if (!put.TryGetValue(kit.Soldier, out var targets)) return null;
+            foreach (var r in kit.Stats)
+                if (targets.TryGetValue(r.Id, out var to) && r.Points >= to) targets.Remove(r.Id);
+            var stale = sent.TryGetValue(kit.Soldier, out var at) && Time.realtimeSinceStartup - at > SentFor;
+            var cost = 0;
+            var fits = kit.StatOpen;
+            foreach (var p in targets)
+                fits = fits && kit.Stats.FirstOrDefault(x => x.Id == p.Key) is StatRowView row && Reaches(row, p.Value, ref cost);
+            fits = fits && cost <= kit.StatLeft;
+            if (targets.Count > 0 && fits && !stale) return targets;
+            put.Remove(kit.Soldier);
+            sent.Remove(kit.Soldier);
+            return null;
+        }
+
+        /// <summary>Whether `r`'s rises reach `to` points exactly, adding what they take to `cost`.</summary>
+        static bool Reaches(StatRowView r, int to, ref int cost)
+        {
+            var at = r.Points;
+            for (var n = 0; n < r.Rises.Count && at < to; n++)
+            {
+                at += r.Rises[n].Cost;
+                cost += r.Rises[n].Cost;
+            }
+            return at == to;
+        }
+
+        /// <summary>How many of `r`'s rises are put (Targets').</summary>
+        static int Count(StatRowView r, System.Collections.Generic.Dictionary<string, int> targets)
+        {
+            if (targets == null || !targets.TryGetValue(r.Id, out var to)) return 0;
+            var n = 0;
+            for (var at = r.Points; n < r.Rises.Count && at < to; n++) at += r.Rises[n].Cost;
+            return n;
+        }
+
+        /// <summary>`r` with `n` of its rises put on the soldier shown (cuadro 249): none spent, the rows drawn again.</summary>
+        void Put(StatRowView r, int n)
+        {
+            if (last == null || sent.ContainsKey(last.Soldier)) return;
+            if (!put.TryGetValue(last.Soldier, out var targets)) put[last.Soldier] = targets = new System.Collections.Generic.Dictionary<string, int>();
+            if (n > 0) targets[r.Id] = r.Points + r.Rises.Take(n).Sum(x => x.Cost);
+            else targets.Remove(r.Id);
+            if (targets.Count == 0) put.Remove(last.Soldier);
+            Stats(last);
+        }
+
+        /// <summary>
+        /// «Aplicar»: what is put on the soldier shown spent, a SpendStatCommand for each rise, in the order the engine makes
+        /// them (each its next rise); in sight as it was till the engine has it all (Targets).
+        /// </summary>
+        void Apply()
+        {
+            var kit = last;
+            if (kit == null || sent.ContainsKey(kit.Soldier) || !(Targets(kit) is System.Collections.Generic.Dictionary<string, int> targets)) return;
+            var soldier = kit.Soldier;
+            var orders = kit.Stats.SelectMany(r => Enumerable.Repeat(r.Id, Count(r, targets))).ToList();
+            if (orders.Count == 0) return;
+            sent[soldier] = Time.realtimeSinceStartup;
+            Debug.Log($"[estrategia] características aplicadas a {soldier}: {string.Join(", ", orders)}");
+            foreach (var stat in orders) handlers.OnSpendStat(soldier, stat);
+            Stats(last);
+            // (No answer in time: drawn again with what the engine has.)
+            Root.schedule.Execute(() =>
+            {
+                if (last != null && sent.ContainsKey(soldier)) Stats(last);
+            }).ExecuteLater((long)(SentFor * 1000) + 100);
         }
 
         /// <summary>(A lab's BASTION_CARACT_PASA=<id>: that row's «+» as if hovered, for the photo.)</summary>

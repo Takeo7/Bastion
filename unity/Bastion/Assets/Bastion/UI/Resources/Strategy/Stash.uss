@@ -476,6 +476,39 @@
     flex-shrink: 0;
 }
 
+/* «−» (cuadro 249): before the figure, as «+» after it; its place kept on a row without it. */
+.kstat__minus,
+.kstat__nominus {
+    width: 18px;
+    height: 18px;
+    margin: 0 0 0 6px;
+    flex-shrink: 0;
+}
+
+.kstat__minus {
+    padding: 0;
+    font-size: 14px;
+    color: #e8eae1;
+    background-color: #2a2e2b;
+    border-width: 1px;
+    border-color: #8a8d86;
+    border-radius: 0;
+    -unity-text-align: middle-center;
+}
+
+.kstat__minus:hover {
+    background-color: #3a3e3b;
+    border-color: #e8eae1;
+}
+
+/* Nothing put there to take back: off. */
+.kstat__minus:disabled {
+    color: #4a4d4f;
+    background-color: rgba(0, 0, 0, 0);
+    border-color: #3a3d3f;
+    opacity: 1;
+}
+
 .kstat__plus {
     padding: 0;
     font-size: 14px;
@@ -740,9 +773,37 @@
     flex-shrink: 0;
 }
 
-/* «+» under the pointer: what the rise makes it, in the figure's place. */
-.kstat-row__figure--next {
+/* «+» under the pointer: what the rise makes it, in the figure's place. And the figure with points put and not applied
+   (cuadro 249): as it would be. */
+.kstat-row__figure--next,
+.kstat-row__figure--put {
     color: #8fd05a;
+}
+
+/* «Aplicar» (cuadro 249) under the characteristics, at the right, as wide as its word. */
+.kstat-apply {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 6px;
+}
+
+.kstat-apply__key {
+    color: #11130f;
+    background-color: #8fd05a;
+    border-color: #c5ef9c;
+}
+
+.kstat-apply__key:hover {
+    background-color: #b4ea86;
+    border-color: #ffffff;
+}
+
+/* Nothing put: off, as an off «+». */
+.kstat-apply__key:disabled {
+    color: #6f756c;
+    background-color: #2a2e2b;
+    border-color: #4a4d4f;
+    opacity: 1;
 }
 
 /* What the rise takes when it is more than a point (N16), in the corner of «+», as the grids' counts. */
@@ -774,4 +835,96 @@
 .touch .kstat-row .kstat__plus {
     height: 44px;
     font-size: 20px;
+}
+
+/* «−» too (cuadro 249), and «Aplicar» 44 points tall. */
+.touch .kstat__minus,
+.touch .kstat__nominus {
+    width: 44px;
+    margin-left: 4px;
+}
+
+/* (With two keys of 44 the names lost their end on a Duo, «Puntería cuerpo a cue»: the margins and the figure's column
+   narrower, the name a point smaller.) */
+.touch .kstat-row .kstat__plus,
+.touch .kstat-row .kstat__noplus {
+    margin-left: 4px;
+}
+
+.touch .kstat-row__icon {
+    margin-right: 5px;
+}
+
+.touch .kstat-row__figure {
+    min-width: 40px;
+}
+
+.touch .kstat-row__name {
+    font-size: 12px;
+}
+
+.touch .kstat-row .kstat__minus {
+    height: 44px;
+    font-size: 20px;
+}
+
+.touch .kstat-apply__key {
+    height: 44px;
+}
+
+/* ================================================================ the base on a Duo: three rows in sight (6/12)
+   Producto, on the Duo's Almacén: «solo se ve una fila de las siete; que se vean tres al menos». «Aplicar» on the board's
+   line (KitPanel.Set): the board's word on two lines, its points beside it, «Aplicar» at the right, under the «+»s. The
+   rows only as tall as their keys, the units' and the head's lines a little tighter. */
+.touch .stash-right .kit-board > .skill-board {
+    width: 100px;
+    padding: 0 6px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+/* (Producto, 6/12: green just before «Aplicar», the board's points read as if «Aplicar» spent them.) In the muted grey,
+   as on the map. */
+.touch .stash-right .kit-board .skill-foot__points {
+    margin: 0 0 0 10px;
+    color: var(--t-muted);
+}
+
+.touch .stash-right .kit-board > .kstat-apply {
+    margin: 0 0 0 auto;
+}
+
+.touch .stash-right .kit-board {
+    margin: 2px 0 0 0;
+}
+
+.touch .stash-right .stash-chooser {
+    margin-bottom: 4px;
+}
+
+.touch .stash-right .stash-line {
+    margin-bottom: 2px;
+}
+
+.touch .stash-right .kit-stats {
+    margin-top: 2px;
+}
+
+.touch .stash-right .kstat-unit {
+    height: 16px;
+    min-height: 16px;
+}
+
+.touch .stash-right .kstat-head {
+    margin: 4px 0 2px 0;
+}
+
+.touch .stash-right .kstat-row {
+    padding: 0;
+}
+
+/* (The plate's scroller takes its 6 points: «Puntería cuerpo a cuerpo» lost its end.) A long name on two lines, in its
+   row's 44. */
+.touch .stash-right .kstat-row__name {
+    white-space: normal;
 }

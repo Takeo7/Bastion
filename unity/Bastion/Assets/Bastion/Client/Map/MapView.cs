@@ -79,6 +79,10 @@ namespace Bastion.Client.Map
 
         /// <summary>How far it drives to be gone (tiles): past the map's edge the way it heads, its whole length.</summary>
         float? lataWay;
+        /// <summary>Whether it leaves tail first: its way out (MapBuilder.BusWayOut) is behind it (cuadro 250).</summary>
+        bool lataBacks;
+        /// <summary>Whether it has no way out (MapBuilder.BusShutIn): it fades where it stands (cuadro 254).</summary>
+        bool lataStays;
 
         /// <summary>
         /// La Lata (La Mula, or the campaign's vehicle before it: GameState.vehicle; a skirmish's, the bus) by the evacuation
@@ -151,7 +155,16 @@ namespace Bastion.Client.Map
                 d = e.d;
             }
             Lata.Park(at, Mathf.Atan2(d.x, d.y), zone, s.Mission.EvacDone != true, bay?.Tiles != null && bay.Tiles.Count > 0 ? bay.Tiles.Count / 2f : 0);
-            float ahead = d.x > 0 ? s.Width - at.x : d.x < 0 ? at.x : d.y > 0 ? s.Height - at.z : at.z;
+            // (Its way out: its nose's, or behind it where it stands nose in, cuadro 250: MapBuilder.BusWayOut.)
+            var out_ = d;
+            if (bay?.Tiles != null && bay.Tiles.Count > 0)
+            {
+                var way = MapBuilder.BusWayOut(s);
+                out_ = new Vector2(way.X, way.Y);
+            }
+            lataBacks = Vector2.Dot(out_, d) < 0;
+            lataStays = MapBuilder.BusShutIn(s);
+            float ahead = out_.x > 0 ? s.Width - at.x : out_.x < 0 ? at.x : out_.y > 0 ? s.Height - at.z : at.z;
             lataWay = Mathf.Max(0, ahead) + Lata.Length / 2 + 1;
         }
 
@@ -173,8 +186,10 @@ namespace Bastion.Client.Map
             // Out of the fog while it goes (the 3D review's E-07, 10/11): over tiles seen, seen before and never seen at once,
             // the fog cut it into lit and dark pieces.
             Lata.OutOfFog(true);
+            // (Shut in, it goes nowhere: its doors, its lights, and it fades where it stands.)
+            if (lataStays) return Lata.DepartAsync(0, true, ct);
             Grazes();
-            var going = Lata.DepartAsync(lataWay.Value, false, ct);
+            var going = Lata.DepartAsync(lataWay.Value, false, ct, lataBacks);
             _ = RunOver(ct);
             return going;
         }
@@ -200,7 +215,7 @@ namespace Bastion.Client.Map
         /// </summary>
         void Grazes()
         {
-            var fwd = Lata.transform.forward;
+            var fwd = Lata.transform.forward * (lataBacks ? -1 : 1);
             fwd.y = 0;
             fwd.Normalize();
             var right = new Vector3(fwd.z, 0, -fwd.x);
@@ -253,7 +268,7 @@ namespace Bastion.Client.Map
             var units = Bastion.Client.Units.UnitViews.Current;
             if (Lata == null || units == null || lataWay == null) return;
             var start = Lata.transform.position;
-            var ahead = new Vector3(Mathf.Sin(Lata.Heading), 0, Mathf.Cos(Lata.Heading));
+            var ahead = new Vector3(Mathf.Sin(Lata.Heading), 0, Mathf.Cos(Lata.Heading)) * (lataBacks ? -1 : 1);
             var aside = new Vector3(ahead.z, 0, -ahead.x);
             float half = Lata.Width / 2 * MapSpace.Tile + RunOverSide, nose = Lata.Length / 2 * MapSpace.Tile, way = lataWay.Value * MapSpace.Tile + nose;
             var waiting = units.DeadStanding()

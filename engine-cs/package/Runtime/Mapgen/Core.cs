@@ -254,6 +254,17 @@ namespace Bastion.Engine
             /// clear (ParkBus, BusRing), on a road or track if there is one (Mapgen.EntryEvac).
             /// </summary>
             public bool BusClear;
+            /// <summary>
+            /// Cuadro 250/253: only places for La Lata whose line is clear to the map's edge one way or the other (Mapgen.LaneOut),
+            /// at the entry, where there is one (Mapgen.EntryEvac): ParkBus weighs those of its sides only.
+            /// </summary>
+            public bool BusLaned;
+            /// <summary>
+            /// Cuadro 254 (Arturo, 6/12: «Abrir el hueco»): where no place at the entry has its line clear (BusLaned), those whose
+            /// line can be opened to the edge (Mapgen.LaneOpening): ParkBus weighs those only, the least to take out first, and
+            /// opens it.
+            /// </summary>
+            public bool BusOpened;
             /// <summary>The cars no fire takes, by their nose: a police station's patrol cars (G19).</summary>
             public readonly HashSet<int> Spared = new HashSet<int>();
             /// <summary>The side of the map the squad comes in by, where it comes in by a way through the outline (docs/MAPAS.md §5.10).</summary>

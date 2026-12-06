@@ -3427,15 +3427,15 @@ namespace Bastion.Engine.Tests
             Assert.Equal("el antiviral", Lore.GearA(GearKinds.Antiviral, null));
             // G23.3, El herido (cuadros 71, 73 and 92): by their name or «quien tiene la pierna rota», never «el herido».
             Assert.Equal("El herido", Lore.StageName(NodeKinds.Wounded));
-            Assert.Equal("Alguien con la pierna rota pide ayuda en una zona marcada. No anda: se le lleva a hombros a La Lata, y la escuadra se puede turnar. Quien carga anda como mucho 6 casillas por turno y no dispara el arma principal. La Lata no sale mientras siga fuera con vida; si muere, se sale sin recluta ni recompensa.", Lore.StageLine(NodeKinds.Wounded));
+            Assert.Equal("Alguien con la pierna rota pide ayuda en una zona marcada. No anda: se le lleva a hombros a La Lata, y la escuadra se puede turnar. Quien carga anda 2 casillas menos que su movimiento y no dispara el arma principal. La Lata no sale mientras siga fuera con vida; si muere, se sale sin recluta ni recompensa.", Lore.StageLine(NodeKinds.Wounded));
             Assert.Equal("Buscad a quien pide ayuda en la zona marcada", Lore.WoundedText.Search);
             Assert.Equal(Lore.WoundedText.Search, Lore.VipObjective("Marta Gil", "search"));
             Assert.Equal("Cargad a Marta Gil a hombros", Lore.WoundedText.Carry("Marta Gil"));
             Assert.Equal("Llevad a Marta Gil a La Lata", Lore.WoundedText.Bring("Marta Gil"));
             Assert.Equal("Salid en La Lata", Lore.WoundedText.Leave);
             Assert.Equal("Sin recluta ni recompensa: salid en La Lata", Lore.WoundedText.DeadObjective);
-            Assert.Equal("No anda: se le lleva a hombros. La primera vez que se le carga, se une a la escuadra. Cargar, dejar y pasar cuestan una acción, siempre desde una casilla de al lado; recibir no cuesta nada. Cargando, se anda como mucho 6 casillas por turno y no se dispara el arma principal. Si cae quien carga, queda en el suelo, y ahí le pueden morder. La Lata no sale mientras siga fuera con vida.", Lore.WoundedText.ObjectiveTip);
-            Assert.Equal("Carga a hombros a quien no puede andar, desde una casilla de al lado. Cargando, andas como mucho 6 casillas por turno y no disparas el arma principal; la del hueco de la pistola, sí.", Content.Abilities[AbilityIds.Carry].Description);
+            Assert.Equal("No anda: se le lleva a hombros. La primera vez que se le carga, se une a la escuadra. Cargar, dejar y pasar cuestan una acción, siempre desde una casilla de al lado; recibir no cuesta nada. Quien carga anda 2 casillas menos que su movimiento y no dispara el arma principal. Si cae quien carga, queda en el suelo, y ahí le pueden morder. La Lata no sale mientras siga fuera con vida.", Lore.WoundedText.ObjectiveTip);
+            Assert.Equal("Carga a hombros a quien no puede andar, desde una casilla de al lado. Cargando, andas 2 casillas menos que tu movimiento y no disparas el arma principal; la del hueco de la pistola, sí.", Content.Abilities[AbilityIds.Carry].Description);
             Assert.Equal("Dejar", Content.Abilities[AbilityIds.SetDown].Name);
             Assert.Equal("Deja a quien llevas a hombros en una casilla libre de al lado. En una casilla de La Lata, sube a bordo en el acto.", Lore.WoundedText.SetDownHelp);
             Assert.Equal("Subir a Marta Gil a La Lata", Lore.WoundedText.SetDownAboardAction("Marta Gil"));

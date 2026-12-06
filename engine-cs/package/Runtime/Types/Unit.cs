@@ -293,11 +293,11 @@ namespace Bastion.Engine
         /// </summary>
         public string? Guard { get; set; } // GuardPosts
         /// <summary>
-        /// G23.3: the one `this` carries (AbilityIds.Carry): its unit id. While so, it walks Paths.CarryMoves at most and
+        /// G23.3: the one `this` carries (AbilityIds.Carry): its unit id. While so, it walks Paths.CarryMovesOf at most and
         /// fires no long gun. Null otherwise.
         /// </summary>
         public string? Carrying { get; set; }
-        /// <summary>G23.3: what `this` walked this turn with the wounded on its back, in path cost (Paths.CarryMoves at most). Null: none.</summary>
+        /// <summary>G23.3: what `this` walked this turn with the wounded on its back, in path cost (Paths.CarryMovesOf at most). Null: none.</summary>
         public int? Hauled { get; set; }
         /// <summary>
         /// G23.3: who carries `this`, their unit id. Off the field meanwhile (Alive false, not Evacuated): nobody aims at them,

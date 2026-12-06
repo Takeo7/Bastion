@@ -83,6 +83,8 @@ namespace Bastion.UI.Strategy
         /// <summary>The points of characteristic left to spend, and their words («4 puntos por gastar»; null with none).</summary>
         public int StatLeft;
         public string StatPoints;
+        /// <summary>Points can be put now (cuadro 249): one's own soldier, alive, out of a fight.</summary>
+        public bool StatOpen;
         /// <summary>The rank's name, by the health under the soldier's name.</summary>
         public string Rank;
     }
@@ -117,6 +119,22 @@ namespace Bastion.UI.Strategy
         /// <summary>«+» can be pressed: one's own soldier with the points it takes, and the engine lets it (else it is there, off).</summary>
         public bool Raise;
         public string Tip;
+        /// <summary>The points put in it, applied.</summary>
+        public int Points;
+        /// <summary>
+        /// The rises «+» can put before «Aplicar» (cuadro 249), one after another from what it has: the points each takes
+        /// and what it leaves it at; up to the first past the points left (its cost still shown), or the last there is.
+        /// Empty: none (no points, none of one's own, or it rises no more).
+        /// </summary>
+        public List<StatRiseView> Rises = new List<StatRiseView>();
+    }
+
+    /// <summary>A rise of a characteristic (cuadro 249): the points it takes and what it leaves the figure at.</summary>
+    [Serializable]
+    public sealed class StatRiseView
+    {
+        public int Cost;
+        public int Value;
     }
 
     /// <summary>

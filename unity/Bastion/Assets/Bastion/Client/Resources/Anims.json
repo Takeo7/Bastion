@@ -1801,13 +1801,20 @@
   "bat": {
    "fbx": "SM_Wep_Bat_Wood_01",
    "melee": true,
+   "alone": true,
    "fist": 0.04,
    "size": 0.8,
    "grip": [
     0.0,
     0.0,
     0.044
-   ]
+   ],
+   "two": [
+    0,
+    0,
+    -0.12
+   ],
+   "stroke": "smash"
   },
   "crowbar": {
    "fbx": "apocalypse:SM_Wep_Crowbar_01",

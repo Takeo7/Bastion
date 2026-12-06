@@ -1291,3 +1291,78 @@
 .trade-card__note {
     color: #c9cabe;
 }
+
+/* ================================================================ Arturo's mockup applied (I09, p4; 0.14.28, 6/12) */
+
+/* The title at the top left, over the squad's column (the mockup's: 13 from the edge). */
+.runmap-top {
+    left: 13px;
+}
+
+/* The squad's column black and straight, as the mockup's: from under the title (39 from the screen's top; the view starts
+   49 under it) to 8 from its foot (the view ends 48 over it), its plates at its top, «Volver a la base» at its foot. Its
+   black is the sheet's (.runmap-column, as wide), under «Volver a la base» and a stop's plate. */
+.runmap-side {
+    top: -10px;
+    bottom: -40px;
+    justify-content: flex-start;
+    padding-bottom: 46px;
+}
+
+.runmap-column {
+    position: absolute;
+    left: 12px;
+    top: 39px;
+    bottom: 8px;
+    width: 354px;
+    background-color: #010101;
+}
+
+.runmap-side > .runmap-squad,
+.runmap-side > .runmap-trunk {
+    background-image: none;
+}
+
+.runmap-foot {
+    left: 24px;
+    bottom: 18px;
+}
+
+/* The card's own column at the right, as the squad's (284 wide and 10 from the edge: RunMapScreen.CardSide), the card at
+   its top; the map between the two. Only where the map is no smaller with it (RunMapScreen.Lay): not on a Duo. */
+.runmap-cardside {
+    position: absolute;
+    right: 10px;
+    top: 39px;
+    bottom: 8px;
+    width: 284px;
+    background-color: #010101;
+}
+
+.runmap-card.runmap-card--side {
+    position: relative;
+    width: 236px;
+    padding: 10px 16px 12px 16px;
+    background-image: none;
+}
+
+/* With the finger the squad's column keeps the height it had (the Duo's backpack over the safe area): from the top, the
+   title and «Volver a la base» right of it, as before; black as on the desktop. */
+.touch .runmap-top {
+    left: 382px;
+}
+
+.touch .runmap-side {
+    top: -43px;
+    bottom: -36px;
+    padding-bottom: 0;
+}
+
+.touch .runmap-column {
+    top: 6px;
+    bottom: 12px;
+}
+
+.touch .runmap-foot {
+    bottom: 12px;
+}

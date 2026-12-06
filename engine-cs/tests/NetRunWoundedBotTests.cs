@@ -135,7 +135,7 @@ namespace Bastion.Engine.Tests
             u.Pos = Beside(s, w.Pos, u);
             Assert.True(Exec(s, new AbilityCommand { Unit = u.Id, Ability = AbilityIds.Carry }).Ok);
             u.Pos = Beside(s, u.Pos, u);
-            u.Hauled = Paths.CarryMoves;
+            u.Hauled = Paths.CarryMovesOf(s, u);
             u.Ap = 1;
             var mate = s.Units.First((x) => x.Team == Teams.Xcom && x.CampaignId != null && x.Alive && x.Id != u.Id);
             mate.Pos = Beside(s, u.Pos);
