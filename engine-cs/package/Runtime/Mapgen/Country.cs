@@ -669,12 +669,53 @@ namespace Bastion.Engine
             return true;
         }
 
+        /// <summary>Wilds asked only whether its map has a house standing (WildsHouses): it stops as soon as it knows, nothing more built.</summary>
+        private sealed class HouseProbe
+        {
+            public bool Houses;
+
+            public Rect Found(bool houses, Rect r)
+            {
+                Houses = houses;
+                return r;
+            }
+        }
+
+        /// <summary>
+        /// Whether the wilds' map of `seed` with no site has a house standing on it (Arturo, 7/12): the farmhouse (its barn only
+        /// ever with it) or the cabin left whole; a farmhouse's ruins and a cabin in ruins are none (RunMap.CountryHouses).
+        /// GenerateLayout's steps before Wilds and Wilds's own up to its houses, on the same rng: the farmhouse's ruins built
+        /// as they are, for the cabin's site and its ruin draw after them; nothing after them builds a house or takes one away
+        /// (the test, RunCountryHousesTests). `kind` and `itemOutdoors` are the layout's (GenOptions.Kind, ItemOutdoors): a
+        /// farmstead or ruins.
+        /// </summary>
+        public static bool WildsHouses(int seed, string kind, bool itemOutdoors = false)
+        {
+            // GenerateLayout's, in its order, as far as Wilds.
+            var rng = new Rng(seed);
+            var (W, H) = GeneratedSize(Biomes.Wilds);
+            var c = new Canvas(W, H);
+            var flipX = rng.Int(2) == 1;
+            var flipY = rng.Int(2) == 1;
+            var swap = rng.Int(2) == 1;
+            c.Backwards[0] = swap ? flipY : flipX;
+            c.Backwards[1] = swap ? flipX : flipY;
+            var outdoorItem = kind == MissionKinds.Recovery && itemOutdoors;
+            var role = !outdoorItem && (kind == MissionKinds.Recovery || kind == MissionKinds.Rescue) ? Roles.Indoor : Roles.Open;
+            for (var y = 0; y < 5; y++) for (var x = 0; x < 5; x++) c.Reserve(x, y);
+            var style = PickStyle(rng);
+            style.TownKind = Places.TownKindSeed(seed);
+            var probe = new HouseProbe();
+            Wilds(c, rng, style, role, probe);
+            return probe.Houses;
+        }
+
         /// <summary>
         /// Wilds: a dirt track from the squad's corner to the far side, a farmstead or
         /// ruins beside it near the objective and a cabin halfway, fenced fields, hills,
-        /// groves with clearings between them and rock outcrops.
+        /// groves with clearings between them and rock outcrops. With `probe`, only as far as its houses (WildsHouses).
         /// </summary>
-        private static Rect Wilds(Canvas c, Rng rng, Style style, string role)
+        private static Rect Wilds(Canvas c, Rng rng, Style style, string role, HouseProbe? probe = null)
         {
             var W = c.Width;
             var H = c.Height;
@@ -707,6 +748,7 @@ namespace Bastion.Engine
                 var house = SiteNear(c, target, style.House, style.HouseDepth, toTrack, rng);
                 if (house != null)
                 {
+                    if (probe != null) return probe.Found(true, house.Value.R);
                     var hs = house.Value;
                     objective = MakeBuilding(c, hs.R, rng, Plans.Rooms, hs.Front, style, Furnishes.Home).Outer;
                     var along = Grid.Dirs4[(hs.Front + 1) % 4];
@@ -743,10 +785,12 @@ namespace Bastion.Engine
             // Halfway along: a cabin, sometimes in ruins.
             var halfway = track[(int)Js.Round(track.IndexOf(near) * 0.45)];
             var cabinSite = SiteNear(c, halfway, style.House, style.HouseDepth, toTrack, rng, 7);
+            if (probe != null && cabinSite == null) return probe.Found(false, Rect(0, 0, 0, 0));
             if (cabinSite != null)
             {
                 var cabin = MakeBuilding(c, cabinSite.Value.R, rng, Plans.Rooms, cabinSite.Value.Front, style, Furnishes.Home);
                 if (rng.Next() < 0.35) Ruin(c, cabin, rng);
+                if (probe != null) return probe.Found(!cabin.Ruined, cabin.Outer);
                 farm ??= cabin.Outer;
             }
             // Fields near the farm, gates towards it, and one more out in the open.

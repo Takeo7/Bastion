@@ -572,5 +572,32 @@ namespace Bastion.Engine
                     return MapSource.Generated(Biomes.City, seed);
             }
         }
+
+        /// <summary>Whether a country fight's map has a house standing on it, the farmhouse or the cabin left whole (Arturo, 7/12:
+        /// the map's icon, a weather vane with one and a flower without; ruins alone are none). False for any other site and
+        /// for a stop.</summary>
+        public static bool CountryHouses(RunNode n)
+        {
+            if (n.Site != Places.Country || MapOf(n) == null) return false;
+            // The layout's kind as Launch's map asks for it (Setup.LayoutKind: a Saqueo's is a Recuperación's); a run's fight
+            // never puts a Recuperación's item outdoors (Launch passes no ItemOutdoors).
+            var kind = Runs.MissionKindOf(n.Kind);
+            var key = (n.Seed!.Value, kind == MissionKinds.Scavenge ? MissionKinds.Recovery : kind);
+            // Drawn over and over with the expedition's map (some 30 nodes a screen): each seed and layout worked out once.
+            lock (HousesKnown)
+            {
+                if (HousesKnown.TryGetValue(key, out var known)) return known;
+            }
+            var houses = Mapgen.WildsHouses(key.Item1, key.Item2);
+            lock (HousesKnown)
+            {
+                if (HousesKnown.Count >= 4096) HousesKnown.Clear();
+                HousesKnown[key] = houses;
+            }
+            return houses;
+        }
+
+        /// <summary>CountryHouses's answers, by seed and layout kind.</summary>
+        private static readonly Dictionary<(int, string), bool> HousesKnown = new Dictionary<(int, string), bool>();
     }
 }

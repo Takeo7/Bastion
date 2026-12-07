@@ -1329,12 +1329,12 @@
 }
 
 /* The card's own column at the right, as the squad's (284 wide and 10 from the edge: RunMapScreen.CardSide), the card at
-   its top; the map between the two. Only where the map is no smaller with it (RunMapScreen.Lay): not on a Duo. */
+   its top; the map between the two. Only where the map is no smaller with it (RunMapScreen.Lay): not on a Duo. As tall as
+   its card (7/12: no empty frame under it). */
 .runmap-cardside {
     position: absolute;
     right: 10px;
     top: 39px;
-    bottom: 8px;
     width: 284px;
     background-color: #010101;
 }
@@ -1344,6 +1344,121 @@
     width: 236px;
     padding: 10px 16px 12px 16px;
     background-image: none;
+}
+
+/* ================================================================ The three cards (part B, Producto 7/12) */
+
+/* The squad's, the map's and the stop's: three cards with room between them (RunMapScreen.CardGap), a thin line round
+   each. The map's is the room left between the other two: its borders (RunMapScreen.FrameMap) the gaps' colour, over the
+   ground round it. */
+.runmap-column,
+.runmap-cardside {
+    border-width: 1px;
+    border-color: #2b302d;
+    border-radius: 8px;
+}
+
+.runmap-mapcard {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-color: #15181a;
+}
+
+.runmap-mapcard__line {
+    flex-grow: 1;
+    border-width: 1px;
+    border-color: #2b302d;
+    border-radius: 8px;
+}
+
+/* In its column the card's height eases to its words' (RunMapScreen.EaseCard), and the words fade in from a little below
+   when they change (FadeIn): 180 ms. */
+.runmap-card.runmap-card--side {
+    overflow: hidden;
+    transition-property: height;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out;
+}
+
+.runmap-card__inner {
+    flex-shrink: 0;
+    transition-property: opacity, translate;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out;
+}
+
+.runmap-card__inner--from {
+    opacity: 0;
+    translate: 0 6px;
+    transition-duration: 0s;
+}
+
+/* The stops one can go to, a row each (RunMapScreen.ShowDests): its icon, its name and danger; whose mark, at its left. */
+.runmap-card .rcard__dest {
+    flex-direction: row;
+    align-items: center;
+    margin: 6px 0 0 0;
+    padding: 4px 8px 4px 4px;
+    min-height: 44px;
+    background-color: #1a1e1c;
+    background-image: none;
+    border-width: 0;
+    border-left-width: 3px;
+    border-radius: 6px;
+}
+
+.runmap-card .rcard__dest:hover {
+    background-color: #252a27;
+}
+
+.runmap-card .rcard__dest--picked {
+    background-color: #2c312e;
+}
+
+.rcard__dest-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    background-color: #0b0d0c;
+    border-radius: 6px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.rcard__dest-words {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.rcard__dest-name {
+    font-size: 14px;
+    color: #eceee7;
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+.rcard__dest-danger {
+    margin-top: 2px;
+    font-size: 11px;
+    -unity-text-align: middle-left;
+}
+
+/* «Ir a esta parada» under its row, edge to edge with it (7/12): no side borders, the row's corners. */
+.runmap-card.runmap-card--side .rcard__go {
+    margin-left: 0;
+    margin-right: 0;
+    border-left-width: 0;
+    border-right-width: 0;
+    border-radius: 6px;
+}
+
+/* A stop not seen yet, under the pointer: its plate over its words. */
+.rcard__plate {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 6px;
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 /* With the finger the squad's column keeps the height it had (the Duo's backpack over the safe area): from the top, the

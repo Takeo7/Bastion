@@ -228,6 +228,11 @@ namespace Bastion.UI.Strategy
         public string AddedIcon;
         /// <summary>A special map (the hospital, the offices…: Arturo, 17/11): its place's drawing as a third badge; null, none.</summary>
         public string SiteIcon;
+        /// <summary>
+        /// Its place's picture on the map (Resources/Strategy/MapaSitios, Arturo's, 7/12): the place's id, «country-houses»
+        /// for the country with houses, the boss's «factory»; null, a stop with none (its symbol of always).
+        /// </summary>
+        public string SiteArt;
         /// <summary>A line under its name, in red: a Rescate with no seat left in La Lata (N2, 17/11: Lore.RescueNoSeatTag).</summary>
         public string Warn;
         /// <summary>One it can go to, but can't now (ChooseNodeRefusal); null, it can.</summary>

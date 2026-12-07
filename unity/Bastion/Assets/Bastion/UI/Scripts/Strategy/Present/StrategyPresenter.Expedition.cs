@@ -81,6 +81,9 @@ namespace Bastion.UI.Strategy
                     nv.Name = StrategyText.Runs.NodeName(n.Kind, run.Chapter);
                     nv.Icon = NodeIcon(n.Kind);
                     nv.Stop = NodeKinds.IsStop(n.Kind);
+                    // Its place's picture on the map (7/12): the boss's, the factory's; a stop's, none.
+                    if (n.Kind == NodeKinds.Boss) nv.SiteArt = "factory";
+                    else if (!nv.Stop && n.Site != null) nv.SiteArt = RunMap.CountryHouses(n) ? "country-houses" : n.Site;
                     // The card in parts (cuadro 132): its row, its danger (a fight's), what to do, where.
                     nv.Kicker = StrategyText.Runs.Kicker(n.Row);
                     nv.What = StrategyText.Runs.StageLine(n);

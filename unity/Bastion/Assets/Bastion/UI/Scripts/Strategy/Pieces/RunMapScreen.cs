@@ -43,13 +43,20 @@ namespace Bastion.UI.Strategy
         /// <summary>Where the stops go on it: the base at the foot, the last row at the top, between the two sides (the right is the panel's).</summary>
         const float Left = 150, Right = 1180, Top = 116, Foot = 1929;
         /// <summary>A symbol's box and an unseen stop's disc (the mockup's 80 px cells and 30 px discs); a way's width.</summary>
-        const float SymbolSide = 80, DiscSide = 30, WayWidth = 4.74f;
+        const float SymbolSide = 80, DiscSide = 30;
+        /// <summary>
+        /// Every stop's drawing this wide at its widest; the ways ahead and the way done. Arturo's mockup of 7/12 (a map 1183
+        /// × 1330 px): ~70 px, 6–8 px and 8–9 px, its rows ~185 px apart; here × 1.23, to this sheet's rows (~227 apart: its
+        /// 1920 have the panel's side too, so not by the widths).
+        /// </summary>
+        const float Seen = 86, WayWidth = 8.6f, WayDoneWidth = 10.4f;
 
         // (I09, cuadro 234: p4 measured on Arturo's mockup, the ways #6C6C64, the discs #909090 lit or not, the dimmed symbols
         // half their light, #777A73 on the white.)
         // (I09 applied, 6/12: all the ways one width, as on the mockup; the way done still lighter, cuadro 252: «Más claro, como
         // antes».)
-        static readonly Color WayColour = new Color32(0x6C, 0x6C, 0x64, 0xff), WayDone = new Color32(0xC9, 0xCA, 0xBE, 0xff);
+        // (Arturo, 7/12: the way done white, the ways ahead #797979, both thicker and lighter than the ground's curves.)
+        static readonly Color WayColour = new Color32(0x79, 0x79, 0x79, 0xff), WayDone = Color.white;
         static readonly Color Unknown = new Color32(0x90, 0x90, 0x90, 0xff), Event = new Color32(0x97, 0x9D, 0x93, 0xff);
         static readonly Color Ink = new Color32(0xEC, 0xEE, 0xE7, 0xff), BossInk = new Color(1f, 0.416f, 0.333f), Marker = new Color(0.94f, 0.31f, 0.24f);
         /// <summary>The trunk's rows in view on the panel; a taller trunk scrolls.</summary>
@@ -78,6 +85,13 @@ namespace Bastion.UI.Strategy
         /// </summary>
         readonly VisualElement cardSide;
         bool cardInSide;
+        /// <summary>The card's words, inside it: its height eased to theirs in the column (part B, 7/12).</summary>
+        readonly VisualElement cardBody;
+        /// <summary>
+        /// The map's own card (part B of 7/12: three cards with room between them), round the room between the squad's column
+        /// and the card's: its line, and the ground hidden in the gaps (its borders, the backdrop's colour).
+        /// </summary>
+        readonly VisualElement mapCard;
         /// <summary>
         /// A stop proposed with two (Arturo, 29/11, cuadro 223): beside it, whose it is and the keys to answer (Aceptar and
         /// Rechazar; Retirar for one's own), with what is left of the clock. No plate in the middle of the screen.
@@ -114,6 +128,8 @@ namespace Bastion.UI.Strategy
         /// <summary>The stage under the pointer, and the one picked with a click (the card shows the first of them that is there).</summary>
         string hovered;
         string picked;
+        /// <summary>With the finger, a stop touched once (part B, 7/12): its card shown, not picked yet; a second touch picks it.</summary>
+        string peeked;
 
         static string built;
         float buildAt = -1;
@@ -141,12 +157,18 @@ namespace Bastion.UI.Strategy
             sheet = new Ground(Resources.Load<Texture2D>("Strategy/mapa-curvas")) { Tint = GroundLight, pickingMode = PickingMode.Ignore };
             sheet.AddToClassList("runmap-sheet");
             field.Add(sheet);
+            // (Over the ground, under the ways and the stops.)
+            mapCard = Ui.El("runmap-mapcard", field);
+            mapCard.pickingMode = PickingMode.Ignore;
+            Ui.El("runmap-mapcard__line", mapCard).pickingMode = PickingMode.Ignore;
             ink = Ui.El("runmap-ink", field);
             ink.pickingMode = PickingMode.Ignore;
             ink.generateVisualContent += DrawInk;
             marks = Ui.El("runmap-marks", field);
             marks.pickingMode = PickingMode.Ignore;
             card = Ui.El("panel runmap-card", field);
+            cardBody = Ui.El("runmap-card__inner", card);
+            cardBody.RegisterCallback<GeometryChangedEvent>(_ => EaseCard());
             cardSide = Ui.El("runmap-cardside", plate);
             cardSide.pickingMode = PickingMode.Ignore;
             Ui.Show(cardSide, false);
@@ -235,6 +257,7 @@ namespace Bastion.UI.Strategy
                     handlers.OnNodePicked(null);
                 }
                 hovered = null;
+                peeked = null;
                 // (The labs' captures: BASTION_MAPA_ELIGE=n3-0, that stop picked, for its card.)
                 if (Application.isEditor && Environment.GetEnvironmentVariable("BASTION_MAPA_ELIGE") is string lab && v.Nodes.Any(n => n.Id == lab)) picked = lab;
                 // A new expedition's map, the first time it is seen: built (T9).
@@ -590,8 +613,10 @@ namespace Bastion.UI.Strategy
                 cardInSide = inSide;
                 card.EnableInClassList("runmap-card--side", inSide);
                 (inSide ? cardSide : marks).Add(card);
+                EaseCard();
             }
             Ui.Show(cardSide, inSide);
+            FrameMap(size, inSide);
             var room = new Vector2(Mathf.Max(200, inSide ? withSide : size.x - panel), size.y);
             if (room == laidFor && panel == mapLeft) return;
             laidFor = room;
@@ -620,6 +645,7 @@ namespace Bastion.UI.Strategy
                 tall = room.y;
             }
             field.style.height = tall;
+            mapCard.style.height = tall;
             fit = new Vector2(both, both);
             origin = new Vector2(mapLeft + Edge + (room.x - 2 * Edge - boxW * both) / 2 - (Left - Around) * both, HeadRoom + (tall - HeadRoom - Edge - boxH * both) / 2 - (Top - Around) * both);
             // Opened at the foot, the base in sight (a lab's BASTION_MAPA_ARRIBA=1: at the top, the last rows).
@@ -640,6 +666,28 @@ namespace Bastion.UI.Strategy
             Draw(view);
             ShowVote();
             stop?.Refit();
+        }
+
+        /// <summary>The room between two cards (part B, 7/12), screen pixels.</summary>
+        const float CardGap = 12;
+
+        /// <summary>
+        /// The map's card between the squad's column and the card's (or the screen's edge, on a Duo), as tall as theirs: its
+        /// borders hide the ground round it, so that the three read as three cards with room between them.
+        /// </summary>
+        void FrameMap(Vector2 size, bool inSide)
+        {
+            // (On a Duo, as before: the card beside its stop, no frame.)
+            Ui.Show(mapCard, inSide);
+            var col = column.layout;
+            if (float.IsNaN(col.width) || col.width <= 0) return;
+            // (Over the whole sheet, the map's room its hole: the gaps' colour round the three cards, under the other two.)
+            var right = inSide && !float.IsNaN(cardSide.layout.width) && cardSide.layout.width > 0 ? cardSide.layout.xMin - CardGap : size.x - 10;
+            mapCard.style.width = size.x;
+            mapCard.style.borderLeftWidth = col.xMax + CardGap;
+            mapCard.style.borderRightWidth = Mathf.Max(0, size.x - right);
+            mapCard.style.borderTopWidth = Mathf.Max(0, col.yMin);
+            mapCard.style.borderBottomWidth = Mathf.Max(0, size.y - col.yMax);
         }
 
         /// <summary>The sheet's margin, the room the title takes at the top (screen pixels), and the room round the stops' box (the mockup's pixels: a symbol's).</summary>
@@ -713,7 +761,7 @@ namespace Bastion.UI.Strategy
                 // little above the lit ring.
                 var node = view.Nodes.FirstOrDefault(n => n.Id == list[i].Node);
                 var p = at[list[i].Node];
-                var gap = (node != null && node.Hidden ? DiscSide : SymbolSide * 0.78f) * scale / 2 + 14;
+                var gap = (node != null && node.Hidden ? Seen : SymbolSide * 0.78f) * scale / 2 + 14;
                 votes[i].style.left = p.x;
                 votes[i].style.top = p.y - gap;
                 votes[i].style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
@@ -781,7 +829,7 @@ namespace Bastion.UI.Strategy
             Rooms(v);
             for (var i = 0; i < links.Count; i++)
             {
-                ways.Add((Clipped(roads[i].Select(OnScreen).ToList()), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
+                ways.Add((Clipped(roads[i].Select(OnScreen).ToList(), links[i].From ?? "start", links[i].To), links[i].Taken ? 3 : links[i].Open ? 2 : links[i].Dim ? 0 : 1, byId[links[i].To].Row));
                 // The way that would be taken to the stop proposed: the one open now that ends there.
                 if (links[i].Open && v.Proposals.Find(x => x.Node == links[i].To) is RunProposalView asked) proposedWays.Add((ways[ways.Count - 1].line, byId[links[i].To].Row, asked.Color));
                 if (links[i].Open) openWays[links[i].To] = ways[ways.Count - 1].line;
@@ -790,7 +838,8 @@ namespace Bastion.UI.Strategy
             ways.Sort((x, y) => x.kind.CompareTo(y.kind));
 
             // The base: the Refugio's symbol (Arturo's I04, 5/12: La Lata no longer drawn on the map).
-            Mark(at["start"], Base, SymbolSide, Color.white, 1, null);
+            // (White, as every stop passed: Producto, 7/12; the atlas's white copy, its picture as it is.)
+            Mark(at["start"], White(Base), SideOf(White(Base)), Color.white, 1, null);
             looks.Clear();
 
             foreach (var n in v.Nodes)
@@ -799,7 +848,7 @@ namespace Bastion.UI.Strategy
                 var id = n.Id;
                 var open = n.Open && n.Why == null;
                 var lit = open || n.At || n.Done || n.Boss;
-                var r = (n.Hidden ? DiscSide : SymbolSide * 0.7f) * scale / 2 + 6;
+                var r = Seen * scale / 2 + 6;
                 // (A finger's 44 points across at the least: Red's probe on the Duo measured 36, 30/11.)
                 if (Bastion.Client.GameInput.Touch) r = Mathf.Max(r, 22);
                 VisualElement hit;
@@ -817,6 +866,12 @@ namespace Bastion.UI.Strategy
                 marks.Add(hit);
                 Rise(hit, n.Row);
                 var light = lit ? 1 : Dim;
+                // Not seen yet: Arturo's plate (7/12), in place of the disc; once seen, its place's picture.
+                if (n.Hidden && Site("unknown") is Sprite plate)
+                {
+                    looks[id] = new Look { E = Mark(p, plate, SideOf(plate), Color.white, light, hit, r), Sprite = plate, Colour = Color.white, Light = light };
+                    continue;
+                }
                 if (n.Hidden)
                 {
                     var disc = Ui.El("rnode__disc", hit);
@@ -829,13 +884,22 @@ namespace Bastion.UI.Strategy
                     looks[id] = new Look { E = disc, Colour = disc.style.backgroundColor.value, Disc = true };
                     continue;
                 }
-                var cell = CellOf(n);
+                // Its place's (7/12): white once passed or where the squad is, grey ahead; the boss's white to be tinted red.
+                if (SiteOf(n, n.Done || n.At || n.Boss) is Sprite site)
+                {
+                    var tint = n.Boss ? BossInk : Color.white;
+                    looks[id] = new Look { E = Mark(p, site, SideOf(site), tint, light, hit, r), Sprite = site, Bright = SiteOf(n, true), Colour = tint, Light = light };
+                    continue;
+                }
+                // Passed or where the squad is, white as the places' (Producto, 7/12): the atlas's white copy, Arte's tinted white.
+                var passed = (n.Done || n.At) && !n.Boss;
+                var cell = passed ? White(CellOf(n)) : CellOf(n);
                 // The mockup's own; else Arte's five, filled as those, white to be tinted (the events' grey-green, the boss
                 // in red: cuadro 211); a kind with neither, its small symbol of always. (I06, cuadro 234: these, no new set.)
-                if (cell != null) looks[id] = new Look { E = Mark(p, cell, SymbolSide, Color.white, light, hit, r), Sprite = cell, Colour = Color.white, Light = light };
-                else if (OursOf(n) is Sprite ours) looks[id] = new Look { E = Mark(p, ours, SymbolSide, n.Boss ? BossInk : Event, light, hit, r), Colour = n.Boss ? BossInk : Event, Light = light };
-                else looks[id] = new Look { E = Symbol(p, n.Icon, SymbolSide * 0.62f, n.Boss ? BossInk : Event, light, hit, r), Colour = n.Boss ? BossInk : Event, Light = light };
-                // (No La Lata beside the stop the squad is at (I04): the white ring says it, DrawInk.)
+                if (cell != null) looks[id] = new Look { E = Mark(p, cell, SideOf(cell), Color.white, light, hit, r), Sprite = cell, Colour = Color.white, Light = light };
+                else if (OursOf(n) is Sprite ours) looks[id] = new Look { E = Mark(p, ours, SideOf(ours), n.Boss ? BossInk : passed ? Color.white : Event, light, hit, r), Colour = n.Boss ? BossInk : passed ? Color.white : Event, Light = light };
+                else looks[id] = new Look { E = Symbol(p, n.Icon, SymbolSide * 0.62f, n.Boss ? BossInk : passed ? Color.white : Event, light, hit, r), Colour = n.Boss ? BossInk : passed ? Color.white : Event, Light = light };
+                // (No La Lata beside the stop the squad is at (I04), and no ring round it (7/12): the way done ends there.)
             }
             if (hovered != null) Lit(hovered, true);
             if (partnerPicked != null && partnerPicked != hovered) Lit(partnerPicked, false);
@@ -898,6 +962,29 @@ namespace Bastion.UI.Strategy
             if (arteCells.TryGetValue(k, out var s) && s != null && s.texture != null) return s;
             var w = arte.width / 5f;
             return arteCells[k] = Sprite.Create(arte, new Rect(k * w, 0, w, arte.height), Vector2.one * 0.5f);
+        }
+
+        static readonly Dictionary<string, Sprite> sites = new Dictionary<string, Sprite>();
+
+        /// <summary>A picture of Resources/Strategy/MapaSitios (7/12: a place's in grey, its «-blanco» copy, «unknown»'s plate); null, none.</summary>
+        static Sprite Site(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (sites.TryGetValue(name, out var s) && s != null && s.texture != null) return s;
+            var tex = Resources.Load<Texture2D>("Strategy/MapaSitios/" + name);
+            if (tex == null) return null;
+            return sites[name] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.one * 0.5f);
+        }
+
+        /// <summary>A stop's place's picture, its white copy or its grey one; null, a stop with none (or a place with no picture).</summary>
+        static Sprite SiteOf(RunNodeView n, bool white) => n.SiteArt == null ? null : Site(white ? n.SiteArt + "-blanco" : n.SiteArt);
+
+        /// <summary>A sprite's side (the mockup's pixels) for its painted part to be `Seen` across at its widest: all the stops one size (7/12).</summary>
+        static float SideOf(Sprite s)
+        {
+            if (s == null) return SymbolSide;
+            var part = Painted(s);
+            return Seen / Mathf.Clamp(Mathf.Max(part.width, part.height), 0.3f, 1f);
         }
 
         /// <summary>A sprite `side` wide (the mockup's pixels) centred on `p`, or in a stop's hit area of radius `r`.</summary>
@@ -980,29 +1067,40 @@ namespace Bastion.UI.Strategy
 
         /// <summary>Each icon's room on the sheet as laid out (screen pixels): a box, or a disc's circle (Box.width &lt; 0: centre and radius in x, y and height).</summary>
         readonly List<Rect> rooms = new List<Rect>();
+        /// <summary>Each room's stop (its centre, and its place in `rooms` by the stop's id): a way's two ends' shrunk if it comes out too short.</summary>
+        readonly List<Vector2> roomAt = new List<Vector2>();
+        readonly Dictionary<string, int> roomOf = new Dictionary<string, int>();
 
         /// <summary>The rooms of the base and of every stop: the painted part of its icon and a little round it.</summary>
         void Rooms(RunMapView v)
         {
             rooms.Clear();
             rings.Clear();
-            if (at.TryGetValue("start", out var b)) rooms.Add(BoxOf(b, Base, SymbolSide));
+            roomAt.Clear();
+            roomOf.Clear();
+            if (at.TryGetValue("start", out var b))
+            {
+                roomOf["start"] = rooms.Count;
+                roomAt.Add(b);
+                rooms.Add(BoxOf(b, Base, SideOf(Base)));
+            }
             foreach (var n in v.Nodes)
             {
                 if (!at.TryGetValue(n.Id, out var p)) continue;
-                if (n.Hidden)
+                roomOf[n.Id] = rooms.Count;
+                roomAt.Add(p);
+                var plate = n.Hidden ? Site("unknown") : null;
+                if (n.Hidden && plate == null)
                 {
                     rooms.Add(new Rect(p.x, p.y, -1, DiscSide * scale / 2 + RoomGap));
                     continue;
                 }
-                var sprite = CellOf(n) ?? OursOf(n);
-                var box = sprite != null ? BoxOf(p, sprite, SymbolSide) : BoxOf(p, null, SymbolSide * 0.62f);
+                var sprite = plate ?? SiteOf(n, false) ?? CellOf(n) ?? OursOf(n);
+                var box = sprite != null ? BoxOf(p, sprite, SideOf(sprite)) : BoxOf(p, null, SymbolSide * 0.62f);
                 rooms.Add(box);
                 // Its ring (picked, under the pointer, where the squad is) round all of its painted part, corners too.
                 var corner = new Vector2(box.width, box.height) / 2 - Vector2.one * RoomGap;
                 rings[n.Id] = Mathf.Max(SymbolSide * 0.78f * scale / 2 + 5, corner.magnitude + 4);
-                // Where the squad is, its white ring for good (DrawInk): the ways stop at the ring, not inside it.
-                if (n.At) rooms.Add(new Rect(p.x, p.y, -1, rings[n.Id] + RoomGap));
             }
         }
 
@@ -1014,10 +1112,17 @@ namespace Bastion.UI.Strategy
             return Rect.MinMaxRect(p.x + part.xMin * px - RoomGap, p.y + part.yMin * px - RoomGap, p.x + part.xMax * px + RoomGap, p.y + part.yMax * px + RoomGap);
         }
 
-        bool InRoom(Vector2 q)
+        /// <summary>Whether `q` is in a room; the rooms `a` and `b` (a way's two ends) shrunk to `s` of theirs about their stop.</summary>
+        bool InRoom(Vector2 q, int a = -1, int b = -1, float s = 1)
         {
-            foreach (var r in rooms)
+            for (var i = 0; i < rooms.Count; i++)
             {
+                var r = rooms[i];
+                if (s < 1 && (i == a || i == b))
+                {
+                    var c = roomAt[i];
+                    r = r.width < 0 ? new Rect(r.x, r.y, -1, r.height * s) : Rect.MinMaxRect(c.x + (r.xMin - c.x) * s, c.y + (r.yMin - c.y) * s, c.x + (r.xMax - c.x) * s, c.y + (r.yMax - c.y) * s);
+                }
                 if (r.width < 0)
                 {
                     if ((q - r.position).sqrMagnitude < r.height * r.height) return true;
@@ -1031,8 +1136,35 @@ namespace Bastion.UI.Strategy
         /// A way's line cut where it runs into a room (InRoom): walked in steps of a pixel and a half, each edge found to a
         /// tenth of one; the pen lifted inside and put down again past it.
         /// </summary>
-        Way Clipped(List<Vector2> line)
+        /// (Two stops very near, the way between them came out at nothing or almost (Producto, 7/12: the gap before the stop
+        /// the squad is at): cut again with its two ends' rooms smaller, until some of it shows. The icons as they are.)
+        Way Clipped(List<Vector2> line, string from, string to)
         {
+            var a = from != null && roomOf.TryGetValue(from, out var i) ? i : -1;
+            var b = to != null && roomOf.TryGetValue(to, out var j) ? j : -1;
+            // (Half a stop's width at the least: Producto's «a cero o casi» was a stroke of ~20 px between two boxes' corners.)
+            var least = Mathf.Max(14, Seen * scale * 0.6f);
+            Way way = null;
+            foreach (var s in new[] { 1f, 0.8f, 0.65f, 0.5f, 0.4f })
+            {
+                way = Clipped(line, a, b, s);
+                if (Drawn(way) >= least) break;
+            }
+            return way;
+        }
+
+        /// <summary>How long a way is where it is drawn (screen pixels).</summary>
+        static float Drawn(Way way)
+        {
+            var d = 0f;
+            for (var i = 1; i < way.Points.Count; i++)
+                if (!way.Lift[i]) d += Vector2.Distance(way.Points[i - 1], way.Points[i]);
+            return d;
+        }
+
+        Way Clipped(List<Vector2> line, int ra, int rb, float rs)
+        {
+            bool InRoom(Vector2 q) => this.InRoom(q, ra, rb, rs);
             var way = new Way { From = line.Count > 0 ? line[0] : Vector2.zero };
             if (line.Count == 0) return way;
             void Add(Vector2 q, bool lift)
@@ -1076,6 +1208,8 @@ namespace Bastion.UI.Strategy
         {
             public VisualElement E;
             public Sprite Sprite;
+            /// <summary>Its white copy under the pointer, if it has one of its own (a place's «-blanco»).</summary>
+            public Sprite Bright;
             public Color Colour;
             public float Light = 1;
             public bool Disc;
@@ -1102,7 +1236,7 @@ namespace Bastion.UI.Strategy
             // (A line drawing takes its parent's tint when painted: painted again.)
             foreach (var c in l.E.Children()) c.MarkDirtyRepaint();
             // The atlas's own colours (its greys) can't be tinted lighter: its white copy.
-            if (l.Sprite != null) l.E.style.backgroundImage = new StyleBackground(to != null ? White(l.Sprite) : l.Sprite);
+            if (l.Sprite != null) l.E.style.backgroundImage = new StyleBackground(to != null ? l.Bright ?? White(l.Sprite) : l.Sprite);
         }
 
         static Texture2D atlasCopy, arteCopy, whiteAtlas;
@@ -1133,6 +1267,11 @@ namespace Bastion.UI.Strategy
             return copy;
         }
 
+        static readonly Dictionary<Texture2D, Texture2D> readables = new Dictionary<Texture2D, Texture2D>();
+
+        /// <summary>A texture's pixels that can be read (MapaSitios's pictures, imported as they are).</summary>
+        static Texture2D Readable(Texture2D t) => t.isReadable ? t : readables.TryGetValue(t, out var c) && c != null ? c : readables[t] = Copy(t, false);
+
         /// <summary>The atlas cell's white copy (Lit).</summary>
         static Sprite White(Sprite s)
         {
@@ -1149,7 +1288,7 @@ namespace Bastion.UI.Strategy
         static Rect Painted(Sprite s)
         {
             if (painted.TryGetValue(s, out var known)) return known;
-            var tex = s.texture == atlas ? atlasCopy ??= Copy(atlas, false) : s.texture == arte ? arteCopy ??= Copy(arte, false) : s.texture != null && s.texture.isReadable ? s.texture : null;
+            var tex = s.texture == atlas ? atlasCopy ??= Copy(atlas, false) : s.texture == arte ? arteCopy ??= Copy(arte, false) : s.texture != null ? Readable(s.texture) : null;
             var all = new Rect(-0.5f, -0.5f, 1, 1);
             if (tex == null) return painted[s] = all;
             var r = s.rect;
@@ -1183,8 +1322,19 @@ namespace Bastion.UI.Strategy
         }
 
         /// <summary>A click on a stage that can be taken: picked, its card kept (the way goes with «Ir a esta parada»).</summary>
-        void Pick(string id)
+        void Pick(string id) => Pick(id, false);
+
+        /// <summary>`now`: from the column's list, picked at once (its card is the list's row).</summary>
+        void Pick(string id, bool now)
         {
+            // With the finger (part B, 7/12): the first touch shows its card, the second picks it.
+            if (!now && Bastion.Client.GameInput.Touch && peeked != id && picked != id)
+            {
+                peeked = id;
+                ShowCard();
+                return;
+            }
+            peeked = null;
             picked = id;
             handlers.OnNodePicked(id);
             ink.MarkDirtyRepaint();
@@ -1200,7 +1350,92 @@ namespace Bastion.UI.Strategy
             if (view == null) return null;
             RunNodeView By(string id) => id == null ? null : view.Nodes.FirstOrDefault(n => n.Id == id);
             // (Not the stop proposed by itself any more: its keys are beside it, ShowVote; its card, under the pointer as any other's.)
-            return By(hovered) ?? By(picked) ?? (view.Nodes.Any(n => n.Open) ? null : view.Nodes.FirstOrDefault(n => n.At));
+            // In the card's column the one picked is in the list (Dests), not a card of its own (part B, 7/12).
+            return By(hovered) ?? By(peeked) ?? (cardInSide ? null : By(picked)) ?? (view.Nodes.Any(n => n.Open) ? null : view.Nodes.FirstOrDefault(n => n.At));
+        }
+
+        /// <summary>
+        /// The stops the card's column lists (part B, 7/12): those that can be taken now; only the ones pointed at (picked here,
+        /// by the partner, proposed) when there are any, each once.
+        /// </summary>
+        List<RunNodeView> Dests()
+        {
+            var open = view.Nodes.Where(n => n.Open).OrderBy(n => n.Col).ToList();
+            var marked = open.Where(n => n.Id == picked || n.Id == view.PartnerPicked || view.Proposals.Any(x => x.Node == n.Id)).ToList();
+            return marked.Count > 0 ? marked : open;
+        }
+
+        /// <summary>A stop's icon for its card: the plate unseen; its place's white copy, the atlas's or Arte's.</summary>
+        Sprite IconOf(RunNodeView n) => n.Hidden ? Site("unknown") : SiteOf(n, true) ?? White(CellOf(n)) ?? OursOf(n);
+
+        /// <summary>What the card shows now, to fade it in only when that changes.</summary>
+        string cardKey;
+        IVisualElementScheduledItem fading;
+
+        /// <summary>The card's words faded in from a little below (150–200 ms: RunMap.uss, .runmap-card__inner).</summary>
+        void FadeIn()
+        {
+            cardBody.AddToClassList("runmap-card__inner--from");
+            fading?.Pause();
+            fading = cardBody.schedule.Execute(() => cardBody.RemoveFromClassList("runmap-card__inner--from")).StartingIn(30);
+        }
+
+        /// <summary>In the column, the card's height eased to its words' (its transition: RunMap.uss), no jump.</summary>
+        void EaseCard()
+        {
+            if (!cardInSide)
+            {
+                card.style.height = StyleKeyword.Null;
+                return;
+            }
+            var h = cardBody.layout.height;
+            if (float.IsNaN(h) || h <= 0) return;
+            var s = card.resolvedStyle;
+            card.style.height = h + s.paddingTop + s.paddingBottom + s.borderTopWidth + s.borderBottomWidth;
+        }
+
+        /// <summary>The list of the column's card (Dests): a row a stop, its icon, name and danger; whose it is; «Ir a esta parada» on the one picked.</summary>
+        void ShowDests()
+        {
+            var list = Dests();
+            // (The words that already were for a choice to make, with none pointed at: «Elige una parada».)
+            if (!list.Any(n => n.Id == picked || n.Id == view.PartnerPicked || view.Proposals.Any(x => x.Node == n.Id)))
+                Ui.Text(StrategyText.Runs.PickHead.ToUpperInvariant(), "rcard__kicker font-title", cardBody);
+            foreach (var n in list)
+            {
+                var id = n.Id;
+                var row = new Button(() => Pick(id, true));
+                Ui.AddClasses(row, "rcard__dest");
+                row.EnableInClassList("rcard__dest--picked", id == picked);
+                var mark = view.Proposals.Find(x => x.Node == id) is RunProposalView asked ? Ui.Hex(asked.Color, Marker) : id == view.PartnerPicked ? Ui.Hex(view.PartnerColor, Marker) : id == picked ? Color.white : Color.clear;
+                row.style.borderLeftColor = mark;
+                var pic = Ui.El("rcard__dest-icon", row);
+                pic.pickingMode = PickingMode.Ignore;
+                if (IconOf(n) is Sprite sprite)
+                {
+                    pic.style.backgroundImage = new StyleBackground(sprite);
+                    if (n.Boss) pic.style.unityBackgroundImageTintColor = BossInk;
+                }
+                var words = Ui.El("rcard__dest-words", row);
+                words.pickingMode = PickingMode.Ignore;
+                Ui.Text(n.Hidden ? "?" : (n.Name ?? "").ToUpperInvariant(), "rcard__dest-name font-title", words).pickingMode = PickingMode.Ignore;
+                if (n.Danger > 0) Ui.Text(StrategyText.Runs.Danger(n.Danger).ToUpperInvariant(), "rcard__dest-danger rcard__chip--danger" + Math.Min(3, n.Danger) + " font-title", words).pickingMode = PickingMode.Ignore;
+                cardBody.Add(row);
+                var asking = view.Proposals.Find(x => x.Node == id);
+                if (asking != null && !string.IsNullOrEmpty(asking.Line))
+                {
+                    var whose = Ui.Text(asking.Line, "rcard__whose font-title", cardBody);
+                    whose.style.borderLeftColor = Ui.Hex(asking.Color, Marker);
+                }
+                else if (id == picked)
+                {
+                    if (n.Why != null) Ui.Text(n.Why, "rcard__warn", cardBody);
+                    var go = new Button(() => handlers.OnNode(id)) { text = (view.Go ?? "").ToUpperInvariant() };
+                    Ui.AddClasses(go, "rcard__go btn-primary font-title");
+                    go.SetEnabled(n.Why == null);
+                    cardBody.Add(go);
+                }
+            }
         }
 
         /// <summary>
@@ -1211,29 +1446,52 @@ namespace Bastion.UI.Strategy
         void ShowCard()
         {
             var n = Shown();
-            var on = view != null && view.Stop == null && n != null && at.ContainsKey(n.Id);
+            // In its column, always there (part B, 7/12): a stop's card under the pointer, else the stops one can go to.
+            var listed = cardInSide && view != null && view.Stop == null && n == null && view.Nodes.Any(x => x.Open);
+            var on = view != null && view.Stop == null && (listed || n != null && at.ContainsKey(n.Id));
             Ui.Show(card, on);
-            card.Clear();
-            if (!on) return;
-            Ui.Text(n.Hidden ? "?" : (n.Name ?? "").ToUpperInvariant(), "rcard__name font-title", card);
-            var chips = Ui.El("rcard__chips", card);
+            cardBody.Clear();
+            if (!on)
+            {
+                cardKey = null;
+                return;
+            }
+            var k = listed ? "list:" + string.Join(",", Dests().Select(x => x.Id)) + "/" + picked : n.Id;
+            if (k != cardKey && cardInSide) FadeIn();
+            cardKey = k;
+            if (listed)
+            {
+                ShowDests();
+                card.style.left = card.style.right = card.style.top = StyleKeyword.Null;
+                card.pickingMode = PickingMode.Position;
+                return;
+            }
+            // Not seen yet: its plate over the words (Producto, 7/12).
+            if (n.Hidden && cardInSide && Site("unknown") is Sprite plate)
+            {
+                var pic = Ui.El("rcard__plate", cardBody);
+                pic.style.backgroundImage = new StyleBackground(plate);
+            }
+            var body = cardBody;
+            Ui.Text(n.Hidden ? "?" : (n.Name ?? "").ToUpperInvariant(), "rcard__name font-title", body);
+            var chips = Ui.El("rcard__chips", body);
             if (n.Danger > 0) Ui.Text(StrategyText.Runs.Danger(n.Danger).ToUpperInvariant(), "rcard__chip rcard__chip--danger" + Math.Min(3, n.Danger) + " font-title", chips);
             foreach (var m in new[] { n.ModifierId, n.AddedId }.Where(x => x != null))
                 Ui.Text(Lore.ModifierName(m).ToUpperInvariant() + (m == n.AddedId && m != n.ModifierId ? " · SUCESO" : ""), "rcard__chip rcard__chip--" + m + " font-title", chips);
             if (chips.childCount == 0) chips.RemoveFromHierarchy();
-            if (!string.IsNullOrEmpty(n.What)) Ui.Text(n.What, "rcard__body", card);
-            if (!string.IsNullOrEmpty(n.Place)) Ui.Text(n.Place, "rcard__place font-title", card);
-            foreach (var note in n.Notes) Ui.Text(note, "rcard__body rcard__note", card);
-            if (!string.IsNullOrEmpty(n.WarnLine)) Ui.Text(n.WarnLine, "rcard__warn", card);
+            if (!string.IsNullOrEmpty(n.What)) Ui.Text(n.What, "rcard__body", body);
+            if (!string.IsNullOrEmpty(n.Place)) Ui.Text(n.Place, "rcard__place font-title", body);
+            foreach (var note in n.Notes) Ui.Text(note, "rcard__body rcard__note", body);
+            if (!string.IsNullOrEmpty(n.WarnLine)) Ui.Text(n.WarnLine, "rcard__warn", body);
             var asking = view.Proposals.Find(x => x.Node == n.Id);
             if (asking != null && !string.IsNullOrEmpty(asking.Line))
             {
-                var whose = Ui.Text(asking.Line, "rcard__whose font-title", card);
+                var whose = Ui.Text(asking.Line, "rcard__whose font-title", body);
                 whose.style.borderLeftColor = Ui.Hex(asking.Color, Marker);
             }
             if (n.Open && asking == null)
             {
-                if (n.Why != null) Ui.Text(n.Why, "rcard__warn", card);
+                if (n.Why != null) Ui.Text(n.Why, "rcard__warn", body);
                 // Only the one marked goes (cuadro 135): under the pointer, a click marks it.
                 if (n.Id == picked)
                 {
@@ -1241,7 +1499,7 @@ namespace Bastion.UI.Strategy
                     var go = new Button(() => handlers.OnNode(id)) { text = (view.Go ?? "").ToUpperInvariant() };
                     Ui.AddClasses(go, "rcard__go btn-primary font-title");
                     go.SetEnabled(n.Why == null);
-                    card.Add(go);
+                    body.Add(go);
                 }
             }
             // In its column (I09): at its top, as the mockup's.
@@ -1256,7 +1514,7 @@ namespace Bastion.UI.Strategy
             // and from the screen's edge); a card only looked at lets the pointer through, so that leaving its stop isn't
             // coming onto it.
             var p = at[n.Id];
-            var gap = (n.Hidden ? DiscSide : SymbolSide * 0.7f) * scale / 2 + 12;
+            var gap = (n.Hidden ? Seen : SymbolSide * 0.7f) * scale / 2 + 12;
             var leftwards = p.x > mapLeft + laidFor.x / 2;
             card.style.left = leftwards ? StyleKeyword.Auto : p.x + gap;
             card.style.right = leftwards ? field.layout.width - p.x + gap : StyleKeyword.Auto;
@@ -1303,6 +1561,7 @@ namespace Bastion.UI.Strategy
                 // (All in the mockup's grey and width, whether they can be taken now or not: what is dimmed is the stops. The way
                 // done, lighter (cuadro 252).)
                 var colour = kind == 3 ? WayDone : WayColour;
+                var width = kind == 3 ? WayDoneWidth : WayWidth;
                 // Its worn edge, faint (the mockup's «desgaste tenue»): under the way, a little wider, in stretches of
                 // uneven strength, so that its sides aren't two ruled lines.
                 var pts = line.Points;
@@ -1312,14 +1571,14 @@ namespace Bastion.UI.Strategy
                     var worn = Plan.Chance(view.Run, "wear" + (int)(line.From.x * 7 + line.From.y) + "/" + (i / 3));
                     if (worn < 0.35f) continue;
                     g.strokeColor = new Color(colour.r, colour.g, colour.b, 0.1f + 0.22f * worn);
-                    g.lineWidth = Mathf.Max(1.5f, WayWidth * scale) + (1.2f + 1.8f * worn) * Mathf.Max(0.7f, scale);
+                    g.lineWidth = Mathf.Max(1.5f, width * scale) + (1.2f + 1.8f * worn) * Mathf.Max(0.7f, scale);
                     g.BeginPath();
                     g.MoveTo(pts[i - 1]);
                     g.LineTo(pts[i]);
                     g.Stroke();
                 }
                 g.strokeColor = colour;
-                g.lineWidth = Mathf.Max(1.5f, WayWidth * scale);
+                g.lineWidth = Mathf.Max(1.5f, width * scale);
                 Stroke(g, line, count);
             }
             // The way proposed, in the colour of whoever proposes it (cuadro 223), over the grey one.
@@ -1341,10 +1600,10 @@ namespace Bastion.UI.Strategy
             {
                 if (!at.TryGetValue(n.Id, out var p) || Up(n.Row) < 1) continue;
                 var r = rings.TryGetValue(n.Id, out var ring) ? ring : (n.Hidden ? DiscSide : SymbolSide * 0.78f) * scale / 2 + 5;
-                // Picked, under the pointer, or where the squad is (I04: the white ring in La Lata's place).
-                if (n.Id == picked || n.At || (n.Id == hovered && n.Open && n.Why == null))
+                // Picked, or under the pointer (where the squad is, no ring: Arturo, 7/12).
+                if (n.Id == picked || (n.Id == hovered && n.Open && n.Why == null))
                 {
-                    var full = n.Id == picked || n.At;
+                    var full = n.Id == picked;
                     g.strokeColor = new Color(1, 1, 1, full ? 1 : 0.55f);
                     g.lineWidth = full ? 2 : 1.4f;
                     g.BeginPath();
