@@ -777,8 +777,9 @@ namespace Bastion.UI.Strategy
             var board = new Button(handlers.OnBoard) { text = x.Board.ToUpperInvariant() };
             Ui.AddClasses(board, "skill-board font-title");
             board.EnableInClassList("skill-board--pulse", x.BoardPulse);
+            // Its points to spend in its corner, as the kit's plate (Arturo, 7/12).
+            KitPanel.BoardCount(board, x.BoardLeft);
             foot.Add(board);
-            if (!string.IsNullOrEmpty(x.BoardPoints)) Ui.Text(x.BoardPoints, "skill-foot__points font-title", foot);
         }
     }
 }

@@ -135,11 +135,11 @@ namespace Bastion.UI.Strategy
         {
             var rises = new List<StatRiseView>();
             var put = 0;
-            while (left > 0 && put <= left && Characteristics.CostOfNext(r.Id, r.Points + put) is int cost)
+            // (Each its point and up to StatMax, all of them: cuadro 257, 0.14.31.)
+            while (left > 0 && put <= left && Characteristics.CostOfNext(r.Id, r.Points + put, r.Value - r.FromPoints + Characteristics.Gain(r.Id, r.Points + put)) is int cost)
             {
                 put += cost;
-                var to = r.Value - r.FromPoints + Characteristics.Gain(r.Id, r.Points + put);
-                if (r.Id == StatIds.Guard) to = System.Math.Min(Characteristics.GuardMax, to);
+                var to = System.Math.Min(Characteristics.StatMax, r.Value - r.FromPoints + Characteristics.Gain(r.Id, r.Points + put));
                 rises.Add(new StatRiseView { Cost = cost, Value = to });
             }
             return rises;
@@ -151,7 +151,7 @@ namespace Bastion.UI.Strategy
             var own = pick.Owner == Slot;
             var points = own ? Characteristics.SkillPointsLeft(pick) : 0;
             v.Board = "Tablero de habilidades";
-            v.BoardPoints = points > 0 ? $"{points} {(points == 1 ? "punto" : "puntos")} por gastar" : null;
+            v.BoardLeft = points;
             v.BoardPulse = own && Campaign.CanSpendPoints(State, pick);
         }
 

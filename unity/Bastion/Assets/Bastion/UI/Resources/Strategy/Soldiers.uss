@@ -532,6 +532,30 @@
     color: #ffffff;
 }
 
+/* The key's words when it carries the mark (a child: the button no longer measures its own text). */
+.skill-board__text {
+    flex-grow: 1;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+
+/* The board's skill points to spend (Arturo, 7/12): a small round mark on the key's top right corner, the accent's. */
+.skill-board__count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    font-size: 11px;
+    color: #11130f;
+    background-color: var(--t-accent);
+    -unity-text-align: middle-center;
+    letter-spacing: 0;
+}
+
 .skill-foot__points {
     margin-left: auto;
     padding-left: 8px;

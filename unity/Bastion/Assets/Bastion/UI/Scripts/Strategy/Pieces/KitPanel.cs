@@ -197,8 +197,8 @@ namespace Bastion.UI.Strategy
         /// </summary>
         public void Discard()
         {
-            put.Clear();
-            sent.Clear();
+            // (What «Aplicar» already sent stays, out of sight, till the engine has it: Sending, Targets.)
+            foreach (var id in put.Keys.Where(k => !sent.ContainsKey(k)).ToList()) put.Remove(id);
         }
 
         /// <summary>`soldiers` as tabs and `kit`'s places (null: only the tabs); `title` over them, if any.</summary>
@@ -249,8 +249,10 @@ namespace Bastion.UI.Strategy
                 var open = new Button(() => handlers.OnBoardFor(id)) { text = kit.Board.ToUpperInvariant() };
                 Ui.AddClasses(open, "skill-board font-title");
                 open.EnableInClassList("skill-board--pulse", kit.BoardPulse);
+                // Its points to spend as a number in its corner, not words beside it (Arturo, 7/12): «N puntos por gastar»
+                // there read as the characteristics', still there after «Aplicar».
+                BoardCount(open, kit.BoardLeft);
                 foot.Add(open);
-                if (!string.IsNullOrEmpty(kit.BoardPoints)) Ui.Text(kit.BoardPoints, "skill-foot__points font-title", foot);
             }
             // With the finger, in the base: «Aplicar» at the right of the board's line, not a line of its own over it (a
             // Duo's 669 points showed one row of the seven; Producto, 6/12: three at least).
@@ -268,9 +270,11 @@ namespace Bastion.UI.Strategy
                     Set(lastSoldiers, last, head.text);
                 }) { text = (statsOpen ? StrategyText.Stats.Hide : StrategyText.Stats.Show).ToUpperInvariant(), name = "kit-stats-key" };
                 Ui.AddClasses(key, "skill-board font-title");
-                key.EnableInClassList("skill-board--pulse", kit.StatLeft > 0 && !statsOpen);
+                // (Less what «Aplicar» sent and the engine hasn't answered yet: closed before the state came, not the old ones.)
+                var statLeft = kit.StatLeft - Sending(kit);
+                key.EnableInClassList("skill-board--pulse", statLeft > 0 && !statsOpen);
                 row.Add(key);
-                if (!statsOpen && !string.IsNullOrEmpty(kit.StatPoints)) Ui.Text(kit.StatPoints, "skill-foot__points font-title", row);
+                if (!statsOpen && statLeft > 0) Ui.Text(StrategyText.Stats.Left(statLeft), "skill-foot__points font-title", row);
             }
         }
 
@@ -323,7 +327,8 @@ namespace Bastion.UI.Strategy
             var head = Ui.El("kstat-head", stats);
             Ui.Text(StrategyText.Stats.Head.ToUpperInvariant(), "kstat-head__name font-title", head);
             // The points left, as they would be once applied («0 puntos por gastar» with all of them put).
-            if (left > 0 || anyPut) Ui.Text(StrategyText.Stats.Left(left), "kstat-head__points font-title", head);
+            // Once «Aplicar» is pressed, only what will be left (none: no words), not «0 puntos por gastar» till the state comes.
+            if (left > 0 || anyPut && !sending) Ui.Text(StrategyText.Stats.Left(left), "kstat-head__points font-title", head);
             var keyed = kit.StatOpen && kit.Stats.Any(x => !x.Units && x.Rises.Count > 0);
             foreach (var r in kit.Stats.Where(x => !x.Units))
             {
@@ -402,6 +407,27 @@ namespace Bastion.UI.Strategy
             put.Remove(kit.Soldier);
             sent.Remove(kit.Soldier);
             return null;
+        }
+
+        /// <summary>The points «Aplicar» sent for `kit`'s soldier that the engine doesn't have yet (Targets'); 0, none.</summary>
+        int Sending(KitView kit)
+        {
+            if (kit?.Stats == null || !sent.ContainsKey(kit.Soldier) || !(Targets(kit) is System.Collections.Generic.Dictionary<string, int> targets)) return 0;
+            return kit.Stats.Sum(r => r.Rises.Take(Count(r, targets)).Sum(x => x.Cost));
+        }
+
+        /// <summary>
+        /// The skill points to spend on the board's key: a small round mark in its top right corner, the game's accent
+        /// (Arturo, 7/12); none with none. Soldados' key too (SoldiersScreen).
+        /// </summary>
+        public static void BoardCount(Button key, int left)
+        {
+            if (left <= 0) return;
+            // (A button with a child no longer measures its own text: its words as a child too, or it shrinks to its padding.)
+            var words = key.text;
+            key.text = "";
+            Ui.Text(words, "skill-board__text", key).pickingMode = PickingMode.Ignore;
+            Ui.Text(left > 99 ? "99" : left.ToString(), "skill-board__count font-title", key).pickingMode = PickingMode.Ignore;
         }
 
         /// <summary>Whether `r`'s rises reach `to` points exactly, adding what they take to `cost`.</summary>

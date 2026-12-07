@@ -305,7 +305,7 @@ Lo demás, código, modelos convertidos, sonidos, iconos y documentos, viene con
     - Al cumplir el objetivo de una parada, cada soldado vivo de la escuadra gana 2 puntos de habilidad y 2 de característica (5 hasta la 0.14.30; Arturo, 6/12: «que no se suban tan rápido las características»).
     - Premios: +1 de habilidad si la escuadra mata 8 o más, +1 de habilidad si no la descubren, +1 de característica si no cae nadie (+2 hasta la 0.14.30).
     - Desde la 0.14.30, los reclutas y los rescatados empiezan sin puntos de característica, salvo 1 por nivel de Entrenamiento; los de habilidad, como antes.
-    - Los puntos de característica rinden cada vez menos, como el oso de Risk of Rain 2 (`Characteristics.Gain`).
+    - Desde la 0.14.31, cada punto de característica sube 1 esa característica, hasta 100 en todas, también Defensa (Arturo, 7/12: «cada punto de característica quiero que suba un punto esa característica siempre»; «todos los topes son el 100%»). Hasta la 0.14.30 rendían cada vez menos, como el oso de Risk of Rain 2; las partidas se migran convirtiendo los puntos gastados para que cada soldado conserve sus cifras (`Characteristics.OldGain`, `RunsCampaignVersion` 34).
     - La defensa quita un % del daño (tope del 75 %), sin rozaduras.
     - El blindaje solo lo dan los chalecos.
     - El rango, cada 10 puntos de habilidad gastados.

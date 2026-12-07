@@ -64,8 +64,8 @@
     margin: 0 4px;
 }
 
-/* A weapon's place empty (Arturo's N2, cuadro 230): the outline of the kind that goes there, light grey and faint, as big
-   as the worn one's (.gear-item__pic--plain). */
+/* A place empty (Arturo's N2, cuadro 230; the vest's and the belt's too, cuadro 256): the outline of the kind that goes
+   there, light grey and faint. */
 .gear-slot__ghost {
     position: absolute;
     left: 9%;
@@ -673,12 +673,6 @@
 .runpack-tile__rounds {
     right: auto;
     left: 3px;
-}
-
-/* A worn weapon's white outline (Arturo, 29/11, cuadro 223): the key's own drawing, white, a little inside its tile. */
-.gear-item__pic--plain {
-    -unity-background-image-tint-color: #ffffff;
-    scale: 0.82 0.82;
 }
 
 /* The names of things, only under the pointer or picked (Arturo, 29/11: «mostrar el título de cada elemento solo al hacer

@@ -3206,7 +3206,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Abatid a todo lo que haya. Se gana sin volver a La Lata. Irse antes en La Lata es retirarse: la parada se supera sin la recompensa.", Lore.StageLine(NodeKinds.Elimination));
             Assert.Equal("Quien acaba de unirse al Bastion, con un cuchillo.", Lore.Glossary["Recluta"]);
             Assert.Equal("Para comprar casillas del tablero. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 2; uno más si nadie os ha descubierto, y otro si la escuadra suma 8 bajas o más.", Lore.Glossary["Puntos de habilidad"]);
-            Assert.Equal("Para subir las características fuera del combate: todas menos la salud, el movimiento, las acciones y el blindaje. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 2, y 1 más si no ha caído nadie. Cuanto más alta está una característica, más puntos pide.", Lore.Glossary["Puntos de característica"]);
+            Assert.Equal("Para subir las características fuera del combate: todas menos la salud, el movimiento, las acciones y el blindaje. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 2, y 1 más si no ha caído nadie. Cada punto sube 1 la característica que elijas, hasta 100.", Lore.Glossary["Puntos de característica"]);
             Assert.False(Lore.Glossary.ContainsKey("Barras"));
             Assert.Equal("Las habilidades de cada soldado, alrededor de su Instinto, como una diana. Se compran con puntos de habilidad, al lado de una que ya tenga. Cuestan más cuanto más lejos del centro: 1 punto en los dos primeros anillos, 2 en los tres siguientes y 3 en los dos últimos.", Lore.Glossary["Tablero"]);
             Assert.Equal("Cuenta los puntos gastados en el tablero: un rango cada 10 (Novato, Fogueado, Curtido, Veterano y Superviviente). Cada rango da +10 de voluntad, y desde Veterano hay una tercera acción por turno.", Lore.Glossary["Veteranía"]);
@@ -3333,7 +3333,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Probabilidad de acertar un golpe cuerpo a cuerpo, antes de restar la esquiva del blanco.", Lore.StatText.Help[StatIds.Melee]);
             Assert.Equal("Probabilidad de que un ataque que acierta sea crítico: hace más daño.", Lore.StatText.Help[StatIds.Crit]);
             Assert.Equal("Te dan menos veces: resta su número a la puntería de quien te ataca.", Lore.StatText.Help[StatIds.Evade]);
-            Assert.Equal("Te duele menos: cada golpe que te dan hace ese % menos de daño, después del blindaje. También las explosiones; el fuego y las caídas, no. Como mucho, 75 %.", Lore.StatText.Help[StatIds.Guard]);
+            Assert.Equal("Te duele menos: cada golpe que te dan hace ese % menos de daño, después del blindaje. También las explosiones; el fuego y las caídas, no. Como mucho, 100 %.", Lore.StatText.Help[StatIds.Guard]);
             Assert.Equal("Protege del grito del Chillón: con más voluntad, es menos probable que te desoriente o te asuste.", Lore.StatText.Help[StatIds.Will]);
             Assert.Equal("Cuando un registro encuentra algo, probabilidad de encontrar algo más.", Lore.StatText.Help[StatIds.Luck]);
             Assert.Equal("La salud más alta del soldado. Si llega a 0, cae. No se sube con puntos: solo con habilidades.", Lore.StatText.Help[StatIds.Hp]);

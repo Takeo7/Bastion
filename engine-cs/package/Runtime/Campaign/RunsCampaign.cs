@@ -16,9 +16,10 @@ namespace Bastion.Engine
         /// before. 29 since N3 and N4 (17/11): no Superviviente stop, and the squad's seats from 2; 30 since T2 (18/11): no
         /// «Arreglar la radio» (MigrateRuns); 31 since the 0.14.23: points, not bars (Characteristics.FromBars); 32 since the
         /// 0.14.26: no points in health and movement (Characteristics.GiveBackUnits); 33 since the 0.14.27: Ojo de águila and Sin
-        /// dudar off the board (Board.Shelved).
+        /// dudar off the board (Board.Shelved); 34 since the 0.14.31: a point a point, up to 100 (Characteristics.Gain; the points
+        /// spent turned into those that give the figure they gave, Characteristics.OldGain).
         /// </summary>
-        public const int RunsCampaignVersion = 33;
+        public const int RunsCampaignVersion = 34;
 
         /// <summary>The first campaign of runs, the 0.13.0's (SaveStore.FreshVersion): from it, MigrateRuns brings it up to date.</summary>
         public const int FirstRunsVersion = 28;
@@ -114,6 +115,17 @@ namespace Bastion.Engine
             if (c.Version < 33 && c.Stash != null)
             {
                 foreach (var s in c.Soldiers) s.Board.RemoveAll((id) => Board.Shelved.ContainsKey(id));
+            }
+            // Cuadro 257 (0.14.31): each point raises its characteristic by 1. Every soldier's, alive or fallen, points spent
+            // become as many as the figure they gave (5 in Puntería gave +13: 13 now), so nothing it has changes; the points
+            // to spend stay as they are.
+            if (c.Version < 34 && c.Stash != null)
+            {
+                foreach (var s in c.Soldiers)
+                {
+                    if (s.Stats == null) continue;
+                    foreach (var id in s.Stats.Keys.ToList()) s.Stats[id] = Characteristics.OldGain(id, s.Stats[id]);
+                }
             }
             c.Version = RunsCampaignVersion;
             return c;

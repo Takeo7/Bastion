@@ -418,8 +418,8 @@ namespace Bastion.UI.Strategy
             /// <summary>The key that spends the points put with «+» (Arturo, cuadro 249: «un botón de aplicar»).</summary>
             public const string Apply = "Aplicar";
             /// <summary>
-            /// A row's help: where its figure comes from, and what its next rise gives with the points it takes (Arturo's
-            /// N16, 5/12: no «con puntos nunca llega a…», no «un punto más aún no la sube»).
+            /// A row's help: where its figure comes from, and what its next rise gives (a point each since the 0.14.31,
+            /// cuadro 257; Arturo's N16, 5/12: no «con puntos nunca llega a…», no «un punto más aún no la sube»).
             /// </summary>
             public static string Tip(string name, string help, int from, int points, int fromPoints, int extra, int? next, int? cost)
             {

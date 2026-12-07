@@ -12,25 +12,27 @@ namespace Bastion.Engine.Tests
     /// </summary>
     public class CharacteristicsTests
     {
-        [Fact(DisplayName = "0.14.23 › each point is worth less than the one before, as Tougher Times: the contract's table")]
-        public void EachPointIsWorthLess()
+        [Fact(DisplayName = "0.14.31 › each point raises its characteristic by 1, always, up to 100 (cuadro 257)")]
+        public void EachPointRaisesOne()
         {
-            int[] At(string stat) => new[] { 0, 1, 5, 10, 20 }.Select((n) => Characteristics.Defs[stat].Base + Characteristics.Gain(stat, n)).ToArray();
-            Assert.Equal(new[] { 55, 59, 68, 73, 78 }, At(StatIds.Aim));
-            Assert.Equal(new[] { 55, 59, 68, 73, 78 }, At(StatIds.Melee));
-            Assert.Equal(new[] { 0, 4, 13, 18, 23 }, At(StatIds.Crit));
-            Assert.Equal(new[] { 0, 4, 13, 18, 23 }, At(StatIds.Evade));
-            Assert.Equal(new[] { 0, 5, 17, 24, 30 }, At(StatIds.Guard));
-            Assert.Equal(new[] { 40, 47, 61, 70, 78 }, At(StatIds.Will));
-            Assert.Equal(new[] { 10, 15, 27, 34, 40 }, At(StatIds.Luck));
+            int[] At(string stat) => new[] { 0, 1, 5, 10, 20, 45, 200 }.Select((n) => Characteristics.Defs[stat].Base + Characteristics.Gain(stat, n)).ToArray();
+            Assert.Equal(new[] { 55, 56, 60, 65, 75, 100, 100 }, At(StatIds.Aim));
+            Assert.Equal(new[] { 55, 56, 60, 65, 75, 100, 100 }, At(StatIds.Melee));
+            Assert.Equal(new[] { 0, 1, 5, 10, 20, 45, 100 }, At(StatIds.Crit));
+            Assert.Equal(new[] { 0, 1, 5, 10, 20, 45, 100 }, At(StatIds.Evade));
+            Assert.Equal(new[] { 0, 1, 5, 10, 20, 45, 100 }, At(StatIds.Guard));
+            Assert.Equal(new[] { 40, 41, 45, 50, 60, 85, 100 }, At(StatIds.Will));
+            Assert.Equal(new[] { 10, 11, 15, 20, 30, 55, 100 }, At(StatIds.Luck));
             // N8 (0.14.26): health and movement take no points, only cells.
-            Assert.Equal(new[] { 5, 5, 5, 5, 5 }, At(StatIds.Hp));
-            Assert.Equal(new[] { 8, 8, 8, 8, 8 }, At(StatIds.Move));
-            // Never the cap, and never less with one more.
-            foreach (var stat in StatIds.All)
+            Assert.Equal(new[] { 5, 5, 5, 5, 5, 5, 5 }, At(StatIds.Hp));
+            Assert.Equal(new[] { 8, 8, 8, 8, 8, 8, 8 }, At(StatIds.Move));
+            // All up to 100, Defensa too; a point each till then.
+            Assert.Equal(100, Characteristics.GuardMax);
+            foreach (var stat in StatIds.Raised)
             {
-                for (var n = 0; n < 200; n++) Assert.True(Characteristics.Gain(stat, n + 1) >= Characteristics.Gain(stat, n));
-                Assert.True(Characteristics.Gain(stat, 200) <= Characteristics.Defs[stat].Cap);
+                var def = Characteristics.Defs[stat];
+                Assert.Equal(100, def.Base + def.Cap);
+                for (var n = 0; n < def.Cap; n++) Assert.Equal(n + 1, Characteristics.Gain(stat, n + 1));
             }
         }
 
@@ -39,15 +41,15 @@ namespace Bastion.Engine.Tests
         {
             var stats = new Dictionary<string, int> { [StatIds.Aim] = 5, [StatIds.Hp] = 5, [StatIds.Guard] = 5, [StatIds.Evade] = 1, [StatIds.Move] = 1, [StatIds.Will] = 1 };
             var st = Characteristics.FighterOf(stats, new[] { "steadyHand" });
-            Assert.Equal(13 + 3, st.Mods.GunAim);
+            Assert.Equal(5 + 3, st.Mods.GunAim);
             // N8: points left in health and movement (none after GiveBackUnits) add nothing.
             Assert.Equal(Bars.BaseHp, st.MaxHp);
-            Assert.Equal(17, st.Mods.Dodge);
-            Assert.Equal(4, st.Mods.Defense);
+            Assert.Equal(5, st.Mods.Dodge);
+            Assert.Equal(1, st.Mods.Defense);
             Assert.Equal(0, st.Mods.Mobility);
-            Assert.Equal(Bars.BaseWill + 7, st.Will);
+            Assert.Equal(Bars.BaseWill + 1, st.Will);
             // Named on the weapon's card.
-            Assert.Contains(Characteristics.SourcesOf(stats, new string[0]), (x) => x.Label == "Puntería al disparar" && x.Mods.GunAim == 13);
+            Assert.Contains(Characteristics.SourcesOf(stats, new string[0]), (x) => x.Label == "Puntería al disparar" && x.Mods.GunAim == 5);
         }
 
         [Fact(DisplayName = "0.14.23 › a point is spent out of a fight, on its owner's soldier, while there are some")]
@@ -86,22 +88,17 @@ namespace Bastion.Engine.Tests
             Assert.Equal((before + 1, max - 1), (Runs.MaxHp(s), run.Hp[s.Id]));
         }
 
-        [Fact(DisplayName = "0.14.26 › a rise that takes several points takes them all at once (N16)")]
-        public void ARiseTakesItsPointsAtOnce()
+        [Fact(DisplayName = "0.14.31 › a rise takes a point, always, till 100: then no more (cuadro 257)")]
+        public void ARiseTakesAPoint()
         {
-            // Crítico with 11 points (19): the 12th leaves it at 19, the 13th at 20.
-            Assert.Equal((19, 19, 20), (Characteristics.Gain(StatIds.Crit, 11), Characteristics.Gain(StatIds.Crit, 12), Characteristics.Gain(StatIds.Crit, 13)));
-            Assert.Equal(2, Characteristics.CostOfNext(StatIds.Crit, 11));
-            // Every rise the fewest points that raise it.
             foreach (var stat in StatIds.Raised)
             {
-                for (var n = 0; n < 200; n++)
-                {
-                    var cost = Characteristics.CostOfNext(stat, n);
-                    if (cost == null) continue;
-                    Assert.True(Characteristics.Gain(stat, n + cost.Value) > Characteristics.Gain(stat, n));
-                    Assert.Equal(Characteristics.Gain(stat, n), Characteristics.Gain(stat, n + cost.Value - 1));
-                }
+                var cap = Characteristics.Defs[stat].Cap;
+                for (var n = 0; n < cap; n++) Assert.Equal(1, Characteristics.CostOfNext(stat, n));
+                Assert.Null(Characteristics.CostOfNext(stat, cap));
+                // At 100 with everything (cells, gear), no more either.
+                Assert.Null(Characteristics.CostOfNext(stat, 0, 100));
+                Assert.Equal(1, Characteristics.CostOfNext(stat, 0, 99));
             }
             Assert.Null(Characteristics.CostOfNext(StatIds.Hp, 0));
             var c = Solo();
@@ -109,11 +106,69 @@ namespace Bastion.Engine.Tests
             s.Stats = new Dictionary<string, int> { [StatIds.Crit] = 11 };
             s.StatPoints = 1;
             var row = Characteristics.SheetOf(c, s).Single((r) => r.Id == StatIds.Crit);
-            Assert.Equal((2, row.Value + 1), (row.Cost, row.Next));
-            Refused(Characteristics.Texts.Takes(2), c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Crit });
-            s.StatPoints = 3;
+            Assert.Equal((1, row.Value + 1, 11), (row.Cost, row.Next, row.FromPoints));
             Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = StatIds.Crit });
-            Assert.Equal((13, 1), (Characteristics.PointsIn(s, StatIds.Crit), s.StatPoints));
+            Assert.Equal((12, 0), (Characteristics.PointsIn(s, StatIds.Crit), s.StatPoints));
+            Assert.Equal(row.Value + 1, Characteristics.SheetOf(c, s).Single((r) => r.Id == StatIds.Crit).Value);
+        }
+
+        [Fact(DisplayName = "0.14.31 › every characteristic up to 100 with everything, Defensa too; the «+» gone there (cuadro 257)")]
+        public void UpTo100()
+        {
+            foreach (var stat in StatIds.Raised)
+            {
+                var c = Solo();
+                var s = Soldier(c);
+                // What the cells and the gear give it, then points up to one short of 100.
+                s.Stats = new Dictionary<string, int>();
+                var bare = Characteristics.SheetOf(c, s).Single((r) => r.Id == stat).Value;
+                Assert.True(bare < 99, stat);
+                s.Stats[stat] = 99 - bare;
+                s.StatPoints = 5;
+                var row = Characteristics.SheetOf(c, s).Single((r) => r.Id == stat);
+                Assert.Equal((99, 1, 100, 100, 100), (row.Value, row.Cost, row.Next, row.Ceiling, row.Max));
+                Ok(c, new SpendStatCommand { Soldier = s.Id, Stat = stat });
+                row = Characteristics.SheetOf(c, s).Single((r) => r.Id == stat);
+                Assert.Equal((100, (int?)null, (int?)null), (row.Value, row.Cost, row.Next));
+                Refused(Characteristics.Texts.NoHigher, c, new SpendStatCommand { Soldier = s.Id, Stat = stat });
+                Assert.Equal(4, s.StatPoints);
+            }
+            // Defensa at 100: a blow does nothing (after the armour).
+            var t = Step1Helpers.StateFrom(Enumerable.Range(0, 12).Select((_) => new string('.', 12)).ToArray());
+            var target = Step1Helpers.AddUnit(t, "s1", TemplateIds.Rookie, 2, 2, extra: (u) => u.Mods = Content.AddMods(u.Mods, new UnitMods { Dodge = 100 }));
+            Assert.Equal(100, Characteristics.GuardOf(target));
+        }
+
+        [Fact(DisplayName = "0.14.31 › a save of version 33: the points spent turned into as many as the figure they gave, alive or fallen (cuadro 257)")]
+        public void PointsTurnedKeepTheFigures()
+        {
+            var c = Solo();
+            var s = Soldier(c);
+            var fallen = Soldier(c, 0, 1);
+            // Till the 0.14.30: 5 in Puntería +13 (55 + 13 = 68), 5 in Defensa +17, 11 in Crítico +19, 1 in Voluntad +7, 20 in Suerte +30.
+            s.Stats = new Dictionary<string, int> { [StatIds.Aim] = 5, [StatIds.Guard] = 5, [StatIds.Crit] = 11, [StatIds.Will] = 1 };
+            s.StatPoints = 3;
+            fallen.Stats = new Dictionary<string, int> { [StatIds.Luck] = 20 };
+            fallen.Alive = false;
+            var aimBefore = Characteristics.SheetOf(c, s).Single((r) => r.Id == StatIds.Aim);
+            var run = Start(c);
+            c.Version = 33;
+            Campaign.MigrateRuns(c);
+            Assert.Equal(34, Campaign.RunsCampaignVersion);
+            Assert.Equal(Campaign.RunsCampaignVersion, c.Version);
+            Assert.Equal(new Dictionary<string, int> { [StatIds.Aim] = 13, [StatIds.Guard] = 17, [StatIds.Crit] = 19, [StatIds.Will] = 7 }, s.Stats);
+            Assert.Equal(new Dictionary<string, int> { [StatIds.Luck] = 30 }, fallen.Stats);
+            Assert.Equal(3, s.StatPoints);
+            Assert.Same(run, c.Run);
+            var rows = Characteristics.SheetOf(c, s);
+            var aim = rows.Single((r) => r.Id == StatIds.Aim);
+            // The figure 5 points gave (13): the same now, with the same cells and gear.
+            Assert.Equal((13, aimBefore.Value - 5 + 13), (aim.FromPoints, aim.Value));
+            Assert.Equal(Bars.BaseAim + 13, Characteristics.Defs[StatIds.Aim].Base + Characteristics.Gain(StatIds.Aim, s.Stats[StatIds.Aim]));
+            Assert.Equal((17, 19, 7), (rows.Single((r) => r.Id == StatIds.Guard).FromPoints, rows.Single((r) => r.Id == StatIds.Crit).FromPoints, rows.Single((r) => r.Id == StatIds.Will).FromPoints));
+            // Once only.
+            Campaign.MigrateRuns(c);
+            Assert.Equal(13, s.Stats[StatIds.Aim]);
         }
 
         [Fact(DisplayName = "0.14.26 › a save of before: the points in health and movement given back, the health no more than its most (cuadro 230)")]
@@ -133,7 +188,8 @@ namespace Bastion.Engine.Tests
             Campaign.MigrateRuns(c);
             Assert.Equal(Campaign.RunsCampaignVersion, c.Version);
             Assert.Equal(5, s.StatPoints);
-            Assert.Equal(new Dictionary<string, int> { [StatIds.Aim] = 2 }, s.Stats);
+            // 0.14.31 (version 34): the 2 in Puntería gave +7, now 7 points.
+            Assert.Equal(new Dictionary<string, int> { [StatIds.Aim] = 7 }, s.Stats);
             Assert.Equal((max, max, 1), (Runs.MaxHp(s), run.Hp[s.Id], run.Hp[other.Id]));
         }
 
@@ -214,7 +270,7 @@ namespace Bastion.Engine.Tests
             }
             // 3 through the armour, half of it off: 1 or 2.
             Assert.Equal(new HashSet<int> { 1, 2 }, cuts);
-            // At most 75 %, whatever adds up.
+            // At most 100 % (75 till the 0.14.31), whatever adds up.
             target.Mods = Content.AddMods(target.Mods, new UnitMods { Dodge = 60 });
             target.Hunkered = true;
             Assert.Equal(Characteristics.GuardMax, Characteristics.GuardOf(target));
@@ -263,8 +319,8 @@ namespace Bastion.Engine.Tests
             var rows = Characteristics.SheetOf(c, s);
             Assert.Equal(StatIds.All.Concat(new[] { "ap", "armor" }), rows.Select((r) => r.Id));
             var aim = rows.Single((r) => r.Id == StatIds.Aim);
-            Assert.Equal((5, 13, 85, 100), (aim.Points, aim.FromPoints, aim.Ceiling, aim.Max));
-            Assert.Equal((aim.Value - 13 + 14, 1), (aim.Next, aim.Cost));
+            Assert.Equal((5, 5, 100, 100), (aim.Points, aim.FromPoints, aim.Ceiling, aim.Max));
+            Assert.Equal((aim.Value + 1, 1), (aim.Next, aim.Cost));
             var hp = rows.Single((r) => r.Id == StatIds.Hp);
             Assert.Equal(Runs.MaxHp(s), hp.Value);
             Assert.True(hp.Units);

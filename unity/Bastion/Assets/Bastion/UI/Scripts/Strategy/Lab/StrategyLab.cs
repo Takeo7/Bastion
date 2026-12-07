@@ -503,7 +503,7 @@ namespace Bastion.UI.Strategy
             {
                 Head = "Experiencia", RankLabel = "Rango", Rank = "Novato", RankFilled = 4, RankTotal = 5,
                 RankTip = $"Sin rango: menos de 5 puntos gastados en el tablero.\nVoluntad {Bastion.Engine.Bars.VeteranWill(0)} · 2 acciones por turno\nSiguiente rango: {next?.Long}",
-                Board = "Tablero de habilidades", BoardPoints = "3 puntos por gastar",
+                Board = "Tablero de habilidades", BoardLeft = 3,
             };
             var filled = new[] { 0, 18, 10, 3, 2, 0 };
             var growth = new[] { "+8 %", null, null, null, null, "+10 %" };

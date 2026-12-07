@@ -702,7 +702,7 @@ namespace Bastion.UI.Strategy
                 // Its old lines, on its help: what the rank gives now, and the next one.
                 RankTip = $"{def.Line}\nVoluntad {Bars.VeteranWill(rank)} · {(rank >= Content.ThirdActionRank ? 3 : 2)} acciones por turno\n{(reward != null ? $"Siguiente rango: {reward.Long}" : "No hay rango más alto.")}",
                 Board = "Tablero de habilidades",
-                BoardPoints = points > 0 ? $"{points} {(points == 1 ? "punto" : "puntos")} por gastar" : null,
+                BoardLeft = points,
                 BoardPulse = points > 0 && mine,
             };
             for (var i = 0; i < SkillIds.All.Count; i++)

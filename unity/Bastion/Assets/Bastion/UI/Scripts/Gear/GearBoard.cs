@@ -216,8 +216,8 @@ namespace Bastion.UI.Gear
             t.Element = box;
             if (v.Gear == null)
             {
-                // A weapon's place empty: the outline of the kind that goes there, light grey and faint, where the weapon
-                // worn shows its own in white (Arturo's N2, cuadro 230); the other places, their names.
+                // A place empty: the outline of the kind that goes there, light grey and faint (Arturo's N2, cuadro 230; the
+                // vest's and the belt's too, cuadro 256); a place with none, its name.
                 if (Ghost(v.Slot) is Sprite ghost)
                 {
                     var pic = Ui.El("gear-slot__ghost", box);
@@ -236,11 +236,8 @@ namespace Bastion.UI.Gear
                 // Lying across in its box, as big as fits.
                 var gw = Mathf.Min(v.Gear.W, v.W) * Cell;
                 var gh = Mathf.Min(v.Gear.H, v.H) * Cell;
-                // A weapon worn (Arturo, 29/11, cuadro 223): its white outline, the one on the key that fires it, not Arte's
-                // picture; main, side and hand weapon alike, a unique too (cuadro 248).
-                plain = v.Gear.Kind == "weapon" && (v.Slot == "primary" || v.Slot == "pistol" || v.Slot == "melee");
+                // A weapon worn shows Arte's picture in colour, as anywhere else (Arturo, cuadro 256; no more the key's white outline).
                 var el = Item(v.Gear, v.W * Cell, v.H * Cell, gw, gh, false, t);
-                plain = false;
                 el.style.left = 0;
                 el.style.top = 0;
                 box.Add(el);
@@ -248,8 +245,19 @@ namespace Bastion.UI.Gear
             Redrawn();
         }
 
-        /// <summary>The outline of the weapon that goes in an empty `slot`: a rifle, a pistol, a knife; null, not a weapon's place.</summary>
-        Sprite Ghost(string slot) => slot == "primary" ? icon?.Invoke("weapon:rifle") : slot == "pistol" ? icon?.Invoke("weapon:pistol") : slot == "melee" ? icon?.Invoke("weapon:knife") : null;
+        /// <summary>The outline of what goes in an empty `slot`: a rifle, a pistol, a knife, a vest, a grenade; null, none.</summary>
+        Sprite Ghost(string slot)
+        {
+            switch (slot)
+            {
+                case "primary": return icon?.Invoke("weapon:rifle");
+                case "pistol": return icon?.Invoke("weapon:pistol");
+                case "melee": return icon?.Invoke("weapon:knife");
+                case "vest": return icon?.Invoke("stat:armor");
+                case "belt0": case "belt1": return icon?.Invoke("stat:grenade");
+                default: return null;
+            }
+        }
 
         /// <summary>The bin drawn into `holder`: a thing let go over it is asked about, then thrown away.</summary>
         public void SetBin(VisualElement holder)
@@ -380,9 +388,6 @@ namespace Bastion.UI.Gear
             return el;
         }
 
-        /// <summary>The thing drawn next is a worn weapon: the HUD's white outline of it, if there is one (SetSlot).</summary>
-        bool plain;
-
         void Picture(VisualElement el, GearItemView g, float w, float h, float pw, float ph, bool turned)
         {
             var pic = Ui.El("gear-item__pic", el);
@@ -392,15 +397,8 @@ namespace Bastion.UI.Gear
             pic.style.left = (w - pw) / 2;
             pic.style.top = (h - ph) / 2;
             if (turned) pic.style.rotate = new StyleRotate(new Rotate(new Angle(90)));
-            // (The blades have outlines of their own for this, «weapon:knife», «weapon:machete»: the key's is a small blade on end.)
-            var outline = !plain ? null : (!string.IsNullOrEmpty(g.Type) ? icon?.Invoke("weapon:" + g.Type) : null) ?? (!string.IsNullOrEmpty(g.Icon) ? icon?.Invoke(g.Icon) : null);
-            var art = outline != null ? null : PictureOf?.Invoke(g.Kind, g.Type, g.Unique) as Texture2D;
-            if (outline != null)
-            {
-                pic.AddToClassList("gear-item__pic--plain");
-                pic.style.backgroundImage = new StyleBackground(outline);
-            }
-            else if (art != null) pic.style.backgroundImage = new StyleBackground(art);
+            var art = PictureOf?.Invoke(g.Kind, g.Type, g.Unique) as Texture2D;
+            if (art != null) pic.style.backgroundImage = new StyleBackground(art);
             else if (g.Icon != null && g.Icon.Length == 1)
             {
                 // A sign of the game's fonts: the supplies' «§», our crate.

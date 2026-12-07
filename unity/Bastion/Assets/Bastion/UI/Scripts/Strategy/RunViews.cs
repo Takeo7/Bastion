@@ -73,7 +73,8 @@ namespace Bastion.UI.Strategy
         /// them if one's own; null, none (Almacén).
         /// </summary>
         public string Board;
-        public string BoardPoints;
+        /// <summary>Its skill points to spend, a number in the key's corner (Arturo, 7/12); 0, none.</summary>
+        public int BoardLeft;
         public bool BoardPulse;
         /// <summary>
         /// The characteristics (0.14.23, cuadros 222 and 224; the engine's Characteristics.SheetOf): those in a percent as

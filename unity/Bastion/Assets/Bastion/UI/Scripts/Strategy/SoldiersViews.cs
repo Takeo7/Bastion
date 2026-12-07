@@ -200,8 +200,8 @@ namespace Bastion.UI.Strategy
         /// <summary>On the rank's row: what it gives now and what the next one gives (its old lines).</summary>
         public string RankTip;
         public string Board;
-        /// <summary>«3 puntos por gastar» beside the button; null, none.</summary>
-        public string BoardPoints;
+        /// <summary>The skill points to spend, a number in the button's corner (Arturo, 7/12); 0, none.</summary>
+        public int BoardLeft;
         /// <summary>One's own soldier with points to spend: the button pulses.</summary>
         public bool BoardPulse;
     }
