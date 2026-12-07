@@ -46,14 +46,20 @@ Versión 0.14.29 (commit [commit]). «Dos manos» ya se ve: el arma de la otra m
 
 ## Pendiente
 
-- **Visto solo en el laboratorio, no en la app:** «Dos manos» con cuatro parejas (machete y bate, bate y machete, dos machetes, cuchillo y palo); los dos golpes fallados; las dos armas en las manos al ponerse en guardia.
+- **Visto con la app, a uno y a dos:**
+  - «Dos manos» con machete y bate: el tajo del machete y luego el bate con la izquierda, de arriba abajo. Si el primero abate, un solo golpe;
+  - dos machetes, y cuchillo y palo, con sus dos golpes;
+  - el Tajo con una sola arma, igual que antes;
+  - La Lata, que sale de frente en un camping sin sillas en su camino;
+  - a dos, el compañero ve los dos golpes, de lejos.
+- **Visto en parte:** el bate solo, desde arriba: no se distingue si va a dos manos. Junto a la hoguera del camping queda una silla muy cerca del lado de La Lata; no se ve que la toque.
+- **Sin ver aún en la app:** el arma de la otra mano andando de cerca y agachado; un segundo golpe fallado.
 - **Sin ver en ningún sitio:**
   - el primer golpe acierta y el segundo falla;
-  - el arma de la otra mano andando de cerca y en vigilancia;
+  - el arma de la otra mano en vigilancia;
   - katana, espada, palanca, sartén, rastrillo y motosierra en cualquiera de las dos manos;
   - el Tajo con dos armas a través de barrotes;
-  - a dos jugadores, y en el iPhone y el Duo.
-- **La Lata sin sillas** está medido en el mapa (192 paradas), pero nadie lo ha visto en la app. La hoguera del camping y dos de sus sillas quedan a una casilla de su camino.
+  - el iPhone y el Duo.
 
 ## Lo que sigue sin arreglar
 

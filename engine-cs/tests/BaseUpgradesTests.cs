@@ -42,27 +42,31 @@ namespace Bastion.Engine.Tests
                 if (level > 0) Up(c, UpgradeIds.Training, level);
                 return Runs.NewSoldier(c, 0, new Rng(77));
             }
-            // What a bar was (0.14.23, contract § 8): a skill point and a characteristic point.
+            // What a bar was (0.14.23, contract § 8): a skill point; 0.14.30 (Arturo, 6/12): no characteristic point, only
+            // Entrenamiento's.
             var none = Recruit(0);
             Assert.True(none.SkillPoints >= 1);
-            Assert.Equal(none.SkillPoints, none.StatPoints);
-            for (var level = 1; level <= 3; level++) Assert.Equal((none.SkillPoints + level, none.StatPoints + level), (Recruit(level).SkillPoints, Recruit(level).StatPoints));
+            Assert.Equal(0, none.StatPoints);
+            for (var level = 1; level <= 3; level++) Assert.Equal((none.SkillPoints + level, level), (Recruit(level).SkillPoints, Recruit(level).StatPoints));
             Assert.Equal(none.SkillPoints + 2, Characteristics.SkillPointsLeft(Recruit(2)));
         }
 
         [Fact(DisplayName = "mejoras › Entrenamiento: a survivor who joins too, over their own bars")]
         public void TrainingTheSurvivor()
         {
-            int Joined(int level)
+            (int, int) Joined(int level)
             {
                 var (c, s) = LaunchAt(NodeKinds.Rescue, 3, (x) => { if (level > 0) Up(x, UpgradeIds.Training, level); });
                 var vip = Grid.GetUnit(s, s.Mission.Survivor!)!;
                 Events.ApplyEvent(s, new VipRescuedEvent { Unit = vip.Id, Owner = 0 });
                 foreach (var u in s.Units.Where((u) => u.Team == Teams.Xcom && u.Alive && (u.CampaignId != null || u == vip)).ToList()) Events.ApplyEvent(s, new BoardedEvent { Unit = u.Id });
                 var report = EndFight(c, s, Outcomes.Victory, EndReasons.Objective);
-                return c.Soldiers.Single((x) => x.Id == report.Run!.Joined).SkillPoints!.Value;
+                var joined = c.Soldiers.Single((x) => x.Id == report.Run!.Joined);
+                return (joined.SkillPoints!.Value, joined.StatPoints!.Value);
             }
-            Assert.Equal(Joined(0) + 2, Joined(2));
+            // 0.14.30 (Arturo, 6/12): their skill points over their own bars, characteristic points only Entrenamiento's.
+            Assert.Equal((Joined(0).Item1 + 2, 2), Joined(2));
+            Assert.Equal(0, Joined(0).Item2);
         }
 
         [Fact(DisplayName = "mejoras › Ruta de vuelta: home from a Trade too; from the map, never")]

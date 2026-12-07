@@ -2,10 +2,11 @@
 // 0.14.23 (nota 5 de Arturo, 29/11; cuadros 221 y 222; .dev-snapshots/gameplay/notas-29-11/CONTRATO-0.14.23.md): a run's
 // soldier grows with points, not bars. Characteristic points go into the characteristic its player picks, each worth less
 // than the one before, as Risk of Rain 2's Tougher Times stacks («igual que el oso»); skill points go on the hex board, as
-// before. Both come at the end of a stop whose objective was met (Runs.ApplyFight): 2 and 5 to every soldier who
-// fought it and lives, and the bonuses of cuadro 222. The board's cells add their numbers straight on top (Arturo).
+// before. Both come at the end of a stop whose objective was met (Runs.ApplyFight): 2 and 2 to every soldier who
+// fought it and lives, and the bonuses of cuadro 222 (0.14.30, Arturo 6/12: 2 and 5 till then). The board's cells add their numbers straight on top (Arturo).
 // 0.14.26 (Arturo's notes of 5/12): health and movement no longer take points, only cells (N8; cuadro 230: the points put
 // in them given back); a rise that takes several points takes them all at once (N16).
+// 0.14.30 (Arturo, 6/12): a soldier starts with no characteristic points (recruits and survivors), only Entrenamiento's.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -90,14 +91,15 @@ namespace Bastion.Engine
 
         /// <summary>A stop whose objective was met (cuadro 221): to each soldier who fought it and lives.</summary>
         public const int StopSkillPoints = 2;
-        public const int StopStatPoints = 5;
+        /// <summary>0.14.30 (Arturo, 6/12): 2 (5 till then).</summary>
+        public const int StopStatPoints = 2;
         /// <summary>Cuadro 222: a skill point more to each if the squad killed this many in the stop.</summary>
         public const int KillsForBonus = 8;
         public const int KillsBonus = 1;
         /// <summary>Cuadro 222: a skill point more to each if the squad left the stop unseen.</summary>
         public const int UnseenBonus = 1;
-        /// <summary>Cuadro 222: two characteristic points more to each if none of the squad fell.</summary>
-        public const int NoneFellBonus = 2;
+        /// <summary>Cuadro 222: a characteristic point more to each if none of the squad fell (0.14.30, Arturo 6/12: 2 till then).</summary>
+        public const int NoneFellBonus = 1;
 
         /// <summary>Defensa's most, whatever adds up (cells, points, Cubrirse): 75 % off.</summary>
         public const int GuardMax = 75;
@@ -194,13 +196,15 @@ namespace Bastion.Engine
         /// <summary>
         /// A soldier of before the points (CampaignSoldier.SkillPoints null): every bar it filled is a skill point earned, as
         /// it was, and a characteristic point to spend; what the bars added goes (contract § 8). Once only.
+        /// 0.14.30 (Arturo, 6/12): `stats` false for a new soldier (Runs.NewSoldier): its bars give skill points only, no
+        /// characteristic points; a save's soldier of before (RunsCampaign's migration, Earn) still gets both.
         /// </summary>
-        public static void FromBars(CampaignSoldier s)
+        public static void FromBars(CampaignSoldier s, bool stats = true)
         {
             if (s.SkillPoints != null) return;
             var bars = Bars.TotalBars(s.Skills);
             s.SkillPoints = bars;
-            s.StatPoints = (s.StatPoints ?? 0) + bars;
+            s.StatPoints = (s.StatPoints ?? 0) + (stats ? bars : 0);
             s.Stats ??= new Dictionary<string, int>();
             s.Skills = Bars.NoSkills();
             s.Growth = Bars.NoGrowth();
@@ -329,7 +333,7 @@ namespace Bastion.Engine
             public static string Earned(int skill, int stat) => $"Objetivo cumplido: cada soldado que ha luchado gana {skill} {(skill == 1 ? "punto" : "puntos")} de habilidad y {stat} de característica.";
             public static string Kills(int kills) => $"La escuadra suma {kills} bajas: +{KillsBonus} punto de habilidad a cada uno.";
             public const string Unseen = "Nadie os ha descubierto: +1 punto de habilidad a cada uno.";
-            public const string NoneFell = "No ha caído nadie: +2 puntos de característica a cada uno.";
+            public static readonly string NoneFell = $"No ha caído nadie: +{NoneFellBonus} {(NoneFellBonus == 1 ? "punto" : "puntos")} de característica a cada uno.";
         }
     }
 }

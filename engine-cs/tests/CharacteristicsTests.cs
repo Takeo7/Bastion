@@ -153,7 +153,7 @@ namespace Bastion.Engine.Tests
             Ok(c, new UnlockCommand { Soldier = s.Id, Cell = two.Id });
         }
 
-        [Fact(DisplayName = "0.14.23 › a stop won: 2 skill points and 5 characteristic points to each who fought it and lives, and the bonuses")]
+        [Fact(DisplayName = "0.14.30 › a stop won: 2 skill points and 2 characteristic points to each who fought it and lives, and the bonuses")]
         public void AStopWonGivesPoints()
         {
             (CampaignState C, MissionReport R, List<CampaignSoldier> Squad, List<(int, int)> Before) Won(System.Action<GameState> play, string outcome = Outcomes.Victory)
@@ -166,13 +166,13 @@ namespace Bastion.Engine.Tests
             }
             List<(int, int)> Gained((CampaignState C, MissionReport R, List<CampaignSoldier> Squad, List<(int, int)> Before) w) =>
                 w.Squad.Select((x, i) => ((x.SkillPoints ?? 0) - w.Before[i].Item1, (x.StatPoints ?? 0) - w.Before[i].Item2)).ToList();
-            // Seen, few kills, nobody down: 2 and 5, and 2 more for none fallen.
+            // Seen, few kills, nobody down: 2 and 2, and 1 more for none fallen (0.14.30, Arturo 6/12; 2 and 5, and 2, till then).
             var plain = Won((s) => s.Concealed = false);
-            Assert.All(Gained(plain), (g) => Assert.Equal((2, 7), g));
+            Assert.All(Gained(plain), (g) => Assert.Equal((2, 3), g));
             Assert.Equal(new List<string> { StopBonuses.NoneFell }, plain.R.Run!.Bonuses);
-            Assert.All(plain.R.Squad.Where((x) => x.Id != ""), (x) => Assert.Equal((2, 7), (x.SkillPoints, x.StatPoints)));
-            Assert.Contains(plain.C.Log, (l) => l.Text == Characteristics.Texts.Earned(2, 5));
-            // Unseen, 8 kills, one fallen: 2 + 1 + 1 and 5, to those standing only.
+            Assert.All(plain.R.Squad.Where((x) => x.Id != ""), (x) => Assert.Equal((2, 3), (x.SkillPoints, x.StatPoints)));
+            Assert.Contains(plain.C.Log, (l) => l.Text == Characteristics.Texts.Earned(2, 2));
+            // Unseen, 8 kills, one fallen: 2 + 1 + 1 and 2, to those standing only.
             var all = Won((s) =>
             {
                 var ours = s.Units.Where((u) => u.Team == Teams.Xcom && u.CampaignId != null).ToList();
@@ -181,7 +181,7 @@ namespace Bastion.Engine.Tests
                 ours[1].Hp = 0;
             });
             var gained = Gained(all);
-            Assert.Equal((4, 5), gained[0]);
+            Assert.Equal((4, 2), gained[0]);
             Assert.Equal((0, 0), gained[1]);
             Assert.Equal(new List<string> { StopBonuses.Kills, StopBonuses.Unseen }, all.R.Run!.Bonuses);
             Assert.Equal(8, all.R.Run.Kills);

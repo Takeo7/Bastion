@@ -622,10 +622,11 @@ namespace Bastion.Engine
             }
             var s = NewSoldier(c, owner.Value, rng);
             s.Name = vip.Name;
-            // Their own bars (SurvivorLines), as points (0.14.23): a skill point and a characteristic point each, and Entrenamiento's.
+            // Their own bars (SurvivorLines), as points (0.14.23): a skill point each, and Entrenamiento's. 0.14.30 (Arturo,
+            // 6/12): no characteristic point for them (a bar's one till then), only Entrenamiento's.
             var bars = Bars.TotalBars(SurvivorLines(node).Skills);
             s.SkillPoints = bars;
-            s.StatPoints = bars;
+            s.StatPoints = 0;
             s.Stats = new Dictionary<string, int>();
             Trained(c, s, rng);
             // As they looked on the map, in their player's colours.
@@ -892,9 +893,9 @@ namespace Bastion.Engine
 
         /// <summary>
         /// 0.14.23 (cuadros 221 and 222): a stop whose objective was met gives every soldier who fought it and lives (`standers`,
-        /// La Camilla's downed too) 2 skill points and 5 characteristic points; a skill point more if the squad killed 8 or more
-        /// (the alarms apart), another if it left unseen, and 2 characteristic points more if none of it fell. Into the debrief
-        /// and the log.
+        /// La Camilla's downed too) 2 skill points and 2 characteristic points (5 till 0.14.30, Arturo 6/12); a skill point
+        /// more if the squad killed 8 or more (the alarms apart), another if it left unseen, and a characteristic point more
+        /// (2 till 0.14.30) if none of it fell. Into the debrief and the log (Characteristics: the constants).
         /// </summary>
         private static void Earn(CampaignState c, GameState mission, List<(CampaignSoldier S, ReportSoldier Entry)> standers, RunReport report)
         {

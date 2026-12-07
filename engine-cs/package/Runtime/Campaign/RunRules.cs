@@ -207,8 +207,9 @@ namespace Bastion.Engine
         public static CampaignSoldier NewSoldier(CampaignState c, int owner, Rng rng, bool join = true)
         {
             var s = Campaign.RunsRecruit(c, owner, rng, join);
-            // Its bars of a recruit (Bars.RecruitSkills), points now (0.14.23): one of each kind a bar.
-            Characteristics.FromBars(s);
+            // Its bars of a recruit (Bars.RecruitSkills), points now (0.14.23): a skill point a bar; 0.14.30 (Arturo, 6/12):
+            // no characteristic point, only Entrenamiento's (Trained).
+            Characteristics.FromBars(s, stats: false);
             s.Kit = NewKit(c);
             Trained(c, s, rng);
             return s;
@@ -217,7 +218,7 @@ namespace Bastion.Engine
         /// <summary>
         /// Entrenamiento (Arturo, cuadros 164 and 165): whoever joins comes with a bar more a level; since the 0.14.23, what a
         /// bar is now (contract § 8): a skill point and a characteristic point a level. A survivor who joins, once their own
-        /// are theirs (RunFights.Rescued).
+        /// are theirs (RunFights.Rescued). 0.14.30 (Arturo, 6/12): their only characteristic points to start with.
         /// </summary>
         public static void Trained(CampaignState c, CampaignSoldier s, Rng rng)
         {

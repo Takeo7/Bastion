@@ -3206,7 +3206,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Abatid a todo lo que haya. Se gana sin volver a La Lata. Irse antes en La Lata es retirarse: la parada se supera sin la recompensa.", Lore.StageLine(NodeKinds.Elimination));
             Assert.Equal("Quien acaba de unirse al Bastion, con un cuchillo.", Lore.Glossary["Recluta"]);
             Assert.Equal("Para comprar casillas del tablero. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 2; uno más si nadie os ha descubierto, y otro si la escuadra suma 8 bajas o más.", Lore.Glossary["Puntos de habilidad"]);
-            Assert.Equal("Para subir las características fuera del combate: todas menos la salud, el movimiento, las acciones y el blindaje. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 5, y 2 más si no ha caído nadie. Cuanto más alta está una característica, más puntos pide.", Lore.Glossary["Puntos de característica"]);
+            Assert.Equal("Para subir las características fuera del combate: todas menos la salud, el movimiento, las acciones y el blindaje. Al cumplir el objetivo de una parada, cada soldado que ha luchado y sigue vivo gana 2, y 1 más si no ha caído nadie. Cuanto más alta está una característica, más puntos pide.", Lore.Glossary["Puntos de característica"]);
             Assert.False(Lore.Glossary.ContainsKey("Barras"));
             Assert.Equal("Las habilidades de cada soldado, alrededor de su Instinto, como una diana. Se compran con puntos de habilidad, al lado de una que ya tenga. Cuestan más cuanto más lejos del centro: 1 punto en los dos primeros anillos, 2 en los tres siguientes y 3 en los dos últimos.", Lore.Glossary["Tablero"]);
             Assert.Equal("Cuenta los puntos gastados en el tablero: un rango cada 10 (Novato, Fogueado, Curtido, Veterano y Superviviente). Cada rango da +10 de voluntad, y desde Veterano hay una tercera acción por turno.", Lore.Glossary["Veteranía"]);
@@ -3347,7 +3347,7 @@ namespace Bastion.Engine.Tests
             Assert.Equal("Objetivo cumplido: cada soldado que ha luchado gana 2 puntos de habilidad y 5 de característica.", Characteristics.Texts.Earned(2, 5));
             Assert.Equal("La escuadra suma 9 bajas: +1 punto de habilidad a cada uno.", Characteristics.Texts.Kills(9));
             Assert.Equal("Nadie os ha descubierto: +1 punto de habilidad a cada uno.", Characteristics.Texts.Unseen);
-            Assert.Equal("No ha caído nadie: +2 puntos de característica a cada uno.", Characteristics.Texts.NoneFell);
+            Assert.Equal("No ha caído nadie: +1 punto de característica a cada uno.", Characteristics.Texts.NoneFell);
             Assert.Equal("Te dan menos veces. Con esquiva 10, {+−10 a la puntería} de quien te ataca.", Lore.Glossary["Esquiva"]);
             Assert.Equal("Te duele menos. Con defensa 20 %, cada golpe que te dan hace un 20 % menos de daño.", Lore.Glossary["Defensa"]);
             Assert.Equal("Cada golpe te hace menos daño. Con blindaje 1, {+−1 de daño} a cada golpe que te llega.", Lore.Glossary["Blindaje"]);
